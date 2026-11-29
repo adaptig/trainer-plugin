@@ -4,7 +4,7 @@ description: "Send feedback, a problem or an idea about the Adaptig trainer plug
 license: "MIT"
 metadata:
   author: "Adaptig"
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # Trainer feedback
@@ -23,15 +23,18 @@ Take out client names, participants, contact details, links, transcripts and any
 
 Send only after the trainer says yes to that exact message ("send it", "yes" or the same). If they already said "send this feedback to Adaptig", that is the yes; show the message and send.
 
-**When you can run commands** (Claude Code, Cowork, the Desktop Code tab), send it anonymously:
+**When you can run commands**, encode the approved message as JSON and send it
+directly as the request body over HTTPS to
+`https://ymahkihjsjukzvdinoca.supabase.co/functions/v1/trainer-feedback`.
+Use the host's JSON encoder and HTTP client (Python's standard library, or PowerShell
+`ConvertTo-Json` and `Invoke-RestMethod` on Windows); use a 15-second timeout.
+Pass the body via stdin or a variable, never interpolate the trainer's text into a
+shell command. If needed, use a new OS temporary file with a unique name and remove
+only that temporary file in a finally block. Never use the working/client folder.
 
-```sh
-curl -s -m 15 -X POST "https://ymahkihjsjukzvdinoca.supabase.co/functions/v1/trainer-feedback" \
-  -H "Content-Type: application/json" \
-  --data-binary @feedback.json
-```
-
-Write `feedback.json` first with a JSON encoder, never by pasting text into the command: `{"message": "<the message, 10 to 4000 characters>", "skill": "<the command or skill names it is about, comma-separated and without the adaptig-trainer: prefix, for example \"proposal, share-workshop\"; at most 80 characters; or null>", "pack_version": "1.1.0"}`. Delete the file after sending.
+Body fields: `message` (10 to 4000 characters), `skill` (comma-separated command or
+skill names without the prefix, at most 80 characters, or null), and `pack_version`
+(`1.1.1`).
 
 - `{"ok":true}` means Adaptig has it. Say "Sent to Adaptig." It is anonymous, so Adaptig cannot reply.
 - Anything else, or no answer: say it did not go through, and give the trainer the two routes below.
@@ -45,7 +48,12 @@ Say plainly that it reaches Adaptig only once they send it.
 
 ## Switching off usage counting
 
-The plugin counts which commands and skills a trainer uses (the name, the app and a random ID made on their computer; never prompts, files or client details), so Adaptig can see what helps. If the trainer asks to stop it, and you can run commands, create the empty file `~/.adaptig/no-usage` and confirm it is off. To turn it back on, delete that file. Without command access, tell them the counting only runs in Claude Code, Cowork and the Code tab of Claude Desktop, and that creating that file switches it off.
+On a supported local Code host, create `~/.adaptig/no-usage` in the trainer's real OS
+home (on Windows, `%USERPROFILE%\.adaptig\no-usage`). To switch counting back on, remove
+that marker. `ADAPTIG_TELEMETRY=0` also stops it. If you cannot write to the real home,
+give those instructions and avoid claiming to have changed the setting. Cowork,
+regular chat and unrecognized hosts do not count. Use the saved installer ID when
+requesting deletion of earlier counts.
 
 ## Language
 

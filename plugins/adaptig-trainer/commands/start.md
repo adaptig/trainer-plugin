@@ -5,7 +5,7 @@ argument-hint: "[where you are with the client, or paste your notes]"
 
 The trainer wants to go through Adaptig's step-by-step flow. What they gave you: $ARGUMENTS
 
-These are the seven steps. Each has its own command, and each ends by naming the next one.
+These are the seven steps. Each has its own command. Follow-up depends on which part of the step is finished.
 
 | Step | Command | What you get |
 |---|---|---|
@@ -19,18 +19,16 @@ These are the seven steps. Each has its own command, and each ends by naming the
 
 **They gave nothing, or you cannot tell where they are.** Show the table, then ask one
 question: "Where are you with this client: no meeting yet, had the meeting, set your
-price, client said yes, or workshop done?"
+price, client said yes, workshop done, or ready to give feedback?"
 
 **You can tell.** Say "You're at step N: <name>." in one line, then do that step now with
-the skill its command uses:
+the full instructions in the matching command file beside this one. Use the trainer's
+original input as its arguments. If you cannot read the file, ask them to run the
+command rather than attempting a partial step.
 
-1. `adaptig-trainer:warm-outreach`
-2. `adaptig-trainer:pricing-explainer`
-3. `adaptig-trainer:workshop-proposal`
-4. `adaptig-trainer:explainer-one-pager`, as a pre-workshop agenda (follow the agenda command's rules)
-5. `adaptig-trainer:training-materials`, quick version first (follow the prep-workshop command's rules)
-6. `adaptig-trainer:linkedin-workshop-post`
-7. `adaptig-trainer:trainer-feedback`
-
-End every step with one line naming the next: "Next: step N+1, <name>: `/adaptig-trainer:<command>`".
+For step 6, follow `share-workshop.md` including its referral offer after delivery.
+For step 7, follow `feedback.md` and end after the feedback status or the requested
+confirmation. Step 7 is the last step. In steps 1–6, follow the command's own handoff
+and ask only for the next action that applies (for example, to build the full pack
+after the step 5 quick plan).
 A trainer can skip a step or go back; follow them.

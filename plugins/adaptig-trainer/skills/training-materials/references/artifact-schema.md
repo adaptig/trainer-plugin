@@ -8,7 +8,7 @@ work folder, never in the distributed skill.
 python3 <skill-directory>/tools/render_pack.py --input content.json --output-dir artifacts
 ```
 
-Python 3.10+ and its standard library are sufficient. It creates `index.html` plus
+Python 3.9+ and its standard library are sufficient. On Windows, replace `python3` with `py -3` or a verified Python 3.9+ `python`. It creates `index.html` plus
 `workshop.html`, `proposal.html`, `one-pager.html` and `linkedin.html` only for the
 corresponding supplied and selected document sections. Tabs show
 only supplied documents. All fonts,
@@ -51,7 +51,8 @@ No renderer validation can establish that input facts or commercial terms are co
 | `timeline` | Workshop only. Array of `{ "minutes": positive_integer, "title": text, "activity": text }`. This describes a proposed agenda; the visible total is computed from these items. |
 | `exercise` | Workshop only. Object described below. |
 | `proposal` | Optional object described below. |
-| `linkedin` | Optional `{ "label": text, "post": text, "visualHeadline": text, "cta": text }`. The label must distinguish a proposed invitation from a delivered-workshop recap. No automatic posting. |
+| `uiLabels` | Required for languages other than English and Chinese. Copy the English keys from [labels-zh-hk.json](../assets/labels-zh-hk.json) and translate every value into the requested language. Preserve fields such as `{n}` and `{c}` inside translated values. |
+| `linkedin` | Optional `{ "label": text, "post": text, "visualHeadline": text, "cta": text }`. The label must distinguish a proposed invitation from a delivered-workshop recap. No automatic posting. Share only the standalone `linkedin.html`, which only carries the post, companion visual text and language. The multi-document index is for the trainer and can contain client data. |
 | `onePager` | Optional `{ "title": text, "subtitle": text, "points": [{ "title": text, "text": text }], "takeaway": text }`. |
 
 ### Exercise
