@@ -41,8 +41,9 @@ less per seat than the block before it.
 - You are billed after the workshop, from the platform's record of who joined. A seat is
   counted when a participant uses your course link, so share the link only with the
   people who will take part. (As described to trainers in 2026.)
-- When you create the course link, the platform shows the expected invoice. That is the
-  figure you are billed; use it over any estimate from this table.
+- When you create the course link, the platform shows an estimated invoice. Use it in
+  preference to a manual estimate. The final bill follows recorded participation and
+  applicable credits, so it can change.
 - A seat gives the participant one year of access to the platform.
 
 ### Seats you do not pay for
@@ -50,13 +51,15 @@ less per seat than the block before it.
 - **Three free seats every month** come with your membership. They work as a credit of
   $180 a month (three seats at the $60 price) that comes off that month's seat invoice.
   A class of three costs nothing; a class of 25 costs $1,300 − $180 = $1,120. Use the
-  credit in the month or lose it; it does not carry over. (As billed in 2026.)
+  credit in the month or lose it; it does not carry over. Apply only the balance left
+  this month, capped at the chargeable seat fee. A single USD 60 seat with the full
+  credit available costs USD 0 and uses USD 60. (As billed in 2026.)
 - **Thirty free seats after certification**, to use within 90 days of activating your
   membership (worth $1,500). Good for a first practice workshop with people you know.
 - The thirty certification seats are counted as whole seats: a workshop that fits
   inside them is not billed. How they combine with a larger paid class, and which month
-  a seat counts in, is worked out by the platform; the expected invoice shows the exact
-  figure.
+  a seat counts in, is worked out by the platform and is reflected in its invoice estimate.
+- These credits apply to Spark seat fees only.
 
 ### What you charge the client
 

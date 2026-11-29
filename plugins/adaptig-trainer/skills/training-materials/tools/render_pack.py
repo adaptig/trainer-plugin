@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a reviewed workshop brief into five portable, offline HTML documents.
 
-Python 3.10+, standard library only. No model/API calls, network or automatic opening.
+Python 3.9+, standard library only. No model/API calls, network or automatic opening.
 The renderer formats supplied content. It does not research, approve or invent it.
 Everything it embeds is client-facing: review status, open questions and gaps belong in
 the chat reply to the trainer, so `status` is never rendered and review or placeholder
@@ -48,7 +48,9 @@ REVIEW_WORDING = [re.compile(p, re.IGNORECASE) for p in (
     r"\bunpriced\b", r"\bdraft material\b", r"not approved (?:adaptig )?curriculum",
     r"brand snapshot",
     # the same review wording in Chinese (Traditional, then Simplified)
-    r"待確認|未確認|待定|供審閱|草稿版|待确认|未确认|供审阅",
+    r"供審閱|草稿版|供审阅",
+    r"^\s*(?:待確認|未確認|待定|待确认|未确认)[。\s]*$",
+    r"[—–(:（：]\s*(?:待確認|未確認|待定|待确认|未确认)\s*[)）]?[。\s]*$",
     # a gap tag: the whole field, or a trailing "— unconfirmed" / "(proposed)"
     r"^\s*(?:unconfirmed|not supplied|not confirmed|to be confirmed)\W*$",
     r"[—–(:]\s*(?:unconfirmed|not supplied|not confirmed|to be confirmed|proposed)\s*\)?\s*\.?$",
@@ -117,10 +119,28 @@ def available_documents(data: dict) -> list[str]:
     return docs
 
 
+def ui_labels(data: dict) -> dict[str, str]:
+    lang = data.get("lang", "en").lower().split("-")[0]
+    chinese = json.loads((SKILL_DIR / "assets/labels-zh-hk.json").read_text(encoding="utf-8"))
+    if lang in {"en", "zh"}:
+        return chinese if lang == "zh" else {}
+    labels = _object(data.get("uiLabels", {}), "uiLabels")
+    missing = chinese.keys() - labels.keys()
+    if missing:
+        raise SchemaError("uiLabels: translate the English keys in assets/labels-zh-hk.json "
+                          "for this language. Missing: " + ", ".join(sorted(missing)))
+    _known(labels, set(chinese), "uiLabels")
+    for key, label in labels.items():
+        _text(label, f"uiLabels.{key}")
+        if set(re.findall(r"\{\w+\}", label)) != set(re.findall(r"\{\w+\}", key)):
+            raise SchemaError(f"uiLabels.{key}: preserve interpolation fields such as {{n}}")
+    return labels
+
+
 def validate(data: Any) -> dict:
     """Validate explicit sections; never fill an absent document with invented content."""
     data = _object(data, "brief")
-    _known(data, {"company", "label", "status", "title", "subtitle", "audience", "duration", "participants", "learningOutcomes", "timeline", "exercise", "proposal", "linkedin", "onePager", "sourceNote", "brandNote", "preparedBy", "role", "contact", "date", "sources", "lang"}, "brief")
+    _known(data, {"company", "label", "status", "title", "subtitle", "audience", "duration", "participants", "learningOutcomes", "timeline", "exercise", "proposal", "linkedin", "onePager", "sourceNote", "brandNote", "preparedBy", "role", "contact", "date", "sources", "lang", "uiLabels"}, "brief")
     for field in ("company", "label"):
         _text(data.get(field), field)
     if "lang" in data and not LANG_TAG.fullmatch(_text(data["lang"], "lang")):
@@ -237,6 +257,9 @@ def project_documents(data: dict, documents: list[str]) -> dict:
 
     `status` is the trainer's review record and never leaves the JSON.
     """
+    if documents == ["linkedin"]:
+        # A shareable post carries only the explicitly approved post and its language.
+        return {"linkedin": data["linkedin"], "lang": data.get("lang", "en")}
     shared = {key: data[key] for key in ("company", "label", "sourceNote", "brandNote", "preparedBy", "role", "contact", "date", "sources", "lang") if key in data}
     for document in documents:
         if document == "workshop":
@@ -298,6 +321,7 @@ def brand_css() -> str:
 def render(data: dict, *, document: str | None = None, single: bool = False,
            documents: list[str] | None = None) -> str:
     validate(data)
+    labels = ui_labels(data)
     available = available_documents(data)
     selected = available if documents is None else documents
     if not selected or any(name not in available for name in selected):
@@ -318,10 +342,20 @@ def render(data: dict, *, document: str | None = None, single: bool = False,
         "PACK_DATA": safe_json(payload),
         "DEFAULT_DOC": document,
         "SINGLE_DOCUMENT": "true" if single else "false",
-        "TITLE": html.escape(f"{data['company']} · {DOC_NAMES[document]}"),
+        "UI_LABELS": safe_json(labels),
+        "REGION_LABEL": html.escape(labels.get("Workshop documents", "Workshop documents")),
+        "TAB_LABEL": html.escape(labels.get("Choose a document", "Choose a document")),
+        "NOSCRIPT": html.escape(labels.get(
+            "Open this file in a web browser with JavaScript turned on to see the document.",
+            "Open this file in a web browser with JavaScript turned on to see the document."
+        )),
+        "TITLE": html.escape(
+            labels.get(DOC_NAMES[document], DOC_NAMES[document]) if document == "linkedin"
+            else f"{data['company']} · {labels.get(DOC_NAMES[document], DOC_NAMES[document])}"
+        ),
         "LANG": data.get("lang", "en"),
     }
-    return re.sub(r"@@(BRAND_STYLE|WORDMARK_DATA|PACK_DATA|DEFAULT_DOC|SINGLE_DOCUMENT|TITLE|LANG)@@",
+    return re.sub(r"@@([A-Z_]+)@@",
                   lambda match: replacements[match.group(1)], template)
 
 
@@ -375,4 +409,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

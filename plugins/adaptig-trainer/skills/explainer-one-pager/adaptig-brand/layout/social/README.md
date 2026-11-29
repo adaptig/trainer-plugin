@@ -16,8 +16,8 @@ time) and render with `tools/publish.py --png`.
 `cover`, `framed` and `split` need a photo. Without one, use `takeaways`.
 
 Slots: `{{LANG}}` (`en`, `zh-Hant-HK`, `es`…), `{{TITLE}}`, `{{SIZE_CLASS}}` (empty for
-4:5, `square` for 1:1), `{{PHOTO_SRC}}` (absolute `file:///…` path to the trainer's photo,
-untouched), `{{FOCAL}}` (CSS background-position, e.g. `68% 50%`: the only edit the photo
+4:5, `square` for 1:1, with `--size 1x1`), `{{PHOTO_SRC}}` (the approved photo's
+file URI, generated from its path, passed separately to the publisher as `--photo`), `{{FOCAL}}` (CSS background-position, e.g. `68% 50%`: the only edit the photo
 ever gets), `{{KICKER}}`, `{{HEADLINE}}`, `{{SUBLINE}}`, `{{COUNTER}}` (`2 / 3`; delete
 the element for a single image), `{{ITEM_1..3}}` (delete unused rows).
 

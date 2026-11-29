@@ -25,7 +25,10 @@ Use only relevant rows. For every answer record **confirmed / proposed / unknown
 | Output/review | Letter, email or slide outline; language; the version the trainer is reviewing. |
 | Sender | The name that signs, role, contact details to show and the proposal date. Ask once when missing; never a placeholder. |
 
-Ask first about audience/need, scope and delivery constraints, then about commercial inputs. At most three focused questions per round. Do not block useful scope work because a price or optional sender phone is unknown. If a draft contains assumptions, show them as proposals for review.
+Draft the usable proposal text first, omitting unsupported details. At the end of that
+reply, group material gaps (scope and delivery, fee and currency, sender details) in
+one short round. If no specific scope can be supported, give a reusable outline and
+ask the same grouped questions. Mark assumptions for the trainer in chat.
 
 ## The trainer's price
 

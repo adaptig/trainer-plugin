@@ -35,9 +35,9 @@ Read [intake-and-pricing.md](references/intake-and-pricing.md) for the brief and
 
 ## 1. Establish a useful brief
 
-Read the material already available before asking. Identify the client and audience, what they need to do differently, current skill level, delivery constraints, desired scope and who reviews the offer. Ask at most three focused questions for material gaps. Experienced participants need a stretch path; do not default everyone to an introductory workshop.
+Read the material already available before asking. Identify the client and audience, what they need to do differently, current skill level, delivery constraints, desired scope and who reviews the offer. Group material gaps with fee and sender details at the end of the first proposal-text reply. Experienced participants need a stretch path; do not default everyone to an introductory workshop.
 
-Show a short brief with each field marked **confirmed**, **proposed** or **unknown**, with its source. A prior budget or old quote is context, not a current approved fee. A client's wish is not an Adaptig commitment. Do not invent names, roles, dates, participant counts, credentials, product facts or client proof.
+After the proposal text, show the trainer a short brief with each field marked **confirmed**, **proposed** or **unknown**, with its source. A prior budget or old quote is context, not a current approved fee. A client's wish is not an Adaptig commitment. Do not invent names, roles, dates, participant counts, credentials, product facts or client proof.
 
 Proceed with a useful scope even if commercial inputs are missing. Write proposed elements as what the trainer proposes ("I propose two sessions"), not with review tags. Put unknowns in the trainer review in chat; omit unsupported specifics from the client text. If the intended audience and problem are unknown, provide a brief/template and targeted questions instead of fabricating a personalised programme.
 
@@ -163,7 +163,7 @@ Tell the trainer the exact, honest status in chat: **Scope draft**, **Unpriced s
 
 ## 6. Hand over and revise
 
-Lead with the actual visual proposal and its working file link/preview, followed by the editable source and, in chat, the trainer review: status, open decisions, price lines left out and gaps. List only material open decisions and their proposed owner; if the role is unknown, say so. Report which formats and layouts were actually checked. A short cover-email draft may accompany the proposal; mention an attachment only when it exists or mark the attachment line for completion in the trainer review.
+After the full proposal text, give the actual visual proposal and its working file link/preview, followed by the editable source and, in chat, the trainer review: status, open decisions, price lines left out and gaps. List only material open decisions and their proposed owner; if the role is unknown, say so. Report which formats and layouts were actually checked. A short cover-email draft may accompany the proposal; mention an attachment only when it exists or mark the attachment line for completion in the trainer review.
 
 For a revision, work from the supplied version, identify changed scope/materials/commercials, preserve the sent record and show a concise change list. Never silently replace a price the client already saw. An added workshop, exercise pack or follow-up changes delivery work and needs explicit scope/commercial review.
 
@@ -175,7 +175,7 @@ No browsing: use supplied evidence and omit unchecked public claims. No authoris
 
 ## Language
 
-Answer the trainer in the language they write to you in. Write anything a client will read in the language the trainer names; when they name none, use the language of their brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
+Answer the trainer in the language they write to you in. Choose the client document’s language in this order: the trainer’s choice for this document, their saved client language, then the brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
 
 
 ## Self-Improvement Loop

@@ -1,0 +1,188 @@
+import concurrent.futures
+import io
+import json
+import os
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+PLUGIN = Path(__file__).resolve().parents[1] / "plugins/adaptig-trainer"
+PUBLISHER = PLUGIN / "skills/explainer-one-pager/tools/publish.py"
+PUB = runpy.run_path(str(PUBLISHER))["main"].__globals__
+PACK = runpy.run_path(str(PLUGIN / "skills/training-materials/tools/render_pack.py"))
+COUNT = runpy.run_path(str(PLUGIN / "scripts/count-use.py"))["main"].__globals__
+
+
+class PublisherTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.draft = self.root / "draft"
+        self.draft.mkdir()
+        self.page = self.draft / "page.html"
+
+    def test_review_markers_do_not_reject_chinese_learning_objective(self):
+        self.page.write_text("<p>辨識未確認的資料來源</p><p>Unconfirmed</p>"
+                             "<p>日期（待確認）</p>", encoding="utf-8")
+        self.assertEqual(PUB["page_problems"](self.page), ["Unconfirmed", "（待確認）"])
+
+    def test_asset_confinement_and_portable_photo(self):
+        private = self.root / "private.css"
+        private.write_text("body{color:red} /* PRIVATE */", encoding="utf-8")
+        self.page.write_text('<link rel="stylesheet" href="../private.css">', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            PUB["inline_pack"](self.page)
+        self.page.write_text('<style>body{background:url(../private.css)}</style>', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            PUB["inline_pack"](self.page)
+        photo = self.root / "trainer photo.png"
+        photo.write_bytes(b"sample")
+        self.page.write_text(f'<style>body{{background-image:url("{photo.as_uri()}")}}</style>',
+                             encoding="utf-8")
+        with self.assertRaises(ValueError):
+            PUB["inline_pack"](self.page)
+        packaged = PUB["inline_pack"](self.page, [photo])
+        self.assertIn("data:image/png;base64,c2FtcGxl", packaged)
+        self.assertNotIn(photo.as_uri(), packaged)
+
+    def test_cowork_does_not_choose_another_mount(self):
+        sessions = self.root / "sessions"
+        one = sessions / "app" / "mnt" / "Client A"
+        two = sessions / "app" / "mnt" / "Downloads"
+        one.mkdir(parents=True)
+        two.mkdir(parents=True)
+        with patch.dict(PUB, {"_SESSIONS": sessions}):
+            self.assertEqual(PUB["output_dir"](None, [one / "draft.html"]), (one.resolve(), "cowork-folder"))
+            with self.assertRaisesRegex(ValueError, "--out"):
+                PUB["output_dir"](None, [self.page])
+            with self.assertRaisesRegex(ValueError, "--out"):
+                PUB["output_dir"](None, [one / "a.html", two / "b.html"])
+
+    def test_linux_without_chinese_font_returns_portable_html(self):
+        self.page.write_text('<html lang="zh-Hant-HK"><body><p>辨識未確認的資料來源</p>'
+                             '<img src="../adaptig-brand/logo/adaptig-wordmark.png"></body></html>',
+                             encoding="utf-8")
+        out = self.root / "handout"
+        with patch.dict(PUB, {"has_hong_kong_font": lambda: False}), \
+                patch.object(PUB["platform"], "system", return_value="Linux"), \
+                patch.object(sys, "argv", ["publish.py", "--topic", "Agenda", "--out", str(out), str(self.page)]), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as report:
+            self.assertEqual(PUB["main"](), 2)
+        self.assertIn("FALLBACK", report.getvalue())
+        self.assertIn("data:image/png", next(out.glob("*.html")).read_text(encoding="utf-8"))
+        self.assertEqual(list(out.glob("*.pdf")), [])
+
+    def test_size_mismatch_rejected_before_delivery(self):
+        self.page.write_text('<html><body class="square"><p>Share the result</p></body></html>',
+                             encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(PUBLISHER), "--topic", "Post", "--png", "--size", "4x5",
+             "--out", str(self.root / "out"), str(self.page)],
+            capture_output=True, encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("must agree", result.stderr)
+        self.assertFalse((self.root / "out").exists())
+
+
+class PackTest(unittest.TestCase):
+    def test_standalone_post_isolated_from_shared_client_metadata(self):
+        data = {
+            "company": "Secret Company", "label": "Secret Internal Label",
+            "contact": "secret@example.com", "sourceNote": "Secret Source",
+            "sources": [{"title": "Secret Link", "url": "https://example.com/private"}],
+            "linkedin": {"label": "Recap", "post": "A useful session.",
+                         "visualHeadline": "Check the facts", "cta": "Try it"},
+        }
+        page = PACK["render"](data, document="linkedin", single=True)
+        for secret in ("Secret", "secret@example.com", "example.com/private"):
+            self.assertNotIn(secret, page)
+        self.assertIn("Check the facts", page)
+
+    def test_localization_and_review_wording(self):
+        self.assertFalse(PACK["review_wording"]("辨識未確認的資料來源"))
+        self.assertTrue(PACK["review_wording"]("未確認"))
+        self.assertEqual(PACK["ui_labels"]({"lang": "zh-Hant-HK"})["Proposal"], "建議書")
+        with self.assertRaisesRegex(ValueError, "uiLabels"):
+            PACK["ui_labels"]({"lang": "es"})
+        data = {"lang": "es", "company": "Ejemplo", "label": "Practicar",
+                "linkedin": {"label": "Resumen", "post": "Comprueba la fuente.",
+                             "visualHeadline": "Comprueba la fuente", "cta": "Pruébalo"}}
+        sample = PACK["ui_labels"]({"lang": "zh"})
+        data["uiLabels"] = {key: f"Etiqueta {key}" for key in sample}
+        data["uiLabels"]["LinkedIn post"] = "Publicación de LinkedIn"
+        page = PACK["render"](data, document="linkedin", single=True)
+        self.assertIn("<title>Publicación de LinkedIn</title>", page)
+        self.assertIn('<html lang="es">', page)
+
+
+class UsageTest(unittest.TestCase):
+    def setUp(self):
+        self.event = {"hook_event_name": "UserPromptExpansion", "expansion_type": "slash_command",
+                      "command_source": "plugin", "command_name": "adaptig-trainer:agenda"}
+
+    def test_allowlist_and_event_specific_fields(self):
+        expand = COUNT["event_name"]
+        self.assertEqual(expand(self.event), "agenda")
+        self.assertIsNone(expand(dict(self.event, command_name="adaptig-trainer:private")))
+        self.assertIsNone(expand(dict(self.event, command_name=None, nested=self.event)))
+        self.assertIsNone(expand(dict(self.event, command_source="user")))
+        tool = {"hook_event_name": "PostToolUse", "tool_name": "Skill",
+                "tool_input": {"skill": "adaptig-trainer:pricing-explainer"}}
+        self.assertEqual(expand(tool), "pricing-explainer")
+        self.assertIsNone(expand(dict(tool, tool_input={"arguments": tool["tool_input"]})))
+
+    def test_concurrent_first_runs_share_the_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                ids = list(pool.map(lambda _: COUNT["installer_id"](Path(directory)), range(32)))
+            self.assertEqual(len(set(ids)), 1)
+            self.assertEqual(len(list(Path(directory).iterdir())), 1)
+
+    def test_delivery_fails_closed_without_audit_trail_and_tracks_result(self):
+        inp = SimpleNamespace(buffer=io.BytesIO(json.dumps(self.event).encode()))
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(Path, "home", return_value=Path(directory)), \
+                patch.object(sys, "stdin", inp), \
+                patch.dict(COUNT, {"local_agent": lambda: "claude-code"}), \
+                patch.dict(os.environ, {"ADAPTIG_TELEMETRY": "1"}), \
+                patch.dict(COUNT, {"urlopen": unittest.mock.MagicMock()}) as mocked:
+            send = mocked["urlopen"]
+            send.return_value.__enter__.return_value.status = 200
+            with patch.dict(COUNT, {"append": unittest.mock.Mock(side_effect=OSError)}):
+                with self.assertRaises(OSError):
+                    COUNT["main"]()
+                send.assert_not_called()
+            inp.buffer.seek(0)
+            COUNT["main"]()
+            log = Path(directory) / ".adaptig" / "trainer-usage.log"
+            rows = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual([row["status"] for row in rows], ["attempt", "accepted"])
+            self.assertEqual(rows[0]["event_id"], rows[1]["event_id"])
+            self.assertEqual(rows[0]["payload"], json.loads(send.call_args.args[0].data))
+            inp.buffer.seek(0)
+            send.side_effect = OSError
+            with self.assertRaises(OSError):
+                COUNT["main"]()
+            self.assertEqual(json.loads(log.read_text().splitlines()[-1])["status"], "unconfirmed")
+            (log.parent / "no-usage").touch()
+            send.reset_mock()
+            COUNT["main"]()
+            send.assert_not_called()
+
+    def test_cowork_and_remote_are_excluded(self):
+        for entry in ("local-agent", "cowork", ""):
+            with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": entry}):
+                self.assertIsNone(COUNT["local_agent"]())
+        with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_REMOTE": "true"}):
+            self.assertIsNone(COUNT["local_agent"]())
+
+
+if __name__ == "__main__":
+    unittest.main()

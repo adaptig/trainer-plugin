@@ -13,9 +13,20 @@ A Claude plugin for Adaptig trainers. Seven steps take you from the first messag
 
 Then run `/reload-plugins`, or restart Claude Code.
 
-**Claude Desktop.** Go to **Customize > Plugins > Add > Add marketplace**, paste `adaptig/trainer-plugin`, and install **adaptig-trainer**. Use it in **Cowork** or the **Code** tab. It also works in a normal chat, but there it can't save files.
+**Claude Desktop (Windows or Mac).** Open **Plugins** in the sidebar (some accounts
+still show **Customize > Plugins**). Choose **Add marketplace**, enter
+`adaptig/trainer-plugin`, and install **adaptig-trainer**. Use Cowork or the Code tab
+for files and rendering. On a managed Team or Enterprise account, ask the workspace
+admin to check that Skills and this marketplace are allowed if the controls are
+missing. A GitHub account is not required.
+[Claude plugin settings](https://support.claude.com/en/articles/17740565-manage-plugins-skills-and-connectors-from-one-plugins-page)
 
-You don't need a GitHub account.
+**PDF and PNG exports.** Cowork can use its task tools. In local Code, the bundled
+exporter uses Python 3.9+ and Chrome, Edge, Brave or Chromium. On Windows, try
+`py -3 --version` or `python --version`; the exporter looks for Edge in the usual
+install folders. On Mac/Linux, try `python3 --version`. If Python or the browser is
+unavailable, use Cowork or the HTML fallback. In Cowork, choose the task’s output
+folder explicitly if it cannot be identified from the source file.
 
 ## The seven steps
 
@@ -30,21 +41,48 @@ You don't need a GitHub account.
 | 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, and a referral ask |
 | 7 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-Type `/adaptig` and pick one, or just say what you need. Every step ends by naming the next. You set your own price; the plugin never invents one.
+Type `/adaptig` and pick one, or just say what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
-**Your details, asked once.** The first time a step puts your name on something for a client, it asks for your name, role, contact details, the language you write to clients in, and your currency, and saves them on your computer in `~/.adaptig/trainer-profile.md` (in Cowork, in the folder you connected). It never asks again. Say "change my details" to update them. The file stays on your computer; nothing in it is sent to Adaptig.
+**Your details.** Local Code can reuse a profile in your OS home. In Cowork,
+select a private connected folder you control to reuse the profile across client
+folders. In regular chat, the details stay available in the conversation. Say
+“change my details” to update the profile or “forget my details” to remove it.
+Adaptig receives none of the profile. Claude can fetch a connected file into its
+cloud when the task needs it.
+[Claude Cowork file handling](https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile)
 
-**Languages.** Proposals, agendas and posts can be written in English, Traditional Chinese (Hong Kong) or any other language you ask for.
+**Languages.** Proposals, agendas and posts can be written in English, Traditional
+Chinese (Hong Kong) or any language you ask for. Chinese PDF and PNG exports on
+Linux need a suitable font. Portable HTML is available if that font is missing.
 
 ## What Adaptig counts
 
-In Claude Code, Cowork and the Code tab of Claude Desktop, the plugin records each time you run one of its commands or skills. It sends the command or skill name, the app, the time and an ID made at random on your computer the first time, kept in `~/.adaptig/installer-id`. It never sends your prompts, files, clients or anything you write. Every message is also written, exactly as sent, to `~/.adaptig/trainer-usage.log`. In a normal Claude Desktop chat nothing is counted.
+On recognized local Claude Code and Desktop Code hosts with Bash and Python,
+the plugin can send the command or skill name, app, time and random installer
+ID to Adaptig. Cowork and regular chat are excluded. No prompts, client details,
+files or generated content are counted.
 
-The counts go to Adaptig's own database. We use them only to see which commands help and which to fix or drop. To have yours deleted, send `/adaptig-trainer:feedback` with the ID from `~/.adaptig/installer-id`. To switch it off, create an empty file at `~/.adaptig/no-usage`, or ask Claude to "switch off Adaptig usage counting".
+Attempts and delivery status are recorded in `~/.adaptig/trainer-usage.log`.
+An accepted attempt received an HTTP success response. An unconfirmed attempt
+has no confirmation. The marker `~/.adaptig/no-usage` or the environment setting
+`ADAPTIG_TELEMETRY=0` turns counting off. On Windows, `~` is your user home.
+For deletion requests, use `/adaptig-trainer:feedback` with the ID from
+`~/.adaptig/installer-id`.
 
 ## Updates
 
-To get new versions automatically: open `/plugin`, go to **Marketplaces**, select **adaptig**, and turn on auto-update. To update by hand: `/plugin marketplace update adaptig`.
+In Claude Code, open `/plugin`, go to **Marketplaces**, select **adaptig** and
+choose **Update marketplace**. In a shell, use:
+
+```
+claude plugin marketplace update adaptig
+claude plugin update adaptig-trainer@adaptig
+```
+
+Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
+from **Plugins**, check that **adaptig-trainer** is at **1.1.1** or later, and open a
+new conversation. Run `/adaptig-trainer:start` to see the seven steps.
+[Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
 
 ## Licence
 

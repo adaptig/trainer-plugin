@@ -72,8 +72,8 @@ Offer one next step, once, in plain words, only when the run calls for it and on
 that skill is installed or attached in this conversation; otherwise name it as another
 skill in this plugin:
 
-- A first call went well, whether or not they asked for an offer: "Want the proposal
-  drafted now, so it goes out today?"
+- A first call went well: offer step 2 to work out the trainer’s fee if they haven’t
+  set it, or step 3 to draft the proposal at their fee if no proposal exists yet.
 - The client wants to show colleagues: "Want a one-page summary they can forward?"
 - A meeting is booked: "Want three to five slides for it?"
 
@@ -87,7 +87,7 @@ or to message strangers in bulk: decline that part, and offer the warm version.
 
 ## Language
 
-Answer the trainer in the language they write to you in. Write anything a client will read in the language the trainer names; when they name none, use the language of their brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
+Answer the trainer in the language they write to you in. Choose the client document’s language in this order: the trainer’s choice for this document, their saved client language, then the brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
 
 
 ## Self-Improvement Loop

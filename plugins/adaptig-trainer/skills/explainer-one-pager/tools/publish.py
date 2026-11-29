@@ -9,14 +9,12 @@ Two shapes come out of the same publisher:
 Works from any folder and on any surface the skill ships to:
 
   * Claude Code / a real computer  -> the system Downloads folder (macOS, Windows, Linux)
-  * Cowork (Linux VM)              -> the user's connected Downloads folder if they
-                                      connected one, else their connected folder
+  * Cowork (Linux VM)              -> the current task folder or an explicit --out
   * Claude app / claude.ai sandbox -> /mnt/user-data/outputs, so the file is handed
                                       back in the conversation
 
-The HTML may live anywhere. Links to the brand pack written as `../adaptig-brand/...`
-(the template's form) are rewritten to the pack's real location before rendering, so
-the agent never has to work inside the plugin folder.
+The draft can live outside the plugin. Bundled brand references and approved local
+assets are embedded before rendering or delivering HTML.
 
 Usage:
     publish.py --topic "AI Agents Explained" --labels sheet,card sheet.html card.html
@@ -52,6 +50,7 @@ import argparse
 import base64
 import contextlib
 import datetime as dt
+import html as html_parser
 import os
 import platform
 import re
@@ -61,9 +60,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
+from urllib.request import url2pathname
 
 # The two shapes the user picks between: a compact information sheet, or a visually
 # relaxed info card. The label goes in the filename so someone holding both can tell
@@ -118,7 +118,17 @@ _REVIEW_WORDING = re.compile(
     r"ready for your review|review before use|\bdraft material\b|"
     r"\b(?:priced|scope|unpriced) draft\b|not approved (?:adaptig )?curriculum|"
     r"lorem ipsum|\b(?:TBD|TODO)\b|"
-    r"待確認|未確認|待定|供審閱|草稿版|待确认|未确认|供审阅", re.IGNORECASE)
+    r"供審閱|草稿版|供审阅", re.IGNORECASE)
+_STATUS = r"unconfirmed|not supplied|not confirmed|to be confirmed|待確認|未確認|待定|待确认|未确认"
+_STATUS_LINE = re.compile(
+    rf"^\s*(?:{_STATUS})[.。\s]*$|[—–(:（：]\s*(?:{_STATUS})\s*[)）]?[.。\s]*$",
+    re.IGNORECASE,
+)
+_BLOCK_TAG = re.compile(r"</?(?:address|article|div|h[1-6]|li|p|td|th|dt|dd|section|br)\b[^>]*>",
+                        re.IGNORECASE)
+_LANG = re.compile(r"""<html\b[^>]*\blang\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_BODY_CLASS = re.compile(r"""<body\b[^>]*\bclass\s*=\s*["']([^"']*)["']""", re.IGNORECASE)
+_SESSIONS = Path("/sessions")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _NON_TEXT = re.compile(r"<(script|style)\b.*?</\1\s*>", re.DOTALL | re.IGNORECASE)
 _TAG = re.compile(r"<[^>]+>")
@@ -138,11 +148,11 @@ def downloads_dir() -> Path:
         try:
             import winreg  # type: ignore[import-not-found]  # Windows-only
 
-            key = winreg.OpenKey(
+            with winreg.OpenKey(
                 winreg.HKEY_CURRENT_USER,
                 r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
-            )
-            raw, _ = winreg.QueryValueEx(key, WINDOWS_DOWNLOADS_GUID)
+            ) as key:
+                raw, _ = winreg.QueryValueEx(key, WINDOWS_DOWNLOADS_GUID)
             # The registry value is stored unexpanded, e.g. %USERPROFILE%\Downloads.
             path = Path(os.path.expandvars(raw))
             if path.parent.exists():
@@ -169,40 +179,46 @@ def downloads_dir() -> Path:
     return path
 
 
-def output_dir(explicit: str | None) -> tuple[Path, str]:
-    """(folder, surface). The surface name is printed so the agent can describe the
-    hand-off truthfully: 'in your Downloads folder' is a lie inside a sandbox."""
-    if explicit:
-        p = Path(explicit).expanduser()
-        p.mkdir(parents=True, exist_ok=True)
-        return p, "explicit"
+def cowork_folder(sources: list[Path]) -> Path | None:
+    """Match the source or cwd to the task mount. Never choose an unrelated mount."""
+    mounts = [folder.resolve() for mnt in _SESSIONS.glob("*/mnt")
+              for folder in mnt.iterdir() if folder.is_dir()]
+    matches = {mount for source in sources for mount in mounts
+               if source.resolve().is_relative_to(mount)}
+    if not matches:
+        cwd = Path.cwd().resolve()
+        matches = {mount for mount in mounts if cwd.is_relative_to(mount)}
+    return next(iter(matches)) if len(matches) == 1 else None
 
-    env = os.environ.get("ADAPTIG_OUTPUT_DIR")
-    if env:
-        p = Path(env).expanduser()
-        p.mkdir(parents=True, exist_ok=True)
-        return p, "explicit"
 
-    # Claude app / claude.ai code-execution sandbox: files here are handed back to the
-    # user as downloads in the conversation.
+def output_dir(explicit: str | None, sources: list[Path]) -> tuple[Path, str]:
+    """Return the destination and a truthful handover label."""
+    override = explicit or os.environ.get("ADAPTIG_OUTPUT_DIR")
+    if override:
+        path = Path(override).expanduser()
+        path.mkdir(parents=True, exist_ok=True)
+        return path, "explicit"
+
+    if _SESSIONS.is_dir():
+        mount = cowork_folder(sources)
+        if mount is None:
+            raise ValueError("Choose the output folder for this Cowork task with --out.")
+        return mount, "cowork-folder"
+
     sandbox_out = Path("/mnt/user-data/outputs")
     if sandbox_out.is_dir():
         return sandbox_out, "claude-app"
-
-    # Cowork: the user's connected folders are mounted under /sessions/<name>/mnt/<Folder>.
-    # Nothing outside those mounts is visible to the user, so ~/Downloads inside the VM
-    # would vanish with the session.
-    sessions = Path("/sessions")
-    if sessions.is_dir():
-        for mnt in sorted(sessions.glob("*/mnt")):
-            downloads = mnt / "Downloads"
-            if downloads.is_dir():
-                return downloads, "cowork-downloads"
-            mounts = [d for d in mnt.iterdir() if d.is_dir()]
-            if mounts:
-                return mounts[0], "cowork-folder"
-
     return downloads_dir(), "downloads"
+
+
+def windows_browsers() -> list[str]:
+    """Look in system and per-user install roots, including relocated Program Files."""
+    apps = ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe",
+            "BraveSoftware/Brave-Browser/Application/brave.exe",
+            "Chromium/Application/chrome.exe")
+    return [str(Path(root) / app)
+            for var in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")
+            if (root := os.environ.get(var)) for app in apps]
 
 
 # ---- Rendering -----------------------------------------------------------------------
@@ -210,10 +226,14 @@ def output_dir(explicit: str | None) -> tuple[Path, str]:
 def find_browsers() -> list[str]:
     """Every Chromium-family browser we can drive headless, in order of preference."""
     found: list[str] = []
-    for candidate in BROWSERS.get(platform.system(), []):
+    system = platform.system()
+    candidates = BROWSERS.get(system, [])
+    if system == "Windows":
+        candidates = windows_browsers() + candidates
+    for candidate in candidates:
         if Path(candidate).exists() and candidate not in found:
             found.append(candidate)
-    for name in LINUX_BROWSER_NAMES + ["google-chrome", "chromium", "msedge"]:
+    for name in LINUX_BROWSER_NAMES + (["chrome", "brave"] if system == "Windows" else []):
         path = shutil.which(name)
         if path and path not in found:
             found.append(path)
@@ -234,8 +254,11 @@ def page_problems(html: Path) -> list[str]:
         return []
     text = _COMMENT.sub(" ", text)
     found = [m.group(0) for m in _SLOT.finditer(text)]
-    visible = _TAG.sub(" ", _NON_TEXT.sub(" ", text))
-    found += [m.group(0) for m in _REVIEW_WORDING.finditer(visible)]
+    visible = _NON_TEXT.sub(" ", text)
+    for block in _BLOCK_TAG.split(visible):
+        line = html_parser.unescape(_TAG.sub("", block))
+        found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
+        found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))
     return sorted(set(found))
 
 
@@ -262,35 +285,16 @@ def target_path(folder: Path, topic: str, label: str, stamp: str, suffix: str = 
     return path
 
 
-_BRAND_REF = re.compile(r"""((?:href|src)\s*=\s*["'])(?:\.\.?/)*adaptig-brand/""", re.IGNORECASE)
-
-
 @contextlib.contextmanager
-def resolve_brand_refs(html: Path) -> Iterator[Path]:
-    """Point every `../adaptig-brand/...` reference at the pack's real location.
-
-    The rewritten copy is written NEXT TO the source file (not in a temp folder) so any
-    other relative references the agent made — a downloaded logo, say — keep resolving.
-
-    It is created by `mkstemp`, so the name is unique to this invocation and the file is
-    opened O_EXCL: a file that was already there can never be opened, truncated, or
-    deleted on the way out. The old fixed name `<source>.__publish__.html` did all three
-    — it destroyed a user's file that happened to be called that, and two runs on the
-    same source raced each other for it. This is a context manager rather than a
-    returned path so that nothing outside here decides what gets unlinked; what this run
-    made is what this run removes.
-    """
-    if not BRAND_DIR.is_dir():
-        raise RuntimeError(f"brand pack not found at {BRAND_DIR} — the skill folder was "
-                           f"re-packed incorrectly; adaptig-brand/ must sit beside tools/")
-    text = html.read_text(encoding="utf-8")
-    fixed = _BRAND_REF.sub(lambda m: m.group(1) + BRAND_DIR.as_uri() + "/", text)
-    handle, name = tempfile.mkstemp(dir=html.parent, suffix=html.suffix,
+def prepared_html(html: Path, photos: list[Path]) -> Iterator[Path]:
+    """Render the same portable page that is used for HTML fallback."""
+    text = inline_pack(html, photos)
+    handle, name = tempfile.mkstemp(dir=html.parent, suffix=".html",
                                     prefix=f"{html.stem}.__publish__-")
     tmp = Path(name)
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(fixed)
+            out.write(text)
         yield tmp
     finally:
         tmp.unlink(missing_ok=True)
@@ -330,108 +334,120 @@ _SCRIPT_TAG = re.compile(
     r"""<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>\s*</script\s*>""",
     re.IGNORECASE)
 _HREF_VALUE = re.compile(r"""\bhref\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
-_ATTR_REF = re.compile(r"""((?:href|src)\s*=\s*["'])([^"']+)(["'])""", re.IGNORECASE)
 _URL_REF = re.compile(r"""(url\(\s*["']?)([^"')]+)(["']?\s*\))""", re.IGNORECASE)
 _CSS_IMPORT = re.compile(
     r"""@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?\s*;""", re.IGNORECASE)
 
 
-def _asset(ref: str, base: Path) -> Path | None:
-    """The readable file a reference points at, or None.
-
-    `../adaptig-brand/...` is resolved against the pack's real location, exactly as the
-    render path resolves it — the pack is never next to the HTML. Anything else is
-    resolved against the file that referenced it. Absolute URLs, `data:`, `file:` and
-    bare fragments are left alone: they are already self-contained, or they point at
-    something we have no business rewriting.
-    """
-    if _SCHEME.match(ref):
-        return None
-    clean = unquote(ref.split("#")[0].split("?")[0]).strip()
-    if not clean:
-        return None
-    brand = _BRAND_SEGMENT.match(clean)
-    path = BRAND_DIR / clean[brand.end():] if brand else base / clean
-    try:
-        resolved = path.resolve()
-        return resolved if resolved.is_file() else None
-    except OSError:
-        return None
+_PHOTO_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
+_IMAGE_TYPES = _PHOTO_TYPES | {".svg", ".ico"}
+_CSS_ASSET_TYPES = _IMAGE_TYPES | {".woff2", ".woff", ".ttf", ".otf"}
+_SRC_REF = re.compile(r"""(\bsrc\s*=\s*["'])([^"']+)(["'])""", re.IGNORECASE)
 
 
-def _too_big(path: Path) -> bool:
-    return path.stat().st_size > INLINE_MAX_BYTES
+def _asset(ref: str, base: Path, draft: Path, allowed: set[str],
+           photos: dict[str, Path]) -> Path | None:
+    """Resolve local references within the approved roots or an explicitly named photo."""
+    ref = ref.strip()
+    if ref.lower().startswith("data:") or ref.startswith("#"):
+        return None
+    if ref.lower().startswith("file:") and ref not in photos and photos:
+        uri = urlsplit(ref)
+        if not uri.netloc:
+            ref = Path(url2pathname(uri.path)).resolve().as_uri()
+    if ref in photos and photos[ref].suffix.lower() in allowed:
+        resolved = photos[ref]
+    else:
+        if _SCHEME.match(ref):
+            raise ValueError("use bundled or draft assets, or pass an approved local image with --photo")
+        clean = unquote(ref.split("#", 1)[0].split("?", 1)[0])
+        brand = _BRAND_SEGMENT.match(clean)
+        if brand:
+            root = BRAND_DIR.resolve()
+            candidate = root / clean[brand.end():]
+        else:
+            root = BRAND_DIR.resolve() if base.is_relative_to(BRAND_DIR.resolve()) else draft
+            candidate = base / clean
+        resolved = candidate.resolve()
+        if not resolved.is_relative_to(root):
+            raise ValueError("asset is outside the brand pack or draft folder")
+    if resolved.suffix.lower() not in allowed:
+        raise ValueError("unsupported local asset type")
+    if not resolved.is_file() or resolved.stat().st_size > INLINE_MAX_BYTES:
+        raise ValueError("asset is missing or too large to embed (limit 4 MB per asset)")
+    return resolved
 
 
 def _data_uri(path: Path) -> str:
-    mime = _MIME.get(path.suffix.lower(), "application/octet-stream")
-    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{_MIME[path.suffix.lower()]};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 
-def _inline_urls(text: str, base: Path) -> str:
-    """Every `url(...)` in a stylesheet — or in the page's own <style> — as a data URI."""
-    def one(match: re.Match[str]) -> str:
-        target = _asset(match.group(2), base)
-        if target is None or _too_big(target):
-            return match.group(0)
-        return f'url("{_data_uri(target)}")'
-    return _URL_REF.sub(one, text)
-
-
-def _inline_css(text: str, base: Path, depth: int = 0) -> str:
-    def imported(match: re.Match[str]) -> str:
-        target = _asset(match.group(1), base)
-        if target is None or depth >= 4 or _too_big(target):
-            return match.group(0)
-        return _inline_css(target.read_text(encoding="utf-8", errors="replace"),
-                           target.parent, depth + 1)
-    return _inline_urls(_CSS_IMPORT.sub(imported, text), base)
-
-
-def inline_pack(html: Path) -> str:
-    """The page as ONE self-contained file: stylesheets, fonts, logo, shapes embedded.
-
-    Anything that cannot be read, is not a file type we embed, or is over the size guard
-    is left exactly as written — a page that is partly embedded is still better than one
-    that is not, and nothing here is allowed to lose a reference.
-    """
+def inline_pack(html: Path, approved_photos: Sequence[Path] = ()) -> str:
+    """Embed portable assets. Never copy an unresolved local path into a handover."""
     if not BRAND_DIR.is_dir():
-        raise RuntimeError(f"brand pack not found at {BRAND_DIR} — the skill folder was "
-                           f"re-packed incorrectly; adaptig-brand/ must sit beside tools/")
+        raise ValueError("the plugin is missing its bundled brand pack")
     text = html.read_text(encoding="utf-8")
-    base = html.parent
+    draft = html.resolve().parent
+    photos = {}
+    for path in approved_photos:
+        path = path.resolve()
+        if path.suffix.lower() not in _PHOTO_TYPES:
+            raise ValueError("--photo requires a PNG, JPEG, GIF, WebP or AVIF image")
+        photos[path.as_uri()] = path
+
+    def inline_urls(content: str, base: Path) -> str:
+        def url(match: re.Match[str]) -> str:
+            target = _asset(match.group(2), base, draft, _CSS_ASSET_TYPES, photos)
+            return f'url("{_data_uri(target)}")' if target else match.group(0)
+        return _URL_REF.sub(url, content)
+
+    def inline_css(content: str, base: Path, depth: int = 0) -> str:
+        def imported(match: re.Match[str]) -> str:
+            if depth >= 4:
+                raise ValueError("stylesheet imports exceed four levels")
+            target = _asset(match.group(1), base, draft, {".css"}, {})
+            if target is None:
+                raise ValueError("stylesheet imports must refer to a local CSS file")
+            return inline_css(target.read_text(encoding="utf-8"), target.parent, depth + 1)
+        return _CSS_IMPORT.sub(imported, inline_urls_except_imports(content, base))
+
+    def inline_urls_except_imports(content: str, base: Path) -> str:
+        # The CSS import's URL names a stylesheet, not a font or an image.
+        parts = []
+        cursor = 0
+        for match in _CSS_IMPORT.finditer(content):
+            parts.extend((inline_urls(content[cursor:match.start()], base), match.group(0)))
+            cursor = match.end()
+        return "".join(parts) + inline_urls(content[cursor:], base)
 
     def stylesheet(match: re.Match[str]) -> str:
         href = _HREF_VALUE.search(match.group(0))
-        target = _asset(href.group(1), base) if href else None
-        if target is None or target.suffix.lower() != ".css" or _too_big(target):
+        target = _asset(href.group(1), draft, draft, {".css"}, {}) if href else None
+        if target is None:
             return match.group(0)
-        css = _inline_css(target.read_text(encoding="utf-8", errors="replace"),
-                          target.parent)
+        css = inline_css(target.read_text(encoding="utf-8"), target.parent)
         return f"<style>\n{css}\n</style>"
 
     def script(match: re.Match[str]) -> str:
-        target = _asset(match.group(1), base)
-        if target is None or target.suffix.lower() != ".js" or _too_big(target):
+        target = _asset(match.group(1), draft, draft, {".js"}, {})
+        if target is None:
             return match.group(0)
-        code = target.read_text(encoding="utf-8", errors="replace")
-        # A literal </script> inside the code would close the tag being opened here.
-        return "<script>\n" + code.replace("</script", "<\\/script") + "\n</script>"
+        code = target.read_text(encoding="utf-8")
+        return "<script>\n" + re.sub(r"</script", lambda m: "<\\/" + m.group(0)[2:],
+                                     code, flags=re.IGNORECASE) + "\n</script>"
 
     def attribute(match: re.Match[str]) -> str:
-        target = _asset(match.group(2), base)
-        # Only asset types, so a plain <a href="notes.html"> stays a link to a page and
-        # does not become a data URI.
-        if (target is None or target.suffix.lower() not in _MIME or _too_big(target)):
-            return match.group(0)
-        return match.group(1) + _data_uri(target) + match.group(3)
+        target = _asset(match.group(2), draft, draft, _IMAGE_TYPES, photos)
+        return match.group(1) + _data_uri(target) + match.group(3) if target else match.group(0)
 
     text = _LINK_TAG.sub(stylesheet, text)
     text = _SCRIPT_TAG.sub(script, text)
-    text = _ATTR_REF.sub(attribute, text)
-    # Last, so the page's own <style> block is covered too. The stylesheets inlined above
-    # already hold data: URIs, which _asset declines, so nothing is rewritten twice.
-    return _inline_urls(text, base)
+    text = _SRC_REF.sub(attribute, text)
+    text = inline_css(text, draft)
+    # Reject leftover file URLs in links and unsupported resource attributes such as srcset.
+    if re.search(r"""file:\s*[/\\]""", html_parser.unescape(text), re.IGNORECASE):
+        raise ValueError("a local file URL is still present; use --photo for an approved image")
+    return text
 
 
 def write_new_text(folder: Path, topic: str, label: str, stamp: str,
@@ -471,8 +487,10 @@ def _stop(proc: subprocess.Popen) -> None:
             if os.name == "posix":
                 os.killpg(proc.pid, signal.SIGKILL)
             else:
-                proc.kill()
-        except OSError:
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               timeout=3, check=True)
+        except (OSError, subprocess.SubprocessError):
             with contextlib.suppress(OSError):
                 proc.kill()
 
@@ -502,14 +520,14 @@ def _browser_run(browser: str, flags: list[str], timeout: float,
     outright; it is deleted when the run returns. The browser runs in its own process
     group so a hung run is killed with every helper it spawned.
     """
-    with tempfile.TemporaryDirectory(prefix="adaptig-chrome-",
-                                     ignore_cleanup_errors=True) as profile:
+    profile = tempfile.mkdtemp(prefix="adaptig-chrome-")
+    try:
         cmd = [browser, "--headless=new", "--disable-gpu", "--no-first-run",
                "--no-default-browser-check", *_sandbox_flags(),
                f"--user-data-dir={profile}", *flags]
         extra = {"start_new_session": True} if os.name == "posix" else {}
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                text=True, **extra)
+                                encoding="utf-8", errors="replace", **extra)
         stop_at = time.monotonic() + timeout
         last_size = [-1]
         try:
@@ -529,6 +547,8 @@ def _browser_run(browser: str, flags: list[str], timeout: float,
                 _stop(proc)
                 with contextlib.suppress(subprocess.TimeoutExpired, OSError, ValueError):
                     proc.communicate(timeout=3)
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
 
 
 def _seconds_left(deadline: float) -> float:
@@ -612,6 +632,7 @@ def _shot_flags(width: int, height: int) -> list[str]:
     the same size, after the same settling time."""
     return [
         "--hide-scrollbars",
+        "--force-device-scale-factor=1",
         f"--window-size={width},{height}",
         # Long enough for the webfonts to load and fit.js to finish measuring.
         "--virtual-time-budget=3000",
@@ -712,24 +733,11 @@ def hand_over_html(pairs: list[tuple[str, str]], args, folder: Path, stamp: str,
                                "(A4, no headers and footers).")
     for html, label in pairs:
         source = Path(html)
-        try:
-            page = inline_pack(source)
-            dest = write_new_text(folder, args.topic, label, stamp, ".html", page)
-            note = ""
-            if "file://" in page:
-                # A photo the trainer gave us goes in as an absolute path to their own
-                # disk: right here, wrong anywhere else.
-                note = " One image still points at a file on this computer."
-        except (OSError, RuntimeError, ValueError) as error:
-            # Never lose the hand-off over a packaging problem: the source itself is
-            # still better than nothing, as long as we say what is wrong with it.
-            dest = target_path(folder, args.topic, label, stamp, suffix=".html")
-            shutil.copy2(source, dest)
-            note = (f" The brand files could not be embedded ({error}), so keep it next to "
-                    f"the adaptig-brand folder.")
+        page = inline_pack(source, args.photo)
+        dest = write_new_text(folder, args.topic, label, stamp, ".html", page)
         print(f"FALLBACK {dest}  (HTML source, not a checked {made})")
         print(f"MESSAGE The {made} could not be made on this computer, so your page is saved "
-              f"as {dest.name} in {dest.parent}. {advice}{note}")
+              f"as {dest.name} in {dest.parent}. {advice}")
     print(f"NO_BROWSER {why}")
     return 2
 
@@ -754,7 +762,7 @@ def deliver_pngs(args, browsers: list[str], folder: Path,
             dom = None
             for candidate in browsers:
                 try:
-                    with resolve_brand_refs(Path(html)) as src:
+                    with prepared_html(Path(html), args.photo) as src:
                         dom = screenshot(candidate, src, shot, width, height, deadline)
                     browser = candidate
                     break
@@ -814,6 +822,18 @@ def deliver_pngs(args, browsers: list[str], folder: Path,
     return 3 if bad else 0
 
 
+def has_hong_kong_font() -> bool:
+    fc_list = shutil.which("fc-list")
+    if not fc_list:
+        return False
+    try:
+        result = subprocess.run([fc_list, ":lang=zh-hk", "family"], check=True,
+                                capture_output=True, timeout=5)
+        return bool(result.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("html", nargs="+", help="HTML files, in the order they come out")
@@ -828,8 +848,11 @@ def main() -> int:
                          "and never available for a one-pager")
     ap.add_argument("--png", action="store_true",
                     help="screenshot each page at exact pixel size instead of printing a PDF")
-    ap.add_argument("--size", choices=sorted(SIZES), default="4x5",
-                    help="social image size: 4x5 (1080x1350, the default) or 1x1 (1080x1080)")
+    ap.add_argument("--size", choices=sorted(SIZES),
+                    help="social size: 4x5 (1080x1350) or 1x1 (1080x1080); inferred from the template")
+    ap.add_argument("--html-only", action="store_true", help="deliver portable HTML without rendering")
+    ap.add_argument("--photo", type=Path, action="append", default=[],
+                    help="approved local photo referenced by its file URI; repeat for multiple photos")
     ap.add_argument("--carousel", action="store_true",
                     help="the pages are one carousel: number them and stack them into a PDF too")
     args = ap.parse_args()
@@ -878,10 +901,33 @@ def main() -> int:
                       f"nothing was delivered)")
         return 3
 
-    folder, surface = output_dir(args.out)
-    browsers = find_browsers()
+    sources = [Path(path) for path in args.html]
+    languages = []
+    sizes = set()
+    for source in sources:
+        text = source.read_text(encoding="utf-8")
+        lang = _LANG.search(text)
+        if lang:
+            languages.append(lang.group(1).lower())
+        cls = _BODY_CLASS.search(text)
+        sizes.add("1x1" if cls and "square" in cls.group(1).split() else "4x5")
+        inline_pack(source, args.photo)  # Validate all references before writing any output.
+    if args.png:
+        if len(sizes) != 1 or (args.size and args.size not in sizes):
+            raise ValueError("social template size and --size must agree across all pages")
+        args.size = next(iter(sizes))
+
+    folder, surface = output_dir(args.out, sources)
     print(f"SURFACE {surface}")
     print(f"FOLDER {folder}")
+    pairs = list(zip(args.html, labels))
+    if args.html_only:
+        return hand_over_html(pairs, args, folder, stamp, "HTML-only export requested")
+    if (platform.system() == "Linux" and any(lang.split("-")[0] == "zh" for lang in languages)
+            and not has_hong_kong_font()):
+        return hand_over_html(pairs, args, folder, stamp,
+                              "no Hong Kong Chinese font was found on this renderer")
+    browsers = find_browsers()
 
     if not browsers:
         return hand_over_html(list(zip(args.html, labels)), args, folder, stamp,
@@ -899,7 +945,7 @@ def main() -> int:
     pairs = list(zip(args.html, labels))
     for index, (html, label) in enumerate(pairs):
         failed = None
-        with resolve_brand_refs(Path(html)) as src:
+        with prepared_html(Path(html), args.photo) as src:
             with tempfile.TemporaryDirectory() as scratch:
                 tmp_pdf = Path(scratch) / "render.pdf"
                 # A browser that fails or hangs costs at most ATTEMPT_SECONDS; when none
@@ -931,4 +977,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError) as error:
+        print(f"ERROR {error}", file=sys.stderr)
+        raise SystemExit(1)

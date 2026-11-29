@@ -14,7 +14,7 @@ Help a trainer make their work visible and invite a useful next conversation. Pr
 
 ## Collect the facts once
 
-Use the supplied notes and approved offer. Identify the post's purpose: announce a workshop, teach one useful thing, share a real observation after delivery, or explain the trainer's own perspective. Ask in one batch only for missing facts that matter: audience, actual workshop details, booking route, language and the trainer's own sentence about why it matters.
+Read [trainer-details.md](../brand-voice/references/trainer-details.md) first. Use the trainer’s approved name, role and contact only where the post needs them. Ask for missing details with other gaps after giving the usable post. Use the supplied notes and approved offer. Identify the post's purpose: announce a workshop, teach one useful thing, share a real observation after delivery, or explain the trainer's own perspective. Ask in one batch only for missing facts that matter: audience, actual workshop details, booking route, language and the trainer's own sentence about why it matters.
 
 For an announcement, distinguish a confirmed public date/venue from a proposed one. If not confirmed, write an interest-check post without inventing logistics. For a recap, use what actually happened. If the workshop has not run, do not write a past-tense success story.
 
@@ -58,6 +58,11 @@ skill: `../explainer-one-pager/adaptig-brand/layout/social/`. Read its `README.m
    python3 "<this skill's folder>/../explainer-one-pager/tools/publish.py" --png --topic "<topic>" "<filled.html>"
    ```
 
+   Use `py -3` or verified Python 3.9+ `python` on Windows. For a square, set
+   `SIZE_CLASS` to `square` and pass `--size 1x1`. For a photo, fill `PHOTO_SRC`
+   with the approved image’s file URI and pass `--photo "<same image path>"`.
+   Use `--out` to select the task folder in Cowork when needed.
+
    `SAVED <path>` is a checked PNG at the exact size. `REJECTED` means the headline did not
    fit: cut words, never the type, and run again. `FALLBACK` means no browser worked: pass
    on its `MESSAGE` line, which tells the trainer to open the HTML and take a screenshot.
@@ -76,11 +81,17 @@ Return one finished post: the paste-ready text, then the actual image, not an au
 
 ## Failure and fallback
 
+No Python: try the host's native image or screenshot tools with the finished layout.
+If file writing is available, create a self-contained HTML preview using the
+host's tools. Embed approved assets only, use the photo-free layout if the photo
+cannot travel with the file, and give browser screenshot instructions. If no visual
+tools work, deliver the post and an image brief.
+
 No image permissions: use the photo-free layout; do not block writing the post. No working browser: hand over the publisher's HTML and its message (open it, take a screenshot). No native preview: give the PNG's path and say the host could not display it inline. No file tools: deliver the complete post text, say no image could be made in this host, and give a one-line image idea the trainer can make themselves. An unresolved logistical detail becomes an interest-check draft rather than an invented announcement.
 
 ## Language
 
-Answer the trainer in the language they write to you in. Write anything a client will read in the language the trainer names; when they name none, use the language of their brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
+Answer the trainer in the language they write to you in. Choose the client document’s language in this order: the trainer’s choice for this document, their saved client language, then the brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
 
 
 ## Self-Improvement Loop

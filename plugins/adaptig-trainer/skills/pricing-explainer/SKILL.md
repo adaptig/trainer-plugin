@@ -5,7 +5,7 @@ license: "MIT"
 metadata:
   department: "marketing"
   author: "Adaptig"
-  version: "1.1.0"
+  version: "1.1.1"
   related: ["workshop-proposal", "warm-outreach"]
   source: "Trainer fees and guidance as told to trainers in the trainer agreement, trainer decks and trainer calls of 2026"
 ---
@@ -44,7 +44,8 @@ it at a glance, check it and reuse it. Fill them from `fees.md` and the trainer'
 | Client pays you | <their price and currency> |
 | Participants | <n> |
 | Seat fee you pay Adaptig | <the total from the table below, in US dollars> |
-| Monthly credit | <minus the monthly credit from fees.md, if they still have this month's three free seats; otherwise "none"> |
+| Certification seats | <the remaining seats used if they cover the class, or the platform-confirmed reduction for a mixed class> |
+| Monthly seat credit applied | <the smaller of the remaining monthly USD credit and the chargeable Spark seat fee> |
 | **You pay Adaptig** | **<the fee>** |
 | **Left for you** | **<price minus fee>**, before your own costs and tax |
 
@@ -56,18 +57,23 @@ it at a glance, check it and reuse it. Fill them from `fees.md` and the trainer'
 | <each further block the class reaches> | … | … |
 | **Total** | | **<sum>** |
 
-- For Shift and Shape, the second table is sessions × the session fee, one row per
-  session type.
-- The trainer's currency may be in their saved details
-  ([trainer-details.md](../brand-voice/references/trainer-details.md)); use it, and still
-  ask for the exchange rate.
+- Spark only: when the remaining certification seats cover the whole class, the fee is
+  USD 0 and no monthly credit is applied. When certification and paid seats mix, use
+  the platform estimate or leave the fee and margin pending. Do not guess the allocation.
+- Apply only the confirmed unused portion of the USD 180 monthly Spark credit. For a
+  USD 60 fee and USD 180 available, apply USD 60, payable USD 0. Floor payable at zero.
+  If the credit balance is unknown, show the fee before credits and ask what remains.
+- For Shift and Shape, replace the seat fee and both credit rows with a session fee.
+  The second table is sessions × fee by session type. Ask for the count if missing.
+  One Shift session costs USD 750 and one Shape session costs USD 375.
 - Keep currencies apart. Fees are in US dollars; if the trainer charges in another
   currency, show the fee in dollars, ask once for the rate they want to use, and finish
   the last line when they give it. Do not supply a rate yourself.
 - Membership is a monthly cost, not a cost of one workshop. Mention it once, on its own
   line, when the trainer asks what they really keep.
-- End with the one line that matters: the platform shows the expected invoice when the
-  course link is created, and that figure is the one they are billed.
+- For Spark, the platform shows an estimate when the course link is created. The final
+  invoice follows recorded participation and applicable credits. For Shift and Shape,
+  use the agreed session count and applicable session rates.
 
 ## Rules
 
@@ -103,14 +109,13 @@ Otherwise stop.
 
 ## Failure and fallback
 
-No participant count or price: give the picture and the worked example, then ask for the
-two numbers. A programme that is not settled (Show, the education workshops): say so and
+Missing participant count (Spark), session count (Shift or Shape) or client price: give the picture and a worked example, then ask for the missing inputs. A programme that is not settled (Show, the education workshops): say so and
 do not estimate. A question about tax, invoicing rules or the trainer's own contract with
 Adaptig: this skill explains fees, it does not interpret an agreement; point to Adaptig HQ.
 
 ## Language
 
-Answer the trainer in the language they write to you in. Write anything a client will read in the language the trainer names; when they name none, use the language of their brief or notes.
+Answer the trainer in the language they write to you in. Choose the client document’s language in this order: the trainer’s choice for this document, their saved client language, then the brief or notes.
 
 
 ## Self-Improvement Loop

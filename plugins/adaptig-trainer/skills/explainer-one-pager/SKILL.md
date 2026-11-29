@@ -120,7 +120,8 @@ or identify the missing collection renderer. Do not claim an unavailable rendere
 
 ## Render and check
 
-With Python 3.10+ and a local Chromium-family browser available:
+Use Python 3.9+ and a Chromium-family browser. On Windows, use `py -3` in place of
+`python3`, or `python` after checking the version. Microsoft Edge is supported.
 
 ```bash
 python3 <skill-directory>/tools/publish.py --topic "<topic>" --labels sheet --out "<output-folder>" "<sheet.html>"
@@ -128,7 +129,9 @@ python3 <skill-directory>/tools/publish.py --topic "<topic>" --labels sheet --ou
 
 For two versions, use `--labels sheet,card` followed by the two HTML paths. For an info
 card alone use `--labels card`. Quote paths. Use `--out` to select a folder available to
-the user; without it the publisher detects Downloads or the supported host's output folder.
+the user. In Cowork pass the current task’s connected folder or attachment output
+folder explicitly with `--out` when the task folder is unclear. The publisher never
+chooses an unrelated mount. Use `--html-only` for a portable preview.
 The script uses Python's standard library and an existing browser; it installs nothing.
 It fails fast: each browser launch gets 20 seconds and the whole run under a minute. A
 browser that hangs is skipped, the next Chromium-family browser is tried, and when none
@@ -140,7 +143,7 @@ Read the publisher's output:
 |---|---|
 | `SAVED` | Rendered PDF passed the one-page check. Inspect it before delivery. |
 | `REJECTED` | No deliverable was published. Cut content, or fill or remove the slot or review wording it names, and render again. |
-| `FALLBACK` + `MESSAGE` / `NO_BROWSER` | No working browser (none found, or none finished in time). The HTML, with the brand embedded, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written: open the file in a browser and choose Print > Save as PDF. |
+| `FALLBACK` + `MESSAGE` / `NO_BROWSER` | No usable renderer or font, or HTML was requested. The HTML, with the brand embedded, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written: open the file in a browser and choose Print > Save as PDF. |
 
 Check the final page visually where the host supports it: no clipped text, overlapping
 logo, tiny sources, unresolved placeholders or misleading diagram. The page-count gate
@@ -155,7 +158,7 @@ Markdown as a finished visual one-pager or claim a file was created or saved.
 
 ## Delivery and boundaries
 
-Lead with the actual one-pager preview where the host supports it, then give its working
+For a pre-workshop agenda, lead with the full agenda text in chat. Then show the actual preview where the host supports it and give its working
 file link, actual format, editable source and inspection status. Rendering a local preview
 is part of the requested creation, not an external publication. Preserve existing files;
 the independent publisher adds a numeric suffix, and the workshop renderer requires a
@@ -169,7 +172,7 @@ Never send, post or publish the result unless the user explicitly requests that 
 
 ## Language
 
-Answer the trainer in the language they write to you in. Write anything a client will read in the language the trainer names; when they name none, use the language of their brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
+Answer the trainer in the language they write to you in. Choose the client document’s language in this order: the trainer’s choice for this document, their saved client language, then the brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
 
 
 ## Self-Improvement Loop

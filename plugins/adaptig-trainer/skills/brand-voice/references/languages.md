@@ -34,11 +34,11 @@ does should read it before it goes to the client.
 
 ## Files in another language
 
-- The workshop pack renderer: set `"lang"` in the JSON (`"zh-Hant-HK"`, `"es"`…). It sets
-  the page language, and with a Chinese tag it prints its own headings in Traditional
-  Chinese.
-- The one-pager and the social images: put the tag in the template's `{{LANG}}` slot.
-- No Chinese font is bundled; the page uses the system's. On Linux (Cowork), run
-  `fc-list :lang=zh-hk | head -1` before making a Chinese PDF or PNG. If nothing is
-  listed, the characters would print as boxes: hand over the HTML and tell the trainer to
-  open it on their own computer to print or screenshot it.
+- The workshop pack renderer: set `lang` in the JSON. For English and Traditional
+  Chinese, the renderer supplies the headings. For another language, translate
+  the UI labels as described in the [artifact schema](../../training-materials/references/artifact-schema.md).
+- The one-pager and social templates use the tag in their `{{LANG}}` slot.
+- The publisher checks for a Hong Kong Chinese font on Linux before exporting
+  a Chinese PDF or PNG. If none is found, deliver its portable HTML and pass on
+  the instruction to open it on a computer with suitable Chinese fonts. Use
+  `--html-only` to intentionally request that portable format.
