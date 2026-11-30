@@ -295,7 +295,51 @@ class NextProgrammeTest(unittest.TestCase):
     def test_the_workshop_plan_plants_the_next_step(self):
         materials = self.flat(PLUGIN / "skills/training-materials/SKILL.md")
         self.assertIn("next-programme.md", materials)
-        self.assertIn("facilitator notes only", materials)
+        self.assertIn("in the chat reply only", materials)
+
+    def test_sales_notes_never_go_in_a_file_participants_can_open(self):
+        # Why the rule exists: the workshop file carries the facilitator note and
+        # shows it to anyone who reveals the sample answer.
+        note = "Watch for the people who are clearly ahead."
+        brief = {
+            "company": "Fictional Workshop", "label": "Training", "title": "Spark practice",
+            "subtitle": "Practical AI", "audience": "Staff", "duration": "4 hours",
+            "participants": "12 people", "learningOutcomes": ["Verify an answer"],
+            "timeline": [{"minutes": 240, "title": "Practice", "activity": "Check an answer"}],
+            "exercise": {
+                "title": "Practice", "brief": "Verify an answer.", "task": "Check the facts.",
+                "prompt": "Review these facts.", "modelAnswer": "Review the evidence.",
+                "stretch": "Verify three claims.", "inputs": [{"label": "Example", "text": "Sample"}],
+                "checks": ["Cites evidence"], "facilitatorNote": note,
+            },
+        }
+        self.assertIn(note, PACK["render"](brief, document="workshop", single=True))
+        for relative in ("skills/training-materials/SKILL.md", "commands/prep-workshop.md",
+                         "skills/warm-outreach/references/next-programme.md"):
+            with self.subTest(file=relative):
+                text = self.flat(PLUGIN / relative)
+                self.assertIn("chat reply only", text)
+                self.assertNotIn("list in the facilitator notes", text)
+        self.assertIn("`exercise.facilitatorNote`", self.flat(PLUGIN / "skills/training-materials/SKILL.md"))
+
+    def test_the_follow_up_fits_what_the_client_has_and_said(self):
+        share = self.flat(PLUGIN / "commands/share-workshop.md")
+        for needed in ("other teams asking", "none of these yet", "30-day check-in",
+                       "just finished", "declined"):
+            self.assertIn(needed, share)
+        proposal = self.flat(PLUGIN / "commands/proposal.md")
+        for needed in ("already in this offer", "declined"):
+            self.assertIn(needed, proposal)
+
+    def test_the_follow_up_asks_and_does_not_assert(self):
+        page = self.flat(self.NEXT)
+        for needed in ("A question, not a verdict", "unless the client said so",
+                       "first candidates"):
+            self.assertIn(needed, page)
+        self.assertNotIn("Say that plainly to the client", page)
+        start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
+        step_six = start.split("**Step 6: ", 1)[1].split("**Step 7: ", 1)[0]
+        self.assertIn("candidates", " ".join(step_six.split()))
 
     def test_start_shows_the_follow_up_in_step_six(self):
         start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")

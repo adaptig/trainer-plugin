@@ -11,9 +11,9 @@ in ten becomes a champion who coaches the others. About one in ten builds workfl
 and solutions. Every leader can direct it.
 
 Spark covers the first 100. Shift builds the champions and the builders. Shape is for
-the leaders. A client who stops after Spark has a room of people who can use AI, and
-nobody whose job it is to spread it or to steer it. Say that plainly to the client. It
-is the reason for the next step.
+the leaders. After Spark alone, a client often has a room of people who have tried AI, and nobody
+whose job it is to spread it or to steer it. That is the reason for the next step. Ask
+the client whether it is true for them; do not tell them it is.
 
 ## What you are offering
 
@@ -31,15 +31,15 @@ Take lengths, rhythm and group sizes from that page, never from memory.
 | Step | What to do |
 |---|---|
 | 1. Win the client | Present the workshop as the first step. One sentence on what usually follows. Do not unload the catalogue. |
-| 3. Proposal | End with Possible next steps: Shift and Shape, one line each, marked as not part of this offer and priced separately. |
-| 5. Prepare the workshop | Plan two moments into the day: a closing question that asks who wants to go further, and a note of what the leaders ask about. Put a "watch for" list in the facilitator notes. |
+| 3. Proposal | End with Possible next steps: the later stages this offer does not include, one line each, marked as not part of this offer and priced separately. Leave out a programme the client already has or declined. |
+| 5. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
 | 6. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
 
 ## What you saw decides what you offer
 
 | What you saw in the room | Offer |
 |---|---|
-| A few people clearly ahead, or people asking how to go further | **Shift**, for those people |
+| A few people clearly ahead, or people asking how to go further | **Shift**, with those people as the first candidates for the group |
 | Leaders asking about rules, risk, tools or where to start | **Shape**, for the leadership team |
 | Both | Both: Shift for the champions and Shape for the leaders |
 | High satisfaction, and other teams asking about it | More Spark workshops for those teams first |
@@ -51,9 +51,11 @@ Write it with the `warm-outreach` skill. It goes to the person who hired the tra
 and has five parts, in this order:
 
 1. Thanks, and one real moment from the session.
-2. What the room can do now, in the client's own words when the trainer has them.
-3. What is still missing, chosen from what the trainer saw: nobody owns spreading it,
-   or the leaders have not set direction and rules.
+2. What happened in the session, only from what the trainer saw or the client said.
+   Attendance alone is not proof of a new skill.
+3. A question, not a verdict: what the trainer noticed, and a question about who will
+   take it further or who sets the rules. Never write that nobody owns AI, or that the
+   leaders have set no direction, unless the client said so.
 4. The offer: Shift, Shape or both, each in one plain sentence with who it is for and
    how it runs.
 5. One ask with a date: a short call with them and the person who decides.
@@ -71,6 +73,8 @@ Keep it short enough to read on a phone: up to about 150 words.
   workshop or from current approved Adaptig material.
 - **People by role, not by name,** unless the trainer says the client already knows who
   they are: "three people from finance", not their names.
+- **Never the programme they just finished, already have or declined.** After a Shift
+  or a Shape, offer only what the client does not have yet, or the check-in.
 - **Do not push.** A client who is not ready gets the 30-day check-in, not a second ask.
 
 ## When they hesitate
