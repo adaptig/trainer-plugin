@@ -7,8 +7,8 @@ description: Start here. See the eight steps from a first client message to feed
 
 **This step is running in ChatGPT or Codex.** Slash commands do not exist here: each
 step is a skill of this plugin with the same name (`start`, `win-client`,
-`discovery-call`, `price-workshop`, `proposal`, `agenda`, `prep-workshop`, `share-workshop`,
-`feedback`). When you tell the trainer what to do next, give them the words in
+`discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
+`share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
 quotation marks to type. Where the text says Claude, Cowork or Code, it means the
 assistant and app the trainer is using now. Make a file only when this app has the
 tools for it; otherwise give the text in the chat.
@@ -64,6 +64,7 @@ their name. Give any needed instructions in the conversation.
 | 2 | “Prepare my discovery call” | A plan for the first call, a reminder to record it, and a notes card afterwards |
 | 3 | “Price this workshop” | What you pay Adaptig and what you keep |
 | 4 | “Write the proposal” | A client proposal at your price |
+| | “Write the contract” | When the client says yes: a service agreement from your proposal, to check and send |
 | 5 | “Make the agenda” | A one-page agenda before the workshop |
 | 6 | “Prepare the workshop” | A timed plan, exercises, participant sheets and facilitator notes |
 | 7 | “Share the workshop” | A LinkedIn post, image, referral offer and the follow-up that opens Shift or Shape |
@@ -98,7 +99,8 @@ each: what the trainer gives, and what comes back.
    own costs and tax.
 4. **Step 4: Write the proposal** (“Write the proposal”). The notes card goes
    in and a proposal the client can review comes out, at the trainer's USD 3,000,
-   with none of Adaptig's fees in it.
+   with none of Adaptig's fees in it. When the client says yes,
+   “Write the contract” drafts the service agreement from it.
 5. **Step 5: Send the agenda** (“Make the agenda”). Show a client-facing
    mini-agenda: the objective, the timed blocks of the four hours (09:00 example,
    09:45 guided practice, 10:45 break, 11:00 practice on their own task, 12:30
@@ -132,6 +134,7 @@ trainer what to say to start it.
 
 Use the next applicable step. A trainer with a first call booked is at step 2, and
 so is one who has just had the call and has notes or a transcript. A client who has
+agreed and has no signed agreement yet gets `contract.md` first. A client who has
 agreed and still needs an agenda is at step 5; a trainer with an agenda who needs to
 prepare is at step 6. A completed workshop normally routes to step 7 unless the
 trainer asks for feedback. Follow `share-workshop.md`, including the referral offer.

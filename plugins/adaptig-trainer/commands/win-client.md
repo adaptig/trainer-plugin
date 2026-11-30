@@ -18,4 +18,4 @@ client copy. Once the trainer has set the fee, point to step 4 only if the propo
 still needs writing. If you just drafted it, follow the proposal handoff: step 5 after
 the client says yes. After a nudge on a proposal already sent, wait for a reply.
 
-Write in the trainer's voice, in the client's language (the `languages.md` reference the skill links to). Outreach goes out from the trainer's own account, so it needs no saved details. Contracts are not part of this version; if they ask for one, say so and suggest they ask Adaptig.
+Write in the trainer's voice, in the client's language (the `languages.md` reference the skill links to). Outreach goes out from the trainer's own account, so it needs no saved details. If they ask for a contract, that is `/adaptig-trainer:contract`, once the client has said yes.

@@ -25,6 +25,7 @@ SAY = {
     "discovery-call": "Prepare my discovery call",
     "price-workshop": "Price this workshop",
     "proposal": "Write the proposal",
+    "contract": "Write the contract",
     "agenda": "Make the agenda",
     "prep-workshop": "Prepare the workshop",
     "share-workshop": "Share the workshop",
@@ -34,8 +35,8 @@ SAY = {
 NOTE = """\
 **This step is running in ChatGPT or Codex.** Slash commands do not exist here: each
 step is a skill of this plugin with the same name (`start`, `win-client`,
-`discovery-call`, `price-workshop`, `proposal`, `agenda`, `prep-workshop`, `share-workshop`,
-`feedback`). When you tell the trainer what to do next, give them the words in
+`discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
+`share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
 quotation marks to type. Where the text says Claude, Cowork or Code, it means the
 assistant and app the trainer is using now. Make a file only when this app has the
 tools for it; otherwise give the text in the chat.

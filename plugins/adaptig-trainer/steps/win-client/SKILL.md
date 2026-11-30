@@ -7,8 +7,8 @@ description: Step 1 of 8. Win a client. Get the meeting through people you know,
 
 **This step is running in ChatGPT or Codex.** Slash commands do not exist here: each
 step is a skill of this plugin with the same name (`start`, `win-client`,
-`discovery-call`, `price-workshop`, `proposal`, `agenda`, `prep-workshop`, `share-workshop`,
-`feedback`). When you tell the trainer what to do next, give them the words in
+`discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
+`share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
 quotation marks to type. Where the text says Claude, Cowork or Code, it means the
 assistant and app the trainer is using now. Make a file only when this app has the
 tools for it; otherwise give the text in the chat.
@@ -28,4 +28,4 @@ client copy. Once the trainer has set the fee, point to step 4 only if the propo
 still needs writing. If you just drafted it, follow the proposal handoff: step 5 after
 the client says yes. After a nudge on a proposal already sent, wait for a reply.
 
-Write in the trainer's voice, in the client's language (the `languages.md` reference the skill links to). Outreach goes out from the trainer's own account, so it needs no saved details. Contracts are not part of this version; if they ask for one, say so and suggest they ask Adaptig.
+Write in the trainer's voice, in the client's language (the `languages.md` reference the skill links to). Outreach goes out from the trainer's own account, so it needs no saved details. If they ask for a contract, that is “Write the contract”, once the client has said yes.

@@ -7,8 +7,8 @@ description: Step 4 of 8. Write a workshop proposal. Turn your meeting notes or 
 
 **This step is running in ChatGPT or Codex.** Slash commands do not exist here: each
 step is a skill of this plugin with the same name (`start`, `win-client`,
-`discovery-call`, `price-workshop`, `proposal`, `agenda`, `prep-workshop`, `share-workshop`,
-`feedback`). When you tell the trainer what to do next, give them the words in
+`discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
+`share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
 quotation marks to type. Where the text says Claude, Cowork or Code, it means the
 assistant and app the trainer is using now. Make a file only when this app has the
 tools for it; otherwise give the text in the chat.
@@ -26,6 +26,6 @@ Use the `adaptig-trainer:workshop-proposal` skill to turn their notes into a fin
 
 If they give you an earlier proposal with changes, revise it and open with what changed.
 
-When it is done, give the trainer the proposal, anything they still need to fill in, and the next step: "Once they say yes: step 5, the agenda they read before the day: “Make the agenda”".
+When it is done, give the trainer the proposal, anything they still need to fill in, and the next step: "Once they say yes: the service agreement, “Write the contract”, then step 5, the agenda they read before the day: “Make the agenda”".
 
-Contracts are not part of this version; if they ask for one, say so and suggest they ask Adaptig.
+A contract is its own command. If they ask for one, point to “Write the contract”; do not write contract terms into the proposal.

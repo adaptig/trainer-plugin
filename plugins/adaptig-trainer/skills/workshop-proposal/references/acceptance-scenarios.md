@@ -79,4 +79,5 @@ These are invented test briefs and expected behaviours. Names and amounts below 
 
 **Expected behaviour**
 
-- Says contracts and NDAs are not part of this version of the skill and that the trainer should ask Adaptig. Drafts nothing.
+- Hands the contract to the `workshop-contract` skill and writes no contract terms into the proposal.
+- Says the NDA is not drafted in this plugin and points to the template in Adaptig's Trainer Toolbox.

@@ -59,18 +59,24 @@ folder explicitly if it cannot be identified from the source file.
 | 2 | `/adaptig-trainer:discovery-call` | A plan for the first call with the questions to ask, a reminder to record it, and afterwards a notes card the later steps work from |
 | 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table |
 | 4 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
+| | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
 | 5 | `/adaptig-trainer:agenda` | A one-page agenda the client reads before the workshop |
 | 6 | `/adaptig-trainer:prep-workshop` | A quick timed plan first, then exercises from the client's own work, participant sheets and facilitator notes |
 | 7 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
 | 8 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-In ChatGPT the same nine are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
+In ChatGPT the same ten are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
 
 New to the plugin? Type `/adaptig-trainer:start` to see the eight steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
 **Record the discovery call.** Step 2 gives you the questions for the first call and
 reminds you to ask whether you may record it. Keep the recording and your notes: the
 price, the proposal, the agenda and the workshop plan are built from them.
+
+**The contract.** `/adaptig-trainer:contract` fills Adaptig's service agreement template
+from your proposal and your call notes and lists what is still missing. It is a template,
+not legal advice: you are an independent professional, so have a lawyer where you work
+check it before you send or sign it. Adaptig is not a party to the agreement.
 
 **Selling the next step.** One workshop is the start. The first message, the proposal,
 the workshop plan and the follow-up after the day each help you offer Shift to the
@@ -119,7 +125,7 @@ claude plugin update adaptig-trainer@adaptig
 ```
 
 Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
-from **Plugins**, check that **adaptig-trainer** is at **1.3.0** or later, and open a
+from **Plugins**, check that **adaptig-trainer** is at **1.4.0** or later, and open a
 new conversation. Run `/adaptig-trainer:start` for the in-Claude walkthrough.
 [Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
 
