@@ -67,7 +67,10 @@ that access, equipment or a rehearsal works.
 
 Build a timed programme before producing the material. For each block include minutes,
 source, participant action/output, facilitation cue and a learning check. Include
-transitions and breaks; show that the total equals the requested duration. Keep short
+transitions and breaks; show that the total equals the requested duration. When the
+trainer gave no duration, use the standard format in
+`brand-voice/references/programme-formats.md` (a Spark is four hours, a Shift session
+two) and say in one line that you did; never pick another length yourself. Keep short
 explanations, guided practice, independent practice and debrief proportionate to the
 source curriculum and learner readiness. Protect the final takeaway/application.
 

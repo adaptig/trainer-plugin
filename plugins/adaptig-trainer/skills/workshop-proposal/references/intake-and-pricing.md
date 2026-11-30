@@ -16,7 +16,7 @@ Use only relevant rows. For every answer record **confirmed / proposed / unknown
 | Programme | Outcome, content areas, what participants practise/make, learning check and transfer activity. |
 | Exercises | Representative scenario, difficulty paths, safe data, participant output and debrief; label new designs proposed. |
 | Materials | What is included: participant sheet, slide content, trainer guide, templates or other specified items; format, owner, delivery and revisions. Do not assume recordings/certificates/platform access. |
-| Delivery | On-site/online/hybrid, duration, dates or scheduling approach, venue, platform and time zone. |
+| Delivery | On-site/online/hybrid, duration, dates or scheduling approach, venue, platform and time zone. No duration given: the standard format in [programme-formats.md](../../brand-voice/references/programme-formats.md), recorded as proposed. |
 | Tools/data | Approved accounts, who provides access, data restrictions and offline/no-access alternative. |
 | Responsibilities | Trainer preparation and delivery; client sponsor, room/access, devices, participant briefing and example approval. |
 | Pricing | Each line's quantity, unit, the trainer's unit price, currency and the date they gave it. One question when it is missing: "What is your fee for this, and in which currency?" |

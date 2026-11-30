@@ -70,6 +70,8 @@ Follow the S0–S12 structure in [proposal-spine.md](references/proposal-spine.m
 
 Already discussed: restate the plan in the client's terms and avoid a generic company introduction. First contact: explain the reason for the proposal and use only approved, sourced company claims if helpful.
 
+A programme's length, number of sessions and group size come from what the trainer gave. With nothing given, use the standard format in [programme-formats.md](../brand-voice/references/programme-formats.md) (a Spark is four hours; a Shift is six two-hour sessions over twelve weeks) and name it in the review record as the standard format, for the trainer to confirm. Never invent a length.
+
 The client may never have heard of Adaptig, and its logo is on the page. The first time "Adaptig", "Spark", "Shift" or "Shape" appears in the client document, give it one plain clause, using only these meanings from [trainer-context.md](../brand-voice/references/trainer-context.md) and [selling.md](../warm-outreach/references/selling.md):
 
 | Term | Plain clause for the client |

@@ -32,7 +32,7 @@ folder explicitly if it cannot be identified from the source file.
 
 | Step | Command | What you get |
 |---|---|---|
-| | `/adaptig-trainer:start` | A two-minute practice run or help with your real client |
+| | `/adaptig-trainer:start` | The seven steps explained, a practice run through all of them, or help with your real client |
 | 1 | `/adaptig-trainer:win-client` | The message that gets you a meeting, or a follow-up when a client goes quiet |
 | 2 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table |
 | 3 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
@@ -41,7 +41,12 @@ folder explicitly if it cannot be identified from the source file.
 | 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, and a referral ask |
 | 7 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-New to the plugin? Type `/adaptig-trainer:start` and reply “example” to try a fictional workshop in Claude. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
+New to the plugin? Type `/adaptig-trainer:start` to see the seven steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
+
+**How the programmes run.** The plugin plans the standard formats unless you tell it
+what you agreed with the client: Spark is one four-hour workshop, Shift is six two-hour
+sessions over twelve weeks, and Shape is one-hour one-to-one sessions with each leader
+twice a month, ideally on an ongoing basis.
 
 **Your details.** Local Code can reuse a profile in your OS home. In Cowork,
 select a private connected folder you control to reuse the profile across client
@@ -80,7 +85,7 @@ claude plugin update adaptig-trainer@adaptig
 ```
 
 Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
-from **Plugins**, check that **adaptig-trainer** is at **1.1.2** or later, and open a
+from **Plugins**, check that **adaptig-trainer** is at **1.1.3** or later, and open a
 new conversation. Run `/adaptig-trainer:start` for the in-Claude walkthrough.
 [Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
 

@@ -60,6 +60,11 @@ the trainer in the chat reply, never onto the page: no "draft", "for review", "n
 approved" or "unconfirmed" labels, and no unfilled `{{SLOT}}`. The publisher rejects a
 page that still carries a slot or review wording.
 
+A programme's length, number of sessions and group size come from what the trainer
+gave. With nothing given, use the standard format in
+`brand-voice/references/programme-formats.md` (a Spark is four hours) and tell the
+trainer in the chat that you did. Never invent a length.
+
 The client may never have heard of Adaptig, and its logo is on the page. The first time
 "Adaptig", "Spark", "Shift" or "Shape" appears in the text, give it one plain clause,
 using only these meanings (`brand-voice/references/trainer-context.md`,
