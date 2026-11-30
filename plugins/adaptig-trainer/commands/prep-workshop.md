@@ -7,6 +7,8 @@ The trainer is preparing a workshop. What they gave you: $ARGUMENTS
 
 Use the `adaptig-trainer:training-materials` skill. Ask for the essentials it needs (who, how many, how long, what the client wants) in one short round, only if they are missing. For "how long", do not ask when the programme is named: use the standard format from the `programme-formats.md` reference the skill links to (a Spark is four hours) and say in one line that you did. If an agenda was made for this client (step 4), keep its blocks and times.
 
+Plan the next step into a Spark workshop, as the skill's `next-programme.md` reference says: a closing question that asks who wants to go further, and a short "watch for" list in the facilitator notes (people who are clearly ahead point to Shift; leaders asking about rules and direction point to Shape). Keep it out of the participant sheets, and say in one line that it is there.
+
 1. **Quick version first,** in the chat, on one screen: the timed plan as a table (minutes, block, what participants do), the exercises in one line each, and the three things to check before the day. Then ask: "Build the full pack now? Participant sheets, facilitator notes and the designed file." Stop there for this reply. Skip this and build the full pack straight away when the trainer wrote "full" or asked for the whole pack.
 2. **The full pack,** on their yes: exercises from the client's own work, participant sheets, facilitator notes and the designed file, with the skill's checks.
 

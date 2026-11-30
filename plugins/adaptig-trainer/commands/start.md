@@ -55,7 +55,7 @@ their name. Give any needed instructions in the conversation.
 | 3 | `/adaptig-trainer:proposal` | A client proposal at your price |
 | 4 | `/adaptig-trainer:agenda` | A one-page agenda before the workshop |
 | 5 | `/adaptig-trainer:prep-workshop` | A timed plan, exercises, participant sheets and facilitator notes |
-| 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post, image and referral offer |
+| 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post, image, referral offer and the follow-up that opens Shift or Shape |
 | 7 | `/adaptig-trainer:feedback` | Tell Adaptig what worked and what to fix |
 
 ## The practice example
@@ -92,10 +92,12 @@ each: what the trainer gives, and what comes back.
    file when tools are available.
 5. **Step 5: Prepare the workshop** (`/adaptig-trainer:prep-workshop`). A timed plan
    comes first, then exercises built from the client's own work, participant sheets
-   and facilitator notes. Name one exercise that fits this group.
+   and facilitator notes, with what to watch for on the day for the next step. Name
+   one exercise that fits this group.
 6. **Step 6: Share the workshop** (`/adaptig-trainer:share-workshop`). A LinkedIn
-   post with an image to upload, and a referral ask while the client is still happy.
-   Show the post's first line.
+   post with an image to upload, a referral ask while the client is still happy, and
+   the follow-up that opens the next step: Shift for the three people who were
+   clearly ahead. Show the post's first line and the follow-up's offer sentence.
 7. **Step 7: Send feedback** (`/adaptig-trainer:feedback`). The trainer tells Adaptig
    what worked and what to fix. It takes a minute.
 

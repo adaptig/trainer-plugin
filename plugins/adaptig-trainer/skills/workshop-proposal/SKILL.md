@@ -98,7 +98,7 @@ The plugin does not automatically access Toolbox material.
 
 ## Present the journey
 
-Read [how Adaptig trainers sell](../warm-outreach/references/selling.md) for the stages: **Spark** gives everyone hands-on AI skills; **Shift** takes a small group of champions from the client's own team who build real use cases and spread them; **Shape** is for the leadership team, who set direction and rules; **Show** is a keynote that opens the door. That page's advice on how clients usually buy is for the trainer, not a claim to print.
+Read [how Adaptig trainers sell](../warm-outreach/references/selling.md) for the stages: **Spark** gives everyone hands-on AI skills; **Shift** takes a small group of champions from the client's own team who build real use cases and spread them; **Shape** is for the leadership team, who set direction and rules; **Show** is a keynote that opens the door. That page's advice on how clients usually buy is for the trainer, not a claim to print. What Shift and Shape give the client, for the next-steps lines, is in [next-programme.md](../warm-outreach/references/next-programme.md).
 
 By default the proposal shows what can come after this first step, not only a one-off
 workshop. The programme holds only what this offer delivers. Later stages go in the

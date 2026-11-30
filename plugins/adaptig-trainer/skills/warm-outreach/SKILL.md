@@ -1,6 +1,6 @@
 ---
 name: "warm-outreach"
-description: "Get a client meeting through people who already know you, and keep a deal moving. Use when: ask for an introduction, message my network, tell my clients I'm an Adaptig trainer, write to a contact on LinkedIn, follow up after a call, the client went quiet, chase the proposal, ask for a referral, review my outreach message. Writes the message in the trainer's voice with one ask and one date, as text in the chat. Drafts only; nothing is sent."
+description: "Get a client meeting through people who already know you, and keep a deal moving. Use when: ask for an introduction, message my network, tell my clients I'm an Adaptig trainer, write to a contact on LinkedIn, follow up after a call, the client went quiet, chase the proposal, ask for a referral, what do I offer after the workshop, sell Shift, sell Shape, review my outreach message. Writes the message in the trainer's voice with one ask and one date, as text in the chat. Drafts only; nothing is sent."
 license: "MIT"
 metadata:
   department: "marketing"
@@ -16,7 +16,8 @@ first clients come from people who already trust the trainer, so this skill star
 there. It needs no tools: the message arrives as text in the chat, ready to copy.
 
 Read [selling.md](references/selling.md) first. It is the shared page on how Adaptig
-trainers sell, and the proposal workflow reads it too.
+trainers sell, and the proposal workflow reads it too. For the step after a workshop,
+read [next-programme.md](references/next-programme.md): how to offer Shift and Shape.
 
 ## What it writes
 
@@ -27,6 +28,7 @@ trainers sell, and the proposal workflow reads it too.
 | "Follow up after my call" | **Next-day follow-up.** What the client said matters to them, in their words; what was agreed; one useful thing (an answer, an example, a one-page summary); the next step with a date. |
 | "They went quiet", "chase the proposal" | **Useful nudge.** Something tied to the last conversation, and an easy way to say it is no longer a priority. Never "just checking in". |
 | "Ask for a referral" | **Referral ask.** Sent right after a good workshop: thanks, one real moment from the session, and who else in their world has the same problem. |
+| "What do I offer after the workshop?", "sell Shift", "sell Shape" | **Next-programme follow-up.** To the person who hired them, a day or two after the workshop: thanks and one real moment, what the room can do now, what is still missing, Shift or Shape (or both) in one plain sentence each, and one ask with a date. Choose the offer from what the trainer saw, as [next-programme.md](references/next-programme.md) says. No price. |
 | "Review my message" | **Review.** One verdict line, at most three notes that each quote the line they are about, then a tighter version. |
 
 ## How to work
@@ -36,7 +38,7 @@ trainers sell, and the proposal workflow reads it too.
    trainer has (a moment from the session, what the client said mattered), write the
    message with one marked gap for it and say so; do not hold the message back.
 2. Write the message. Keep it short enough to read on a phone: about 90 words for an
-   email or a LinkedIn message, under 200 characters for a LinkedIn connection note.
+   email or a LinkedIn message (up to about 150 for a next-programme follow-up), under 200 characters for a LinkedIn connection note.
 3. Open with a reason that is about the reader. Make one small ask. Name a date or a
    time frame. Write in the trainer's own voice and language; `brand-voice` covers tone.
 4. Under the message, add two lines and nothing more: what to do if there is no reply,

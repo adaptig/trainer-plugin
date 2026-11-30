@@ -10,6 +10,7 @@ Use the `adaptig-trainer:workshop-proposal` skill to turn their notes into a fin
 - **Text first.** Give the full proposal text in the chat before anything else.
 - **One round of questions, at the end.** If the fee is missing, or material scope or trainer details are missing (the `trainer-details.md` reference the skill links to), ask for all of it in one message at the end of that reply, never one question at a time. Saved details are used without asking.
 - **Language.** Write in the client's language (the `languages.md` reference the skill links to). When it is unclear, offer "English or Traditional Chinese (Hong Kong)? Any other language works too." in that same question.
+- **What comes next.** Unless the trainer says to leave it out, end with Possible next steps: Shift for a small group of champions and Shape for the leadership team, one line each, marked as not part of this offer and priced separately (the `next-programme.md` reference in the `warm-outreach` skill).
 - **Price.** The price is the trainer's own; never invent one. If they want to know what they keep, use the `adaptig-trainer:pricing-explainer` skill; that fee never goes into the proposal.
 
 If they give you an earlier proposal with changes, revise it and open with what changed.

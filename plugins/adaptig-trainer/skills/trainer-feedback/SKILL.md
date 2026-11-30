@@ -4,7 +4,7 @@ description: "Send feedback, a problem or an idea about the Adaptig trainer plug
 license: "MIT"
 metadata:
   author: "Adaptig"
-  version: "1.1.3"
+  version: "1.1.4"
 ---
 
 # Trainer feedback
@@ -34,7 +34,7 @@ only that temporary file in a finally block. Never use the working/client folder
 
 Body fields: `message` (10 to 4000 characters), `skill` (comma-separated command or
 skill names without the prefix, at most 80 characters, or null), and `pack_version`
-(`1.1.3`).
+(`1.1.4`).
 
 - `{"ok":true}` means Adaptig has it. Say "Sent to Adaptig." It is anonymous, so Adaptig cannot reply.
 - Anything else, or no answer: say it did not go through, and give the trainer the two routes below.

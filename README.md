@@ -38,10 +38,15 @@ folder explicitly if it cannot be identified from the source file.
 | 3 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
 | 4 | `/adaptig-trainer:agenda` | A one-page agenda the client reads before the workshop |
 | 5 | `/adaptig-trainer:prep-workshop` | A quick timed plan first, then exercises from the client's own work, participant sheets and facilitator notes |
-| 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, and a referral ask |
+| 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
 | 7 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
 New to the plugin? Type `/adaptig-trainer:start` to see the seven steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
+
+**Selling the next step.** One workshop is the start. The first message, the proposal,
+the workshop plan and the follow-up after the day each help you offer Shift to the
+client's champions and Shape to its leaders. You can offer both before you are certified
+to deliver them.
 
 **How the programmes run.** The plugin plans the standard formats unless you tell it
 what you agreed with the client: Spark is one four-hour workshop, Shift is six two-hour
@@ -85,7 +90,7 @@ claude plugin update adaptig-trainer@adaptig
 ```
 
 Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
-from **Plugins**, check that **adaptig-trainer** is at **1.1.3** or later, and open a
+from **Plugins**, check that **adaptig-trainer** is at **1.1.4** or later, and open a
 new conversation. Run `/adaptig-trainer:start` for the in-Claude walkthrough.
 [Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
 

@@ -19,9 +19,9 @@ engagement, is the whole adoption journey.
 
 - Present Spark as the first step, with Shift and Shape as the next phases.
 - Make the first yes small: one team, one workshop, a short pilot. Then widen.
-- Describe a stage by who it is for and what changes for them. Take exact durations,
-  group sizes and inclusions from the current one-pagers in the Trainer Toolbox, never
-  from memory. Older material describes Shift and Shape differently.
+- Describe a stage by who it is for and what changes for them. Take exact durations
+  and group sizes from `brand-voice/references/programme-formats.md`, never from
+  memory. Older material describes Shift and Shape differently.
 - Not certified to deliver a stage yet? You can still sell it. Deliver it together with
   a certified trainer or bring Adaptig in, and say that plainly to the client. Do not
   make the client wait, and do not quote someone else's fee: call that stage "priced
@@ -79,6 +79,9 @@ Use a number only when it comes from current approved Adaptig material or from t
 client's own figures. Do not quote savings or completion statistics from memory.
 
 ## After the workshop
+
+How to offer Shift and Shape, and what to write, is in
+[next-programme.md](next-programme.md).
 
 - Ask for a referral while the room is still warm. The person who hired you is most
   willing straight afterwards.

@@ -261,5 +261,49 @@ class StartOnboardingTest(unittest.TestCase):
                 self.assertIn("all seven steps", " ".join(route.split()))
 
 
+class NextProgrammeTest(unittest.TestCase):
+    """The steps help a trainer sell Shift and Shape, not only one workshop."""
+
+    NEXT = PLUGIN / "skills/warm-outreach/references/next-programme.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def test_the_selling_page_covers_both_programmes(self):
+        self.assertTrue(self.NEXT.is_file(), "next-programme.md is missing")
+        page = self.flat(self.NEXT)
+        for needed in ("Shift", "Shape", "champions", "leadership team", "100-10-10-100",
+                       "programme-formats.md", "No price", "certified", "30 days"):
+            self.assertIn(needed, page)
+
+    def test_steps_one_three_five_and_six_each_raise_it(self):
+        for step in ("win-client", "proposal", "prep-workshop", "share-workshop"):
+            with self.subTest(step=step):
+                text = self.flat(PLUGIN / "commands" / f"{step}.md")
+                self.assertIn("Shift", text)
+                self.assertIn("Shape", text)
+
+    def test_the_step_after_the_workshop_writes_the_follow_up(self):
+        share = self.flat(PLUGIN / "commands/share-workshop.md")
+        self.assertIn("next-programme.md", share)
+        self.assertIn("adaptig-trainer:warm-outreach", share)
+        outreach = (PLUGIN / "skills/warm-outreach/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/next-programme.md", outreach)
+        self.assertIn("**Next-programme follow-up.**", outreach)
+
+    def test_the_workshop_plan_plants_the_next_step(self):
+        materials = self.flat(PLUGIN / "skills/training-materials/SKILL.md")
+        self.assertIn("next-programme.md", materials)
+        self.assertIn("facilitator notes only", materials)
+
+    def test_start_shows_the_follow_up_in_step_six(self):
+        start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
+        row = next(line for line in start.splitlines() if line.startswith("| 6 |"))
+        self.assertIn("Shift or Shape", row)
+        step_six = start.split("**Step 6: ", 1)[1].split("**Step 7: ", 1)[0]
+        self.assertIn("Shift", step_six)
+
+
 if __name__ == "__main__":
     unittest.main()
