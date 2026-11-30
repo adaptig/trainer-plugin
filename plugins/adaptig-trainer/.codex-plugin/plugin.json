@@ -1,0 +1,39 @@
+{
+  "name": "adaptig-trainer",
+  "version": "1.3.0",
+  "description": "For Adaptig trainers: eight steps from winning a client to sharing the workshop. Win the client, prepare the discovery call, price it, write the proposal, send the agenda, prepare, share and send feedback.",
+  "author": {
+    "name": "Adaptig"
+  },
+  "homepage": "https://github.com/adaptig/trainer-plugin",
+  "repository": "https://github.com/adaptig/trainer-plugin",
+  "license": "MIT",
+  "keywords": [
+    "adaptig",
+    "trainer",
+    "workshop",
+    "proposal",
+    "pricing"
+  ],
+  "skills": ["./skills/", "./steps/"],
+  "interface": {
+    "displayName": "Adaptig Trainer",
+    "shortDescription": "Win, price and run workshops",
+    "longDescription": "For independent Adaptig trainers. Eight steps take you from the first message to a client to sharing the workshop afterwards: win the client, prepare the discovery call, price the workshop, write the proposal, send the agenda, prepare the workshop, share it, and send feedback to Adaptig. You set your own price; the plugin never invents one.",
+    "developerName": "Adaptig",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/adaptig/trainer-plugin",
+    "defaultPrompt": [
+      "Show me the eight steps",
+      "Try the practice example",
+      "The client said yes. I need an agenda."
+    ],
+    "brandColor": "#fa5929",
+    "composerIcon": "./skills/branding-guidelines/assets/logos/adaptig-logomark.png",
+    "logo": "./skills/branding-guidelines/assets/logos/adaptig-logomark.png"
+  }
+}
