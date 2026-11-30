@@ -399,5 +399,67 @@ class DiscoveryCallTest(unittest.TestCase):
                 self.assertIn("notes card", text)
 
 
+class ChatGPTPackagingTest(unittest.TestCase):
+    """ChatGPT and Codex load skills, not slash commands, and read their own manifests."""
+
+    ROOT = PLUGIN.parents[1]
+    STEPS = PLUGIN / "steps"
+
+    def load(self, path):
+        self.assertTrue(path.is_file(), f"{path.relative_to(self.ROOT)} is missing")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_marketplace_for_chatgpt_lists_the_plugin(self):
+        claude = self.load(self.ROOT / ".claude-plugin/marketplace.json")
+        market = self.load(self.ROOT / ".agents/plugins/marketplace.json")
+        self.assertEqual(market["name"], claude["name"])
+        self.assertTrue(market["interface"]["displayName"])
+        (entry,) = market["plugins"]
+        self.assertEqual(entry["name"], "adaptig-trainer")
+        self.assertEqual(entry["source"], {"source": "local", "path": "./plugins/adaptig-trainer"})
+        self.assertEqual(set(entry["policy"]), {"installation", "authentication"})
+        self.assertTrue(entry["category"])
+
+    def test_plugin_manifest_for_chatgpt_matches_the_claude_one(self):
+        claude = self.load(PLUGIN / ".claude-plugin/plugin.json")
+        manifest = self.load(PLUGIN / ".codex-plugin/plugin.json")
+        for key in ("name", "version"):
+            self.assertEqual(manifest[key], claude[key])
+        self.assertEqual(manifest["skills"], ["./skills/", "./steps/"])
+        self.assertFalse((PLUGIN / "plugin.json").exists(),
+                         "a root plugin.json would hide the steps folder from ChatGPT")
+        interface = manifest["interface"]
+        for key, limit in (("displayName", 30), ("shortDescription", 30),
+                           ("longDescription", 4000), ("developerName", 80)):
+            self.assertTrue(0 < len(interface[key]) <= limit, key)
+        self.assertTrue(interface["category"])
+        self.assertTrue(1 <= len(interface["defaultPrompt"]) <= 3)
+        for prompt in interface["defaultPrompt"]:
+            self.assertLessEqual(len(prompt), 128)
+        for key in ("logo", "composerIcon"):
+            self.assertTrue((PLUGIN / interface[key]).is_file(), key)
+
+    def test_every_command_has_a_step_skill_in_sync(self):
+        build = runpy.run_path(str(self.ROOT / "tools/build_steps.py"))
+        commands = sorted((PLUGIN / "commands").glob("*.md"))
+        self.assertEqual(len(commands), 9)
+        self.assertEqual(sorted(path.name for path in self.STEPS.iterdir()),
+                         [command.stem for command in commands])
+        for command in commands:
+            with self.subTest(step=command.stem):
+                skill = self.STEPS / command.stem / "SKILL.md"
+                text = skill.read_text(encoding="utf-8")
+                self.assertEqual(text, build["render"](command),
+                                 "run python3 tools/build_steps.py")
+                self.assertTrue(text.startswith(f"---\nname: {command.stem}\ndescription: "))
+                for leftover in ("$ARGUMENTS", "/adaptig-trainer:", "argument-hint"):
+                    self.assertNotIn(leftover, text)
+
+    def test_readme_tells_chatgpt_users_how_to_install(self):
+        readme = (self.ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("codex plugin marketplace add adaptig/trainer-plugin", readme)
+        self.assertIn("codex plugin add adaptig-trainer@adaptig", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

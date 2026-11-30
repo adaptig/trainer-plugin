@@ -1,6 +1,6 @@
 # Adaptig trainer plugin
 
-A Claude plugin for Adaptig trainers. Eight steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` and it tells you which step you are on.
+A plugin for Adaptig trainers, for Claude and for ChatGPT. Eight steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` in Claude, or say “Show me the eight steps” in ChatGPT, and it tells you which step you are on.
 
 ## Install
 
@@ -20,6 +20,28 @@ for files and rendering. On a managed Team or Enterprise account, ask the worksp
 admin to check that Skills and this marketplace are allowed if the controls are
 missing. A GitHub account is not required.
 [Claude plugin settings](https://support.claude.com/en/articles/17740565-manage-plugins-skills-and-connectors-from-one-plugins-page)
+
+**ChatGPT desktop app and Codex.** This route needs OpenAI's Codex command-line tool.
+In a terminal, run these two lines:
+
+```
+codex plugin marketplace add adaptig/trainer-plugin
+codex plugin add adaptig-trainer@adaptig
+```
+
+Then restart the ChatGPT desktop app or Codex. **Adaptig Trainer** is in the Plugins
+list: mention it with `@`, or just say “Show me the eight steps”. ChatGPT has no slash
+commands for the steps. You ask in plain words, for example “Price this workshop” or
+“Make the agenda”, and each step tells you what to say next.
+
+**A ChatGPT workspace (Business, Enterprise or Edu).** A workspace admin can add the
+plugin for everyone: **Admin > Plugins > Add > Import marketplace**, with the source
+`https://github.com/adaptig/trainer-plugin`.
+
+**ChatGPT in the browser, on your own account.** OpenAI's documentation (November
+2026) gives no way for one person to add a plugin from GitHub there. Use the desktop
+app, or ask your workspace admin.
+[Plugins in ChatGPT and Codex](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt-and-codex)
 
 **PDF and PNG exports.** Cowork can use its task tools. In local Code, the bundled
 exporter uses Python 3.9+ and Chrome, Edge, Brave or Chromium. On Windows, try
@@ -41,6 +63,8 @@ folder explicitly if it cannot be identified from the source file.
 | 6 | `/adaptig-trainer:prep-workshop` | A quick timed plan first, then exercises from the client's own work, participant sheets and facilitator notes |
 | 7 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
 | 8 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
+
+In ChatGPT the same nine are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
 
 New to the plugin? Type `/adaptig-trainer:start` to see the eight steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
@@ -74,7 +98,7 @@ Linux need a suitable font. Portable HTML is available if that font is missing.
 
 On recognized local Claude Code and Desktop Code hosts with Bash and Python,
 the plugin can send the command or skill name, app, time and random installer
-ID to Adaptig. Cowork and regular chat are excluded. No prompts, client details,
+ID to Adaptig. Cowork, regular chat, ChatGPT and Codex are excluded. No prompts, client details,
 files or generated content are counted.
 
 Attempts and delivery status are recorded in `~/.adaptig/trainer-usage.log`.
@@ -95,9 +119,12 @@ claude plugin update adaptig-trainer@adaptig
 ```
 
 Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
-from **Plugins**, check that **adaptig-trainer** is at **1.2.0** or later, and open a
+from **Plugins**, check that **adaptig-trainer** is at **1.3.0** or later, and open a
 new conversation. Run `/adaptig-trainer:start` for the in-Claude walkthrough.
 [Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
+
+For ChatGPT and Codex, run `codex plugin marketplace upgrade adaptig`, then restart the
+app.
 
 ## Licence
 
