@@ -109,7 +109,7 @@ Otherwise stop.
 
 ## Failure and fallback
 
-Missing participant count (Spark), session count (Shift or Shape) or client price: give the picture and a worked example, then ask for the missing inputs. A programme that is not settled (Show, the education workshops): say so and
+Missing participant count (Spark), session count (Shift or Shape) or client price: give the picture and a worked example, then ask for the missing inputs. A worked example uses the standard formats in `brand-voice/references/programme-formats.md` (a four-hour Spark, a six-session Shift), never an invented length. A programme that is not settled (Show, the education workshops): say so and
 do not estimate. A question about tax, invoicing rules or the trainer's own contract with
 Adaptig: this skill explains fees, it does not interpret an agreement; point to Adaptig HQ.
 

@@ -1,6 +1,6 @@
 ---
-description: Start here. Try a two-minute practice workshop, get help, or jump into any of the seven steps with a real client.
-argument-hint: "[try an example, show the steps, or tell me where you are with a client]"
+description: Start here. See the seven steps from a first client message to feedback, try them on a practice workshop, or jump into any step with a real client.
+argument-hint: "[show the steps, try an example, or tell me where you are with a client]"
 ---
 
 Help the trainer get started in Claude. What they gave you: $ARGUMENTS
@@ -9,14 +9,18 @@ Help the trainer get started in Claude. What they gave you: $ARGUMENTS
 
 - **A clear real task or client stage:** start that step now, even on the first use.
   Use the trainer's words and the relevant conversation. A direct request for a timed
-  plan, an agenda or another deliverable determines the step. Skip the welcome menu.
-- **“Example”, “practice”, “I'm new”, or similar:** if they asked to try the example,
-  run it now. If they only said they're new, show the welcome below.
-- **“Help”, “show the steps”, or “what can you do?”** Show the seven-step table, then
-  invite them to try the example or describe their client situation in one sentence.
-- **No usable arguments:** show the welcome below. If this conversation is already
-  working on a client, use that context instead. If the trainer supplied real client
-  context but the task is unclear, ask one question about what they need next.
+  plan, an agenda or another deliverable determines the step. Skip the welcome.
+- **No usable arguments, “I'm new”, “help”, “show the steps”, or “what can you do?”:**
+  show the welcome below, with all seven steps in the table. If this conversation is
+  already working on a client, use that context instead. If the trainer supplied real
+  client context but the task is unclear, ask one question about what they need next.
+- **“Example”, “practice”, or similar:** run the practice example below. It walks
+  all seven steps in order, so the trainer sees the whole route even when the example
+  is the first thing they ask for. Never cut it down to one or two steps.
+
+How long Spark, Shift and Shape run, and for how many people, is in the
+`programme-formats.md` reference in the `brand-voice` skill. Use it in every step
+when the trainer gave no length, and never invent a different one.
 
 Use the trainer's language. Treat an explicit request to switch between practice and
 real work as a fresh choice. Keep example facts out of real work. Keep track of where
@@ -25,42 +29,22 @@ trainer profile.
 
 ## Welcome
 
-Explain in two short sentences what this does and how to use it. For example:
+Say in two short sentences what this does, show the seven-step table below in full,
+then offer the two ways in. For example:
 
-> I can help you go from a first client message to pricing, a proposal, an agenda,
-> workshop prep, a LinkedIn recap and feedback. Tell me where you are and I’ll help
-> with that step, then suggest what comes next.
+> I help you take a client from the first message to a delivered workshop and the post
+> about it afterwards. It is seven steps, and you can start at any of them:
 >
-> **Try a 2-minute example** with a fictional workshop, or **work on a real client**.
-> You can just reply “example” or say something like “The client said yes. I need an
-> agenda.”
+> *(the seven-step table)*
+>
+> **Try the example** to see all seven steps with a fictional client, or **work on a
+> real client**. Reply “example”, or say something like “The client said yes. I need
+> an agenda.”
 
 Wait for their choice. Keep the setup light. If asked about files, explain that they
 can start with text in Claude and that Cowork or Code can make files when the tools
 are available. Explain profile details only when asked or when a real document needs
 their name. Give any needed instructions in the conversation.
-
-## The two-minute example
-
-Run it in one reply, without questions, file generation, profile reads or writes, or
-external actions. Label the workshop and numbers as fictional.
-
-1. Use a two-hour Spark workshop for 12 operations staff learning to verify AI
-   answers. The fictional trainer set a price of USD 3,000. Assume zero available
-   credits. Show the private pricing in a small table: client pays USD 3,000,
-   Adaptig seat fees are 10 × USD 60 + 2 × USD 50 = USD 700, and the trainer keeps
-   USD 2,300 before their own costs and tax.
-2. Jump ahead to a client-facing mini-agenda. Give the objective, three timed
-   blocks (10:00 example, 10:30 practice, 11:30 debrief through 12:00), and what to
-   bring (a laptop and one anonymised work example). Keep all pricing out of this
-   agenda. Explain that the full agenda step can make a one-page file when tools
-   are available.
-3. Hand back to them with one question: “Want to try this with your own client?
-   Tell me what’s happened so far, or say ‘show the steps’.”
-
-If they choose “real client” without giving a situation, ask for one sentence about
-where they are or what they need. Give an example such as “I’ve had the first meeting
-and need to price it.” Accept plain language and quick replies.
 
 ## Seven steps
 
@@ -73,6 +57,54 @@ and need to price it.” Accept plain language and quick replies.
 | 5 | `/adaptig-trainer:prep-workshop` | A timed plan, exercises, participant sheets and facilitator notes |
 | 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post, image and referral offer |
 | 7 | `/adaptig-trainer:feedback` | Tell Adaptig what worked and what to fix |
+
+## The practice example
+
+Run it in one reply, without questions, file generation, profile reads or writes, or
+external actions. Open with one line on what the plugin does: seven steps take a
+trainer from the first message to a client to sharing the workshop afterwards, and
+here are all seven with a fictional client. Label the client, the workshop and the
+numbers as fictional.
+
+The case: a four-hour Spark workshop for 12 operations staff learning to verify AI
+answers. Four hours is the standard Spark; never shorten it for the example. The
+fictional trainer set a price of USD 3,000 and has zero available credits.
+
+Walk the seven steps in order. Give each its own line with the step number, its name
+and its command. Steps 2 and 4 show the real output. The other five take two lines
+each: what the trainer gives, and what comes back.
+
+1. **Step 1: Win the client** (`/adaptig-trainer:win-client`). The trainer names
+   someone they know at the company and gets a short message that asks for a
+   meeting. Show that message's first sentence.
+2. **Step 2: Price the workshop** (`/adaptig-trainer:price-workshop`). Show the
+   private pricing in a small table: client pays USD 3,000, Adaptig seat fees are
+   10 × USD 60 + 2 × USD 50 = USD 700, and the trainer keeps USD 2,300 before their
+   own costs and tax.
+3. **Step 3: Write the proposal** (`/adaptig-trainer:proposal`). The meeting notes go
+   in and a proposal the client can review comes out, at the trainer's USD 3,000,
+   with none of Adaptig's fees in it.
+4. **Step 4: Send the agenda** (`/adaptig-trainer:agenda`). Show a client-facing
+   mini-agenda: the objective, the timed blocks of the four hours (09:00 example,
+   09:45 guided practice, 10:45 break, 11:00 practice on their own task, 12:30
+   debrief through 13:00), and what to bring (a laptop and one anonymised work
+   example). Keep all pricing out of it. Say that the real step can make a one-page
+   file when tools are available.
+5. **Step 5: Prepare the workshop** (`/adaptig-trainer:prep-workshop`). A timed plan
+   comes first, then exercises built from the client's own work, participant sheets
+   and facilitator notes. Name one exercise that fits this group.
+6. **Step 6: Share the workshop** (`/adaptig-trainer:share-workshop`). A LinkedIn
+   post with an image to upload, and a referral ask while the client is still happy.
+   Show the post's first line.
+7. **Step 7: Send feedback** (`/adaptig-trainer:feedback`). The trainer tells Adaptig
+   what worked and what to fix. It takes a minute.
+
+Hand back with one question: “Want to try this with your own client? Tell me what’s
+happened so far and I’ll start at the right step.”
+
+If they choose “real client” without giving a situation, ask for one sentence about
+where they are or what they need. Give an example such as “I’ve had the first meeting
+and need to price it.” Accept plain language and quick replies.
 
 ## Start a real step
 

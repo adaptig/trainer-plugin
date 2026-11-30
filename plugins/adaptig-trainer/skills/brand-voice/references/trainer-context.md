@@ -6,7 +6,7 @@ A short trainer-facing summary, not the full curriculum or a current offer catal
 
 Adaptig's published positioning is “AI adoption that sticks”. Its materials describe four families: Spark (practical workshops), Shift (developing internal AI champions and applied use cases), Shape (leadership capability and direction), and Show (a keynote showcase). Adaptig teaches trainers to sell that whole journey, not a one-off workshop: present the step the client needs now and name what comes after it.
 
-Do not infer today's durations, capacities, modules, fees, certification rules or availability from those labels. Source files differ in age and scope. Use the current approved material for the specific workshop and market before committing to details.
+The standard length, rhythm and group size of Spark, Shift and Shape are in [programme-formats.md](programme-formats.md). Use them when the trainer gave none, and never invent a different one. Do not infer modules, fees, certification rules or availability from those labels. Source files differ in age and scope. Use the current approved material for the specific workshop and market before committing to those details.
 
 ## How workshops are structured
 

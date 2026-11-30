@@ -184,5 +184,82 @@ class UsageTest(unittest.TestCase):
             self.assertIsNone(COUNT["local_agent"]())
 
 
+class ProgrammeFormatTest(unittest.TestCase):
+    """A step must take a programme's length from one shared page, never invent it."""
+
+    FORMATS = PLUGIN / "skills/brand-voice/references/programme-formats.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def test_practice_example_is_a_standard_spark(self):
+        start = self.flat(PLUGIN / "commands/start.md")
+        self.assertNotIn("two-hour Spark", start)
+        self.assertIn("four-hour Spark workshop", start)
+        self.assertIn("09:00", start)
+        self.assertIn("through 13:00", start)
+
+    def test_standard_formats_are_written_down(self):
+        self.assertTrue(self.FORMATS.is_file(), "programme-formats.md is missing")
+        formats = self.flat(self.FORMATS).lower()
+        for fact in (
+            "one four-hour workshop",
+            "six two-hour sessions over twelve weeks",
+            "one-hour one-to-one sessions with each leader, twice a month",
+            "on an ongoing basis",
+        ):
+            self.assertIn(fact, formats)
+
+    def test_every_step_that_sets_a_length_reads_the_formats(self):
+        for relative in (
+            "commands/agenda.md",
+            "commands/prep-workshop.md",
+            "skills/brand-voice/SKILL.md",
+            "skills/brand-voice/references/trainer-context.md",
+            "skills/explainer-one-pager/SKILL.md",
+            "skills/pricing-explainer/SKILL.md",
+            "skills/training-materials/SKILL.md",
+            "skills/workshop-proposal/SKILL.md",
+            "skills/workshop-proposal/references/intake-and-pricing.md",
+        ):
+            with self.subTest(file=relative):
+                self.assertIn("programme-formats.md", (PLUGIN / relative).read_text(encoding="utf-8"))
+
+
+class StartOnboardingTest(unittest.TestCase):
+    """A first-time trainer is told all seven steps before or while trying the example."""
+
+    STEPS = ("win-client", "price-workshop", "proposal", "agenda",
+             "prep-workshop", "share-workshop", "feedback")
+
+    def section(self, heading):
+        text = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
+        marker = f"\n## {heading}\n"
+        self.assertIn(marker, text)
+        return text.split(marker, 1)[1].split("\n## ", 1)[0]
+
+    def test_welcome_shows_the_seven_steps(self):
+        self.assertIn("seven-step table", self.section("Welcome"))
+        table = self.section("Seven steps")
+        for step in self.STEPS:
+            self.assertIn(f"`/adaptig-trainer:{step}`", table)
+
+    def test_example_walks_all_seven_steps_in_order(self):
+        example = self.section("The practice example")
+        self.assertIn("what the plugin does", example)
+        positions = [example.index(f"**Step {number}: ") for number in range(1, 8)]
+        self.assertEqual(positions, sorted(positions))
+        for step in self.STEPS:
+            self.assertIn(f"`/adaptig-trainer:{step}`", example)
+
+    def test_example_and_welcome_routes_both_cover_the_steps(self):
+        routes = self.section("Choose what to do in this reply").split("\n- **")[1:]
+        for label in ("Example", "No usable arguments"):
+            route = next(item for item in routes if label in item.split(":**")[0])
+            with self.subTest(route=label):
+                self.assertIn("all seven steps", " ".join(route.split()))
+
+
 if __name__ == "__main__":
     unittest.main()

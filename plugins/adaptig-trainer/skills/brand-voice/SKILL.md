@@ -12,6 +12,8 @@ metadata:
 
 Before describing Adaptig or its workshop methods, read [the trainer context snapshot](references/trainer-context.md). Use current approved workshop materials for exact product details; the snapshot supplies orientation, not commercial authority.
 
+Before stating how long a programme runs, how many sessions it has or how many people it takes, read [programme-formats.md](references/programme-formats.md). A Spark is four hours, a Shift is six two-hour sessions over twelve weeks, and Shape is one-hour one-to-ones with each leader twice a month, ideally ongoing. What the trainer agreed with the client wins; with nothing given, use the standard format and say so. Never invent a length.
+
 Two references here are shared by every skill in the plugin: [trainer-details.md](references/trainer-details.md)
 (the trainer's name, role, contact, client language and currency, asked once and saved on
 their computer) and [languages.md](references/languages.md) (choosing the client's
