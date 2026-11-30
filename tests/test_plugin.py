@@ -442,7 +442,7 @@ class ChatGPTPackagingTest(unittest.TestCase):
     def test_every_command_has_a_step_skill_in_sync(self):
         build = runpy.run_path(str(self.ROOT / "tools/build_steps.py"))
         commands = sorted((PLUGIN / "commands").glob("*.md"))
-        self.assertEqual(len(commands), 9)
+        self.assertEqual(len(commands), 10)
         self.assertEqual(sorted(path.name for path in self.STEPS.iterdir()),
                          [command.stem for command in commands])
         for command in commands:
@@ -459,6 +459,58 @@ class ChatGPTPackagingTest(unittest.TestCase):
         readme = (self.ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("codex plugin marketplace add adaptig/trainer-plugin", readme)
         self.assertIn("codex plugin add adaptig-trainer@adaptig", readme)
+
+
+class ContractTest(unittest.TestCase):
+    """A trainer gets a service agreement template the plugin fills from what they gave."""
+
+    SKILL = PLUGIN / "skills/workshop-contract/SKILL.md"
+    TEMPLATE = PLUGIN / "skills/workshop-contract/references/service-agreement-template.md"
+    ELEMENTS = ("Services", "Fees and payment", "Cancellation and rescheduling",
+                "Intellectual property", "Confidentiality", "Client responsibilities",
+                "Trainer responsibilities", "Use of the client's name", "Liability",
+                "Governing law and disputes", "Signatures")
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def test_the_template_has_the_eleven_elements_in_order(self):
+        self.assertTrue(self.TEMPLATE.is_file(), "service-agreement-template.md is missing")
+        template = self.TEMPLATE.read_text(encoding="utf-8")
+        positions = [template.index(f"\n{number}. {title}\n")
+                     for number, title in enumerate(self.ELEMENTS, start=1)]
+        self.assertEqual(positions, sorted(positions))
+        flat = " ".join(template.split())
+        self.assertIn("non-exclusive, non-transferable licence for the Client's internal use only", flat)
+        self.assertNotIn("Adaptig\" means", flat)
+
+    def test_the_skill_never_passes_a_draft_off_as_legal_advice(self):
+        self.assertTrue(self.SKILL.is_file(), "workshop-contract/SKILL.md is missing")
+        skill = self.flat(self.SKILL)
+        for rule in ("does not constitute legal advice", "Adaptig is not a party",
+                     "Never invent", "Still to fill", "Drafts only",
+                     "references/service-agreement-template.md"):
+            self.assertIn(rule, skill)
+        self.assertTrue(self.SKILL.read_text(encoding="utf-8").startswith('---\nname: "workshop-contract"\n'))
+
+    def test_the_command_and_the_steps_point_to_it(self):
+        command = PLUGIN / "commands/contract.md"
+        self.assertTrue(command.is_file(), "contract.md is missing")
+        self.assertIn("adaptig-trainer:workshop-contract", self.flat(command))
+        self.assertIn("`/adaptig-trainer:contract`", self.flat(PLUGIN / "commands/proposal.md"))
+        start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
+        self.assertIn("`/adaptig-trainer:contract`", start)
+        readme = (PLUGIN.parents[1] / "README.md").read_text(encoding="utf-8")
+        self.assertIn("`/adaptig-trainer:contract`", readme)
+
+    def test_nothing_still_says_contracts_are_not_included(self):
+        files = sorted((PLUGIN / "commands").glob("*.md")) + sorted((PLUGIN / "skills").rglob("*.md"))
+        for path in files:
+            with self.subTest(file=path.name):
+                text = self.flat(path)
+                self.assertNotIn("Contracts are not part of this version", text)
+                self.assertNotIn("contracts are not part of this version", text)
 
 
 if __name__ == "__main__":

@@ -115,11 +115,13 @@ for each stage from the current Toolbox one-pagers; without them, describe the s
 plain words and flag the detail for the trainer in chat. Never state a remembered offer as
 a current one.
 
-## Contracts are not in this version
+## Contracts are a different skill
 
-This version makes proposals only. When a trainer asks for a contract, service agreement,
-NDA or an agreement with another trainer, say that contracts are not part of this version
-of the skill and that they should ask Adaptig. Do not draft one.
+This skill makes proposals only. When a trainer asks for a contract or a service
+agreement, use the `workshop-contract` skill and write no contract terms into the
+proposal. An NDA is not drafted in this plugin: point to the template in Adaptig's
+Trainer Toolbox. For an agreement with another trainer, say it is not part of this
+plugin and that they should ask Adaptig.
 
 ## 3a. Produce the visual proposal
 

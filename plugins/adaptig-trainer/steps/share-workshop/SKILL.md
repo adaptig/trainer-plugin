@@ -7,8 +7,8 @@ description: Step 7 of 8. Share a workshop. A LinkedIn post with an image to upl
 
 **This step is running in ChatGPT or Codex.** Slash commands do not exist here: each
 step is a skill of this plugin with the same name (`start`, `win-client`,
-`discovery-call`, `price-workshop`, `proposal`, `agenda`, `prep-workshop`, `share-workshop`,
-`feedback`). When you tell the trainer what to do next, give them the words in
+`discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
+`share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
 quotation marks to type. Where the text says Claude, Cowork or Code, it means the
 assistant and app the trainer is using now. Make a file only when this app has the
 tools for it; otherwise give the text in the chat.
