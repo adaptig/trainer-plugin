@@ -1,8 +1,8 @@
 # Selling Shift and Shape: the step after a workshop
 
 How a trainer turns one Spark workshop into the longer journey. The steps that touch
-the client read this page: the first message, the proposal, the workshop plan and the
-follow-up after the day. It holds no prices and no client names.
+the client read this page: the first message, the discovery call, the proposal, the
+workshop plan and the follow-up after the day. It holds no prices and no client names.
 
 ## Why there is a next step
 
@@ -26,14 +26,15 @@ the client whether it is true for them; do not tell them it is.
 
 Take lengths, rhythm and group sizes from that page, never from memory.
 
-## Where it comes up in the seven steps
+## Where it comes up in the eight steps
 
 | Step | What to do |
 |---|---|
 | 1. Win the client | Present the workshop as the first step. One sentence on what usually follows. Do not unload the catalogue. |
-| 3. Proposal | End with Possible next steps: the later stages this offer does not include, one line each, marked as not part of this offer and priced separately. Leave out a programme the client already has or declined. |
-| 5. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
-| 6. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
+| 2. Discovery call | Listen for signs of a later stage and write them on the notes card. Do not pitch them yet. |
+| 4. Proposal | End with Possible next steps: the later stages this offer does not include, one line each, marked as not part of this offer and priced separately. Leave out a programme the client already has or declined. |
+| 6. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
+| 7. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
 
 ## What you saw decides what you offer
 
@@ -65,7 +66,7 @@ Keep it short enough to read on a phone: up to about 150 words.
 ## Rules
 
 - **No price in the follow-up.** The trainer's own price comes in the proposal, by
-  going back to step 2 and step 3 for Shift or Shape. Never quote Adaptig's fee or
+  going back to step 3 and step 4 for Shift or Shape. Never quote Adaptig's fee or
   another trainer's fee to a client.
 - **Not certified for Shift or Shape yet? Offer it anyway.** Say plainly that the
   trainer delivers it together with a certified Adaptig trainer, or brings Adaptig in.
@@ -84,7 +85,7 @@ Keep it short enough to read on a phone: up to about 150 words.
 | "We just did the training." | Spark gave everyone the basics. Shift is not more training for everyone: it is a small group solving real problems, with the time saved measured. |
 | "Our leaders are too busy." | Shape is one hour at a time, on the leader's own work. |
 | "Can we wait?" | Yes. Agree the check-in now, with a date. |
-| "What does it cost?" | "I'll put it in a proposal." Then go to step 2 and step 3. |
+| "What does it cost?" | "I'll put it in a proposal." Then go to step 3 and step 4. |
 
 Sources: Adaptig's company presentation and the Spark, Shift and Shape one-pagers
 (September and October 2026). Checked with Adaptig on 30 November 2026.

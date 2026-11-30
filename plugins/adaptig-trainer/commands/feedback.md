@@ -1,5 +1,5 @@
 ---
-description: Step 7 of 7. Tell Adaptig what worked, what didn't, or what you want next. Takes a minute.
+description: Step 8 of 8. Tell Adaptig what worked, what didn't, or what you want next. Takes a minute.
 argument-hint: "[what happened, or your idea]"
 ---
 

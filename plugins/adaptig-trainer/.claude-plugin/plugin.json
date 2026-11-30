@@ -1,7 +1,7 @@
 {
   "name": "adaptig-trainer",
-  "version": "1.1.4",
-  "description": "For Adaptig trainers: seven steps from winning a client to sharing the workshop. Win the client, price it, write the proposal, send the agenda, prepare, share and send feedback. Counts which commands you use so Adaptig can see what helps; switch it off any time.",
+  "version": "1.2.0",
+  "description": "For Adaptig trainers: eight steps from winning a client to sharing the workshop. Win the client, prepare the discovery call, price it, write the proposal, send the agenda, prepare, share and send feedback. Counts which commands you use so Adaptig can see what helps; switch it off any time.",
   "author": { "name": "Adaptig" },
   "homepage": "https://github.com/adaptig/trainer-plugin",
   "repository": "https://github.com/adaptig/trainer-plugin"

@@ -1,5 +1,5 @@
 ---
-description: Start here. See the seven steps from a first client message to feedback, try them on a practice workshop, or jump into any step with a real client.
+description: Start here. See the eight steps from a first client message to feedback, try them on a practice workshop, or jump into any step with a real client.
 argument-hint: "[show the steps, try an example, or tell me where you are with a client]"
 ---
 
@@ -11,11 +11,11 @@ Help the trainer get started in Claude. What they gave you: $ARGUMENTS
   Use the trainer's words and the relevant conversation. A direct request for a timed
   plan, an agenda or another deliverable determines the step. Skip the welcome.
 - **No usable arguments, “I'm new”, “help”, “show the steps”, or “what can you do?”:**
-  show the welcome below, with all seven steps in the table. If this conversation is
+  show the welcome below, with all eight steps in the table. If this conversation is
   already working on a client, use that context instead. If the trainer supplied real
   client context but the task is unclear, ask one question about what they need next.
 - **“Example”, “practice”, or similar:** run the practice example below. It walks
-  all seven steps in order, so the trainer sees the whole route even when the example
+  all eight steps in order, so the trainer sees the whole route even when the example
   is the first thing they ask for. Never cut it down to one or two steps.
 
 How long Spark, Shift and Shape run, and for how many people, is in the
@@ -29,15 +29,15 @@ trainer profile.
 
 ## Welcome
 
-Say in two short sentences what this does, show the seven-step table below in full,
+Say in two short sentences what this does, show the eight-step table below in full,
 then offer the two ways in. For example:
 
 > I help you take a client from the first message to a delivered workshop and the post
-> about it afterwards. It is seven steps, and you can start at any of them:
+> about it afterwards. It is eight steps, and you can start at any of them:
 >
-> *(the seven-step table)*
+> *(the eight-step table)*
 >
-> **Try the example** to see all seven steps with a fictional client, or **work on a
+> **Try the example** to see all eight steps with a fictional client, or **work on a
 > real client**. Reply “example”, or say something like “The client said yes. I need
 > an agenda.”
 
@@ -46,59 +46,64 @@ can start with text in Claude and that Cowork or Code can make files when the to
 are available. Explain profile details only when asked or when a real document needs
 their name. Give any needed instructions in the conversation.
 
-## Seven steps
+## Eight steps
 
 | Step | Command | What you get |
 |---|---|---|
 | 1 | `/adaptig-trainer:win-client` | A message to get a meeting or follow up |
-| 2 | `/adaptig-trainer:price-workshop` | What you pay Adaptig and what you keep |
-| 3 | `/adaptig-trainer:proposal` | A client proposal at your price |
-| 4 | `/adaptig-trainer:agenda` | A one-page agenda before the workshop |
-| 5 | `/adaptig-trainer:prep-workshop` | A timed plan, exercises, participant sheets and facilitator notes |
-| 6 | `/adaptig-trainer:share-workshop` | A LinkedIn post, image, referral offer and the follow-up that opens Shift or Shape |
-| 7 | `/adaptig-trainer:feedback` | Tell Adaptig what worked and what to fix |
+| 2 | `/adaptig-trainer:discovery-call` | A plan for the first call, a reminder to record it, and a notes card afterwards |
+| 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig and what you keep |
+| 4 | `/adaptig-trainer:proposal` | A client proposal at your price |
+| 5 | `/adaptig-trainer:agenda` | A one-page agenda before the workshop |
+| 6 | `/adaptig-trainer:prep-workshop` | A timed plan, exercises, participant sheets and facilitator notes |
+| 7 | `/adaptig-trainer:share-workshop` | A LinkedIn post, image, referral offer and the follow-up that opens Shift or Shape |
+| 8 | `/adaptig-trainer:feedback` | Tell Adaptig what worked and what to fix |
 
 ## The practice example
 
 Run it in one reply, without questions, file generation, profile reads or writes, or
-external actions. Open with one line on what the plugin does: seven steps take a
+external actions. Open with one line on what the plugin does: eight steps take a
 trainer from the first message to a client to sharing the workshop afterwards, and
-here are all seven with a fictional client. Label the client, the workshop and the
+here are all eight with a fictional client. Label the client, the workshop and the
 numbers as fictional.
 
 The case: a four-hour Spark workshop for 12 operations staff learning to verify AI
 answers. Four hours is the standard Spark; never shorten it for the example. The
 fictional trainer set a price of USD 3,000 and has zero available credits.
 
-Walk the seven steps in order. Give each its own line with the step number, its name
-and its command. Steps 2 and 4 show the real output. The other five take two lines
+Walk the eight steps in order. Give each its own line with the step number, its name
+and its command. Steps 3 and 5 show the real output. The other six take two lines
 each: what the trainer gives, and what comes back.
 
 1. **Step 1: Win the client** (`/adaptig-trainer:win-client`). The trainer names
    someone they know at the company and gets a short message that asks for a
    meeting. Show that message's first sentence.
-2. **Step 2: Price the workshop** (`/adaptig-trainer:price-workshop`). Show the
+2. **Step 2: Prepare the discovery call** (`/adaptig-trainer:discovery-call`). The
+   trainer says who the call is with and gets the questions to ask, in order, and a
+   reminder to ask whether they may record it. After the call, the notes become a
+   notes card that the next steps work from. Show the first question.
+3. **Step 3: Price the workshop** (`/adaptig-trainer:price-workshop`). Show the
    private pricing in a small table: client pays USD 3,000, Adaptig seat fees are
    10 × USD 60 + 2 × USD 50 = USD 700, and the trainer keeps USD 2,300 before their
    own costs and tax.
-3. **Step 3: Write the proposal** (`/adaptig-trainer:proposal`). The meeting notes go
+4. **Step 4: Write the proposal** (`/adaptig-trainer:proposal`). The notes card goes
    in and a proposal the client can review comes out, at the trainer's USD 3,000,
    with none of Adaptig's fees in it.
-4. **Step 4: Send the agenda** (`/adaptig-trainer:agenda`). Show a client-facing
+5. **Step 5: Send the agenda** (`/adaptig-trainer:agenda`). Show a client-facing
    mini-agenda: the objective, the timed blocks of the four hours (09:00 example,
    09:45 guided practice, 10:45 break, 11:00 practice on their own task, 12:30
    debrief through 13:00), and what to bring (a laptop and one anonymised work
    example). Keep all pricing out of it. Say that the real step can make a one-page
    file when tools are available.
-5. **Step 5: Prepare the workshop** (`/adaptig-trainer:prep-workshop`). A timed plan
+6. **Step 6: Prepare the workshop** (`/adaptig-trainer:prep-workshop`). A timed plan
    comes first, then exercises built from the client's own work, participant sheets
    and facilitator notes. The trainer also gets, in the chat only, what to watch for
    on the day for the next step. Name one exercise that fits this group.
-6. **Step 6: Share the workshop** (`/adaptig-trainer:share-workshop`). A LinkedIn
+7. **Step 7: Share the workshop** (`/adaptig-trainer:share-workshop`). A LinkedIn
    post with an image to upload, a referral ask while the client is still happy, and
    the follow-up that opens the next step: Shift, with the three people who were
    clearly ahead as the first candidates for a group of six to ten. Show the post's first line and the follow-up's offer sentence.
-7. **Step 7: Send feedback** (`/adaptig-trainer:feedback`). The trainer tells Adaptig
+8. **Step 8: Send feedback** (`/adaptig-trainer:feedback`). The trainer tells Adaptig
    what worked and what to fix. It takes a minute.
 
 Hand back with one question: “Want to try this with your own client? Tell me what’s
@@ -115,8 +120,10 @@ the corresponding command file beside this one. Use the trainer's original input
 and relevant context as its arguments. If you cannot read the file, give the
 trainer its slash command.
 
-Use the next applicable step. A client who has agreed and still needs an agenda is
-at step 4; a trainer with an agenda who needs to prepare is at step 5. A completed
-workshop normally routes to step 6 unless the trainer asks for feedback. Follow
-`share-workshop.md`, including the referral offer. Step 7 ends after the feedback
+Use the next applicable step. A trainer with a first call booked is at step 2, and
+so is one who has just had the call and has notes or a transcript. A client who has
+agreed and still needs an agenda is at step 5; a trainer with an agenda who needs to
+prepare is at step 6. A completed workshop normally routes to step 7 unless the
+trainer asks for feedback. Follow `share-workshop.md`, including the referral offer.
+Step 8 ends after the feedback
 status or requested confirmation. A trainer can skip steps or go back.

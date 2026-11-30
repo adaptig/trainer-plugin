@@ -1,0 +1,105 @@
+# The discovery call
+
+The first real conversation with a client: how to prepare it, what to ask, and what to
+keep from it. Step 2 of the plugin reads this page. It holds no prices and no client
+names.
+
+## The shape of the call
+
+1. Two or three minutes of rapport.
+2. Ask what prompted their interest.
+3. Ask the questions below, and listen.
+4. Only then say what you do: Spark, Shift and Shape, one sentence each.
+5. End with one next step, with a date.
+
+Do not sell, and do not lead with AI. Show interest in the person and ask questions
+until they ask what you do. If you talk more than 40% of the time, you are talking too
+much.
+
+## Record it
+
+- **Ask before you record.** At the start, say: "Do you mind if I record this, so I get
+  the details right? It is only for my own notes."
+- **Never record without a yes.** If they say no, or you are not sure everyone on the
+  call agreed, take notes only.
+- Use the recorder in your meeting tool, or your phone for a meeting in person.
+- Take notes as well: names, numbers, dates, and the exact words they use for the
+  problem.
+- Straight after the call, put the recording or transcript and your notes in one place
+  for this client. Do not rely on memory.
+- The recording is the client's words. Keep it private, never post or quote it in
+  public without their yes, and delete it when they ask.
+
+## The questions, in order
+
+1. What prompted this now?
+2. What have you tried with AI so far? What worked, and where did it stall?
+3. What does your AI journey look like over the next year, and how will you measure
+   success? Most teams cannot answer these two. The gap is the opening for the journey.
+4. Who would take part: which departments and roles, and how many people?
+5. How much do people use AI today, and which tools does your IT allow? Microsoft or
+   Google? Do people use personal accounts?
+6. What gets in the way inside: IT rules, scattered files, people who do not want to
+   change?
+7. Who decides, and who owns the change: the chief executive, the finance lead or a
+   business-unit head?
+8. When and where would you want it?
+
+Bring every answer back to their business problem. A client who asks for "AI in our
+industry" usually has a plainer problem underneath; find it and say it back to them.
+
+## What to listen for
+
+- **Their own words for the problem.** Write them down. The proposal uses them.
+- **People already using AI on their own.** It is a sign of demand, and a risk the
+  leaders will want handled.
+- **The fear of becoming less expert.** People fear that more than losing the job.
+- **A project run by IT.** It tends to be treated as an IT purchase and argued on price.
+  Find the person who owns the business result.
+- **Signs of a later stage.** A few keen people point to Shift; leaders asking about
+  rules and direction point to Shape. See [next-programme.md](next-programme.md).
+
+## Before you hang up
+
+Check you have: the date and place they want, the number of participants, the
+departments and roles, how much they use AI today, what success looks like, Microsoft
+or Google, the timeline, and who decides. Leave with names: the priority teams and one
+person inside who will coordinate.
+
+## Close with one next step, with a date
+
+- **Interested:** promise the proposal within 48 hours, and send it sooner.
+- **Others must agree:** offer a one-page summary or a short call with the decision maker.
+- **Not ready:** send something useful and agree when you will talk again.
+
+## If they ask the price
+
+Give your own price or range when you have set one. Otherwise say it comes in the
+proposal within 48 hours. Never quote Adaptig's fee or another trainer's fee.
+
+## The notes card
+
+After the call, the plugin turns the trainer's notes or transcript into one card. It
+uses only what the notes say, and lists what is missing as questions to send.
+
+| Field | What goes in it |
+|---|---|
+| Why now | What prompted their interest, in their words |
+| The problem | The business problem underneath, in their words |
+| Who takes part | Departments, roles and how many people |
+| AI today | How much they use it, the tools IT allows, what they have tried |
+| In the way | What blocks them inside |
+| Decision | Who decides, who owns the change, who coordinates |
+| When and where | The date window and the place |
+| Success | What they would call a good result |
+| Later stages | Any sign of Shift or Shape |
+| Next step | What was agreed, and its date |
+| Still open | What the call did not answer |
+
+The later steps work from this card: the price (how many people, which programme), the
+proposal (the problem in their words, who decides), the agenda (date, place, tools) and
+the workshop plan (their work, their tools, where people start). Paste it into each
+step.
+
+Sources: Adaptig's business-development sessions for trainers and the Trainer Toolbox
+first-call guide (2026). Checked with Adaptig on 30 November 2026.

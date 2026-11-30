@@ -45,6 +45,9 @@ engagement, is the whole adoption journey.
 
 ## The first call
 
+The full plan for it, the reminder to record it and the notes card are in
+[discovery-call.md](discovery-call.md).
+
 Find out, in their words:
 
 - what prompted their interest, and what success would look like
