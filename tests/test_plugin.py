@@ -228,9 +228,9 @@ class ProgrammeFormatTest(unittest.TestCase):
 
 
 class StartOnboardingTest(unittest.TestCase):
-    """A first-time trainer is told all seven steps before or while trying the example."""
+    """A first-time trainer is told all eight steps before or while trying the example."""
 
-    STEPS = ("win-client", "price-workshop", "proposal", "agenda",
+    STEPS = ("win-client", "discovery-call", "price-workshop", "proposal", "agenda",
              "prep-workshop", "share-workshop", "feedback")
 
     def section(self, heading):
@@ -239,16 +239,16 @@ class StartOnboardingTest(unittest.TestCase):
         self.assertIn(marker, text)
         return text.split(marker, 1)[1].split("\n## ", 1)[0]
 
-    def test_welcome_shows_the_seven_steps(self):
-        self.assertIn("seven-step table", self.section("Welcome"))
-        table = self.section("Seven steps")
+    def test_welcome_shows_the_eight_steps(self):
+        self.assertIn("eight-step table", self.section("Welcome"))
+        table = self.section("Eight steps")
         for step in self.STEPS:
             self.assertIn(f"`/adaptig-trainer:{step}`", table)
 
-    def test_example_walks_all_seven_steps_in_order(self):
+    def test_example_walks_all_eight_steps_in_order(self):
         example = self.section("The practice example")
         self.assertIn("what the plugin does", example)
-        positions = [example.index(f"**Step {number}: ") for number in range(1, 8)]
+        positions = [example.index(f"**Step {number}: ") for number in range(1, 9)]
         self.assertEqual(positions, sorted(positions))
         for step in self.STEPS:
             self.assertIn(f"`/adaptig-trainer:{step}`", example)
@@ -258,7 +258,145 @@ class StartOnboardingTest(unittest.TestCase):
         for label in ("Example", "No usable arguments"):
             route = next(item for item in routes if label in item.split(":**")[0])
             with self.subTest(route=label):
-                self.assertIn("all seven steps", " ".join(route.split()))
+                self.assertIn("all eight steps", " ".join(route.split()))
+
+
+class NextProgrammeTest(unittest.TestCase):
+    """The steps help a trainer sell Shift and Shape, not only one workshop."""
+
+    NEXT = PLUGIN / "skills/warm-outreach/references/next-programme.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def test_the_selling_page_covers_both_programmes(self):
+        self.assertTrue(self.NEXT.is_file(), "next-programme.md is missing")
+        page = self.flat(self.NEXT)
+        for needed in ("Shift", "Shape", "champions", "leadership team", "100-10-10-100",
+                       "programme-formats.md", "No price", "certified", "30 days"):
+            self.assertIn(needed, page)
+
+    def test_each_client_facing_step_raises_it(self):
+        for step in ("win-client", "proposal", "prep-workshop", "share-workshop"):
+            with self.subTest(step=step):
+                text = self.flat(PLUGIN / "commands" / f"{step}.md")
+                self.assertIn("Shift", text)
+                self.assertIn("Shape", text)
+
+    def test_the_step_after_the_workshop_writes_the_follow_up(self):
+        share = self.flat(PLUGIN / "commands/share-workshop.md")
+        self.assertIn("next-programme.md", share)
+        self.assertIn("adaptig-trainer:warm-outreach", share)
+        outreach = (PLUGIN / "skills/warm-outreach/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/next-programme.md", outreach)
+        self.assertIn("**Next-programme follow-up.**", outreach)
+
+    def test_the_workshop_plan_plants_the_next_step(self):
+        materials = self.flat(PLUGIN / "skills/training-materials/SKILL.md")
+        self.assertIn("next-programme.md", materials)
+        self.assertIn("in the chat reply only", materials)
+
+    def test_sales_notes_never_go_in_a_file_participants_can_open(self):
+        # Why the rule exists: the workshop file carries the facilitator note and
+        # shows it to anyone who reveals the sample answer.
+        note = "Watch for the people who are clearly ahead."
+        brief = {
+            "company": "Fictional Workshop", "label": "Training", "title": "Spark practice",
+            "subtitle": "Practical AI", "audience": "Staff", "duration": "4 hours",
+            "participants": "12 people", "learningOutcomes": ["Verify an answer"],
+            "timeline": [{"minutes": 240, "title": "Practice", "activity": "Check an answer"}],
+            "exercise": {
+                "title": "Practice", "brief": "Verify an answer.", "task": "Check the facts.",
+                "prompt": "Review these facts.", "modelAnswer": "Review the evidence.",
+                "stretch": "Verify three claims.", "inputs": [{"label": "Example", "text": "Sample"}],
+                "checks": ["Cites evidence"], "facilitatorNote": note,
+            },
+        }
+        self.assertIn(note, PACK["render"](brief, document="workshop", single=True))
+        for relative in ("skills/training-materials/SKILL.md", "commands/prep-workshop.md",
+                         "skills/warm-outreach/references/next-programme.md"):
+            with self.subTest(file=relative):
+                text = self.flat(PLUGIN / relative)
+                self.assertIn("chat reply only", text)
+                self.assertNotIn("list in the facilitator notes", text)
+        self.assertIn("`exercise.facilitatorNote`", self.flat(PLUGIN / "skills/training-materials/SKILL.md"))
+
+    def test_the_follow_up_fits_what_the_client_has_and_said(self):
+        share = self.flat(PLUGIN / "commands/share-workshop.md")
+        for needed in ("other teams asking", "none of these yet", "30-day check-in",
+                       "just finished", "declined"):
+            self.assertIn(needed, share)
+        proposal = self.flat(PLUGIN / "commands/proposal.md")
+        for needed in ("already in this offer", "declined"):
+            self.assertIn(needed, proposal)
+
+    def test_the_follow_up_asks_and_does_not_assert(self):
+        page = self.flat(self.NEXT)
+        for needed in ("A question, not a verdict", "unless the client said so",
+                       "first candidates"):
+            self.assertIn(needed, page)
+        self.assertNotIn("Say that plainly to the client", page)
+        start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
+        share_step = start.split("**Step 7: ", 1)[1].split("**Step 8: ", 1)[0]
+        self.assertIn("candidates", " ".join(share_step.split()))
+
+    def test_start_shows_the_follow_up_in_the_share_step(self):
+        start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
+        row = next(line for line in start.splitlines() if line.startswith("| 7 |"))
+        self.assertIn("Shift or Shape", row)
+        share_step = start.split("**Step 7: ", 1)[1].split("**Step 8: ", 1)[0]
+        self.assertIn("Shift", share_step)
+
+
+class DiscoveryCallTest(unittest.TestCase):
+    """Step 2 prepares the first call, has it recorded, and feeds the later steps."""
+
+    ORDER = ("win-client", "discovery-call", "price-workshop", "proposal", "agenda",
+             "prep-workshop", "share-workshop", "feedback")
+    CALL = PLUGIN / "skills/warm-outreach/references/discovery-call.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def test_the_eight_steps_are_numbered_in_order(self):
+        for number, name in enumerate(self.ORDER, start=1):
+            with self.subTest(step=name):
+                command = PLUGIN / "commands" / f"{name}.md"
+                self.assertTrue(command.is_file(), f"{name}.md is missing")
+                self.assertIn(f"\ndescription: Step {number} of 8. ", command.read_text(encoding="utf-8"))
+
+    def test_nothing_still_says_seven(self):
+        root = PLUGIN.parents[1]
+        files = [root / "README.md", root / ".claude-plugin/marketplace.json",
+                 PLUGIN / ".claude-plugin/plugin.json"]
+        files += sorted((PLUGIN / "commands").glob("*.md")) + sorted((PLUGIN / "skills").rglob("*.md"))
+        for path in files:
+            with self.subTest(file=str(path.relative_to(root))):
+                text = path.read_text(encoding="utf-8").lower()
+                self.assertNotIn("seven", text)
+                self.assertNotIn("of 7", text)
+
+    def test_the_call_plan_tells_the_trainer_to_record_with_permission(self):
+        command = self.flat(PLUGIN / "commands/discovery-call.md")
+        for needed in ("adaptig-trainer:warm-outreach", "discovery-call.md", "record", "notes card"):
+            self.assertIn(needed, command)
+        self.assertTrue(self.CALL.is_file(), "discovery-call.md is missing")
+        page = self.flat(self.CALL)
+        for needed in ("Ask before you record", "Never record without a yes", "40%",
+                       "who decides", "with a date", "notes card", "next-programme.md"):
+            self.assertIn(needed, page)
+        outreach = (PLUGIN / "skills/warm-outreach/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/discovery-call.md", outreach)
+        self.assertIn("**Call plan.**", outreach)
+
+    def test_later_steps_work_from_the_call_notes(self):
+        for step in ("price-workshop", "proposal", "agenda", "prep-workshop"):
+            with self.subTest(step=step):
+                text = self.flat(PLUGIN / "commands" / f"{step}.md")
+                self.assertIn("discovery call", text)
+                self.assertIn("notes card", text)
 
 
 if __name__ == "__main__":

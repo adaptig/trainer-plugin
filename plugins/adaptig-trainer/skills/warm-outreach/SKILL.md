@@ -1,6 +1,6 @@
 ---
 name: "warm-outreach"
-description: "Get a client meeting through people who already know you, and keep a deal moving. Use when: ask for an introduction, message my network, tell my clients I'm an Adaptig trainer, write to a contact on LinkedIn, follow up after a call, the client went quiet, chase the proposal, ask for a referral, review my outreach message. Writes the message in the trainer's voice with one ask and one date, as text in the chat. Drafts only; nothing is sent."
+description: "Get a client meeting through people who already know you, and keep a deal moving. Use when: ask for an introduction, message my network, tell my clients I'm an Adaptig trainer, write to a contact on LinkedIn, follow up after a call, the client went quiet, chase the proposal, ask for a referral, prepare my discovery call, turn my call notes into a card, what do I offer after the workshop, sell Shift, sell Shape, review my outreach message. Writes the message in the trainer's voice with one ask and one date, as text in the chat. Drafts only; nothing is sent."
 license: "MIT"
 metadata:
   department: "marketing"
@@ -16,7 +16,9 @@ first clients come from people who already trust the trainer, so this skill star
 there. It needs no tools: the message arrives as text in the chat, ready to copy.
 
 Read [selling.md](references/selling.md) first. It is the shared page on how Adaptig
-trainers sell, and the proposal workflow reads it too.
+trainers sell, and the proposal workflow reads it too. For the step after a workshop,
+read [next-programme.md](references/next-programme.md): how to offer Shift and Shape.
+For the first call with a client, read [discovery-call.md](references/discovery-call.md).
 
 ## What it writes
 
@@ -24,9 +26,12 @@ trainers sell, and the proposal workflow reads it too.
 |---|---|
 | "Tell my clients what I do now", "message my network" | **Share, don't pitch.** A note to someone who already knows them: what they are now doing, one concrete thing it does for a team like the reader's, and an open door. No hard ask. |
 | "Ask for an introduction" | **Introduction request.** Who they would like to meet and why, plus two forwardable sentences the contact can pass on unchanged. |
+| "Prepare my discovery call", "I have a first call with a client" | **Call plan.** On one screen, from [discovery-call.md](references/discovery-call.md): the opening line, six to eight questions in order, what to listen for, what to find out before hanging up, and the close with a date. Always with the reminder to ask before recording, to record on a yes, and to take notes either way. |
+| "Here are my call notes", a pasted transcript | **Notes card.** The card that page describes, from the notes alone, with what is missing listed as questions to send. Tell the trainer to paste it into the later steps. |
 | "Follow up after my call" | **Next-day follow-up.** What the client said matters to them, in their words; what was agreed; one useful thing (an answer, an example, a one-page summary); the next step with a date. |
 | "They went quiet", "chase the proposal" | **Useful nudge.** Something tied to the last conversation, and an easy way to say it is no longer a priority. Never "just checking in". |
 | "Ask for a referral" | **Referral ask.** Sent right after a good workshop: thanks, one real moment from the session, and who else in their world has the same problem. |
+| "What do I offer after the workshop?", "sell Shift", "sell Shape" | **Next-programme follow-up.** To the person who hired them, a day or two after the workshop: thanks and one real moment, what the room can do now, a question about what comes next, the offer in one plain sentence each, and one ask with a date. Choose the offer from what the trainer saw, with the table in [next-programme.md](references/next-programme.md): Shift, Shape, both, more Spark, or only a check-in. Never a programme the client just finished, already has or declined. No price. |
 | "Review my message" | **Review.** One verdict line, at most three notes that each quote the line they are about, then a tighter version. |
 
 ## How to work
@@ -36,7 +41,7 @@ trainers sell, and the proposal workflow reads it too.
    trainer has (a moment from the session, what the client said mattered), write the
    message with one marked gap for it and say so; do not hold the message back.
 2. Write the message. Keep it short enough to read on a phone: about 90 words for an
-   email or a LinkedIn message, under 200 characters for a LinkedIn connection note.
+   email or a LinkedIn message (up to about 150 for a next-programme follow-up), under 200 characters for a LinkedIn connection note.
 3. Open with a reason that is about the reader. Make one small ask. Name a date or a
    time frame. Write in the trainer's own voice and language; `brand-voice` covers tone.
 4. Under the message, add two lines and nothing more: what to do if there is no reply,
@@ -72,8 +77,9 @@ Offer one next step, once, in plain words, only when the run calls for it and on
 that skill is installed or attached in this conversation; otherwise name it as another
 skill in this plugin:
 
-- A first call went well: offer step 2 to work out the trainer’s fee if they haven’t
-  set it, or step 3 to draft the proposal at their fee if no proposal exists yet.
+- A meeting is booked: offer step 2, the plan for the discovery call.
+- A first call went well: offer step 3 to work out the trainer’s fee if they haven’t
+  set it, or step 4 to draft the proposal at their fee if no proposal exists yet.
 - The client wants to show colleagues: "Want a one-page summary they can forward?"
 - A meeting is booked: "Want three to five slides for it?"
 
