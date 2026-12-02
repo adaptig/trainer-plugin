@@ -1,6 +1,6 @@
 # Adaptig trainer plugin
 
-A plugin for Adaptig trainers, for Claude and for ChatGPT. Eight steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` in Claude, or say “Show me the eight steps” in ChatGPT, and it tells you which step you are on.
+A plugin for Adaptig trainers, for Claude, ChatGPT and Copilot. Eight steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` in Claude or GitHub Copilot, or say “Show me the eight steps” in ChatGPT or Microsoft 365 Copilot, and it tells you which step you are on.
 
 ## Install
 
@@ -43,7 +43,36 @@ plugin for everyone: **Admin > Plugins > Add > Import marketplace**, with the so
 app, or ask your workspace admin.
 [Plugins in ChatGPT and Codex](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt-and-codex)
 
-**PDF and PNG exports.** Cowork can use its task tools. In local Code, the bundled
+**Microsoft 365 Copilot (work account).** This needs a Microsoft 365 Copilot licence;
+the free Copilot Chat cannot add plugins.
+
+1. Download [adaptig-trainer.zip](https://github.com/adaptig/trainer-plugin/raw/main/microsoft-365/adaptig-trainer.zip).
+2. In Microsoft 365 Copilot, open **Cowork**, then **Plugins**. Choose **Add > Upload**
+   and pick the ZIP. Keep it shared with **Only you**.
+3. Say “Show me the eight steps”.
+
+Microsoft 365 Copilot has no slash commands either: you ask in plain words, as in
+ChatGPT. It writes the messages, plans, proposals and contract in the chat. This
+package leaves out the LinkedIn image layouts and the font files, to stay within
+Microsoft's limit of 20 files per skill. If **Upload** is missing, ask your
+company's Microsoft 365 admin. For a new version, download the ZIP
+again and upload it the same way.
+[Plugins in Copilot Cowork](https://learn.microsoft.com/en-us/copilot/cowork/cowork-plugins)
+
+**GitHub Copilot.** In a terminal with GitHub's Copilot command-line tool, run these
+two lines:
+
+```
+copilot plugin marketplace add adaptig/trainer-plugin
+copilot plugin install adaptig-trainer@adaptig
+```
+
+Start a new `copilot` session and type `/adaptig-trainer:start`. The slash commands
+work as they do in Claude. In VS Code, run **Chat: Install Plugin from Source** from the
+Command Palette and enter `https://github.com/adaptig/trainer-plugin`.
+[Plugins in Copilot CLI](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference)
+
+**PDF and PNG exports.** Claude Cowork can use its task tools. In local Code, the bundled
 exporter uses Python 3.9+ and Chrome, Edge, Brave or Chromium. On Windows, try
 `py -3 --version` or `python --version`; the exporter looks for Edge in the usual
 install folders. On Mac/Linux, try `python3 --version`. If Python or the browser is
@@ -65,7 +94,7 @@ folder explicitly if it cannot be identified from the source file.
 | 7 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
 | 8 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-In ChatGPT the same ten are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
+In ChatGPT and Microsoft 365 Copilot the same ten are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
 
 New to the plugin? Type `/adaptig-trainer:start` to see the eight steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
@@ -104,7 +133,7 @@ Linux need a suitable font. Portable HTML is available if that font is missing.
 
 On recognized local Claude Code and Desktop Code hosts with Bash and Python,
 the plugin can send the command or skill name, app, time and random installer
-ID to Adaptig. Cowork, regular chat, ChatGPT and Codex are excluded. No prompts, client details,
+ID to Adaptig. Cowork, regular chat, ChatGPT, Codex and Copilot are excluded. No prompts, client details,
 files or generated content are counted.
 
 Attempts and delivery status are recorded in `~/.adaptig/trainer-usage.log`.
@@ -125,9 +154,11 @@ claude plugin update adaptig-trainer@adaptig
 ```
 
 Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
-from **Plugins**, check that **adaptig-trainer** is at **1.4.0** or later, and open a
+from **Plugins**, check that **adaptig-trainer** is at **1.5.0** or later, and open a
 new conversation. Run `/adaptig-trainer:start` for the in-Claude walkthrough.
 [Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
+
+For GitHub Copilot, run `copilot plugin update adaptig-trainer@adaptig`.
 
 For ChatGPT and Codex, run `codex plugin marketplace upgrade adaptig`, then restart the
 app.

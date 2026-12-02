@@ -6,7 +6,7 @@ metadata:
   department: "marketing"
   author: "Adaptig"
   version: "0.6.1"
-  related: ["brand-voice", "workshop-proposal", "explainer-one-pager"]
+  related: "brand-voice, workshop-proposal, explainer-one-pager"
 ---
 
 # Warm outreach

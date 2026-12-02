@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -459,6 +460,96 @@ class ChatGPTPackagingTest(unittest.TestCase):
         readme = (self.ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("codex plugin marketplace add adaptig/trainer-plugin", readme)
         self.assertIn("codex plugin add adaptig-trainer@adaptig", readme)
+
+
+class CopilotPackagingTest(unittest.TestCase):
+    """GitHub Copilot reads the Claude layout; Microsoft 365 Copilot takes one uploaded ZIP."""
+
+    ROOT = PLUGIN.parents[1]
+    PACKAGE = ROOT / "microsoft-365/adaptig-trainer.zip"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.build = runpy.run_path(str(cls.ROOT / "tools/build_m365.py"))
+        with zipfile.ZipFile(cls.PACKAGE) as archive:
+            cls.files = {info.filename: archive.read(info) for info in archive.infolist()}
+        cls.manifest = json.loads(cls.files["manifest.json"])
+
+    @staticmethod
+    def png_size(data):
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+    def test_microsoft_365_package_is_in_sync(self):
+        self.assertEqual(sorted(self.files), sorted(self.build["entries"]()),
+                         "run python3 tools/build_m365.py")
+        self.assertEqual(self.files, self.build["entries"](), "run python3 tools/build_m365.py")
+
+    def test_package_has_every_skill_and_step_within_microsofts_limits(self):
+        skills = sorted(path.parent.name for path in (PLUGIN / "skills").glob("*/SKILL.md"))
+        steps = sorted(path.parent.name for path in (PLUGIN / "steps").glob("*/SKILL.md"))
+        folders = [entry["folder"] for entry in self.manifest["agentSkills"]]
+        self.assertEqual(sorted(folders), sorted(f"./skills/{name}" for name in skills + steps))
+        self.assertLessEqual(len(folders), 20)
+        for folder in folders:
+            name = folder.rsplit("/", 1)[1]
+            with self.subTest(skill=name):
+                own = {path: data for path, data in self.files.items()
+                       if path.startswith(f"skills/{name}/")}
+                self.assertIn(f"skills/{name}/SKILL.md", own)
+                companions = [path for path in own if not path.endswith(f"{name}/SKILL.md")]
+                self.assertLessEqual(len(companions), 20)
+                self.assertLessEqual(sum(len(own[path]) for path in companions), 10 * 1024 * 1024)
+                for data in own.values():
+                    self.assertLessEqual(len(data), 5 * 1024 * 1024)
+                text = own[f"skills/{name}/SKILL.md"].decode("utf-8")
+                self.assertTrue(text.startswith(f"---\nname: {name}\n")
+                                or text.startswith(f'---\nname: "{name}"\n'))
+                self.assertNotIn("$ARGUMENTS", text)
+
+    def test_manifest_matches_the_plugin_and_microsofts_schema_rules(self):
+        claude = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        manifest = self.manifest
+        self.assertEqual(manifest["version"], claude["version"])
+        self.assertEqual(manifest["manifestVersion"], "1.28")
+        self.assertEqual(manifest["id"], "1e9312fc-a1c9-51e6-9d07-2f9d7d992646")
+        self.assertLessEqual(len(manifest["name"]["short"]), 30)
+        self.assertLessEqual(len(manifest["description"]["short"]), 80)
+        self.assertLessEqual(len(manifest["developer"]["name"]), 32)
+        self.assertNotIn("Counts which commands", json.dumps(manifest),
+                         "the Microsoft package carries no usage counting")
+        for url in manifest["developer"].values():
+            if url.startswith("http"):
+                self.assertTrue(url.startswith("https://"), url)
+        self.assertEqual(self.png_size(self.files["color.png"]), (192, 192))
+        self.assertEqual(self.png_size(self.files["outline.png"]), (32, 32))
+        self.assertFalse(any(path.startswith(("commands/", "hooks/", "scripts/"))
+                             for path in self.files))
+
+    def test_skill_metadata_values_are_strings(self):
+        # Microsoft's importer skips a skill whose metadata holds a list.
+        for skill in sorted((PLUGIN / "skills").glob("*/SKILL.md")):
+            with self.subTest(skill=skill.parent.name):
+                front = skill.read_text(encoding="utf-8").split("---\n", 2)[1]
+                for line in front.splitlines():
+                    if line.startswith("  "):
+                        key, _, value = line.strip().partition(": ")
+                        self.assertTrue(value.startswith('"') and value.endswith('"'),
+                                        f"metadata {key} must be a quoted string")
+
+    def test_github_copilot_reads_the_claude_layout(self):
+        # Copilot CLI looks for plugin.json in .plugin/, the root and .github/plugin/
+        # before .claude-plugin/; any of them would stop it reading commands/.
+        for place in (".plugin/plugin.json", "plugin.json", ".github/plugin/plugin.json"):
+            self.assertFalse((PLUGIN / place).exists(), place)
+        self.assertTrue((PLUGIN / ".claude-plugin/plugin.json").is_file())
+
+    def test_readme_tells_copilot_users_how_to_install(self):
+        readme = (self.ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("copilot plugin marketplace add adaptig/trainer-plugin", readme)
+        self.assertIn("copilot plugin install adaptig-trainer@adaptig", readme)
+        self.assertIn("https://github.com/adaptig/trainer-plugin/raw/main/microsoft-365/adaptig-trainer.zip",
+                      readme)
 
 
 class ContractTest(unittest.TestCase):

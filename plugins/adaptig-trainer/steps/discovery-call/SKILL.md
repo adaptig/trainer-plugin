@@ -5,8 +5,8 @@ description: Step 2 of 8. Prepare the discovery call. The questions to ask, what
 
 <!-- Generated from commands/discovery-call.md by tools/build_steps.py. Do not edit. -->
 
-**This step is running in ChatGPT or Codex.** Slash commands do not exist here: each
-step is a skill of this plugin with the same name (`start`, `win-client`,
+**This step is running in ChatGPT, Codex or Microsoft 365 Copilot.** Slash commands do
+not exist here: each step is a skill of this plugin with the same name (`start`, `win-client`,
 `discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
 `share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
 quotation marks to type. Where the text says Claude, Cowork or Code, it means the

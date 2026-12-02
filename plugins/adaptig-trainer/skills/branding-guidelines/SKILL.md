@@ -6,7 +6,7 @@ metadata:
   department: "brand"
   author: "Adaptig"
   version: "0.6.0"
-  related: ["brand-voice", "explainer-one-pager", "training-materials", "workshop-proposal", "linkedin-workshop-post"]
+  related: "brand-voice, explainer-one-pager, training-materials, workshop-proposal, linkedin-workshop-post"
 ---
 
 # Branding guidelines for trainers

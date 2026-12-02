@@ -8,4 +8,11 @@ ChatGPT and Codex load skills but not slash commands. After changing a file in
 step skill in `plugins/adaptig-trainer/steps/`; never edit a step by hand. Keep the
 version the same in `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 
+Microsoft 365 Copilot takes the skills and steps as one uploaded ZIP. After changing
+anything in `skills/` or `steps/`, or the version, run `python3 tools/build_m365.py`
+to rewrite `microsoft-365/adaptig-trainer.zip`; never edit the ZIP by hand. GitHub
+Copilot reads the Claude layout (`.claude-plugin/plugin.json`, `skills/`,
+`commands/`) as it is, so do not add a root, `.plugin/` or `.github/plugin/`
+`plugin.json` to the plugin.
+
 gstack:verify: python3 -B -m unittest discover -s tests -v
