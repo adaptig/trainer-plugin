@@ -6,7 +6,7 @@ metadata:
   department: "marketing"
   author: "Adaptig"
   version: "1.1.1"
-  related: ["workshop-proposal", "warm-outreach"]
+  related: "workshop-proposal, warm-outreach"
   source: "Trainer fees and guidance as told to trainers in the trainer agreement, trainer decks and trainer calls of 2026"
 ---
 

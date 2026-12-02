@@ -6,7 +6,7 @@ metadata:
   department: "marketing"
   author: "Adaptig"
   version: "0.1.0"
-  related: ["workshop-proposal", "pricing-explainer", "warm-outreach"]
+  related: "workshop-proposal, pricing-explainer, warm-outreach"
   source: "The Service Agreement Guide in Adaptig's Trainer Toolbox (stage 3, Agreement Confirmation), 2026"
 ---
 

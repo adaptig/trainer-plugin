@@ -6,7 +6,7 @@ metadata:
   department: "marketing"
   author: "Adaptig"
   version: "0.7.0"
-  related: ["brand-voice", "branding-guidelines", "training-materials", "pricing-explainer", "explainer-one-pager"]
+  related: "brand-voice, branding-guidelines, training-materials, pricing-explainer, explainer-one-pager"
 ---
 
 # Workshop proposal

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Write the ChatGPT and Codex step skills from the Claude commands.
+"""Write the step skills for ChatGPT, Codex and Microsoft 365 Copilot from the Claude commands.
 
-ChatGPT and Codex load a plugin's skills but not its slash commands. Each file in
-`commands/` therefore gets a generated skill in `steps/`, which the ChatGPT
-manifest (`.codex-plugin/plugin.json`) lists next to `skills/`. Claude does not
-read `steps/`, so nothing is listed twice there.
+ChatGPT, Codex and Microsoft 365 Copilot load a plugin's skills but not its slash
+commands. Each file in `commands/` therefore gets a generated skill in `steps/`,
+which the ChatGPT manifest (`.codex-plugin/plugin.json`) lists next to `skills/`
+and `tools/build_m365.py` puts in the Microsoft 365 package. Claude and GitHub
+Copilot read the commands themselves and not `steps/`, so nothing is listed twice
+there.
 
 Edit the command, then run `python3 tools/build_steps.py`. With `--check` it
 writes nothing and exits 1 when a step is out of date; the test suite checks
@@ -18,7 +20,7 @@ PLUGIN = Path(__file__).resolve().parents[1] / "plugins/adaptig-trainer"
 COMMANDS = PLUGIN / "commands"
 STEPS = PLUGIN / "steps"
 
-# What a trainer types in ChatGPT in place of each slash command.
+# What a trainer types in ChatGPT or Microsoft 365 Copilot in place of each slash command.
 SAY = {
     "start": "Show me the eight steps",
     "win-client": "Help me win a client",
@@ -33,8 +35,8 @@ SAY = {
 }
 
 NOTE = """\
-**This step is running in ChatGPT or Codex.** Slash commands do not exist here: each
-step is a skill of this plugin with the same name (`start`, `win-client`,
+**This step is running in ChatGPT, Codex or Microsoft 365 Copilot.** Slash commands do
+not exist here: each step is a skill of this plugin with the same name (`start`, `win-client`,
 `discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
 `share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
 quotation marks to type. Where the text says Claude, Cowork or Code, it means the
