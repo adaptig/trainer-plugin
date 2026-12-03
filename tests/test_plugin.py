@@ -3,6 +3,7 @@ import http.server
 import io
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -195,7 +196,7 @@ class UsageTest(unittest.TestCase):
                 self.assertIsNone(COUNT["local_agent"]())
                 self.assertEqual(COUNT["hosted_agent"](), "claude-code")
 
-    def count(self, home, event, env=None, sandboxes=None, folders="/nowhere/*"):
+    def count(self, home, event, env=None, sandboxes=None, sessions="/nowhere"):
         """Run the counter in-process: home folder, app and endpoint are all stand-ins."""
         inp = SimpleNamespace(buffer=io.BytesIO(json.dumps(event).encode()))
         send = unittest.mock.MagicMock()
@@ -206,7 +207,7 @@ class UsageTest(unittest.TestCase):
                 patch.object(sys, "stdin", inp), \
                 patch.dict(os.environ, {**clean, **(env or {})}, clear=True), \
                 patch.dict(COUNT, {"urlopen": send, "SANDBOXES": sandboxes or {},
-                                   "CONNECTED_FOLDERS": folders}):
+                                   "SESSIONS": str(sessions)}):
             COUNT["main"]()
         log = Path(home) / ".adaptig" / "trainer-usage.log"
         rows = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
@@ -228,56 +229,20 @@ class UsageTest(unittest.TestCase):
                              [("agenda", "claude-code")])
             self.assertEqual([row["status"] for row in rows], ["attempt", "accepted"])
 
-    def test_one_action_seen_by_both_routes_counts_once(self):
+    def test_every_event_is_one_count(self):
+        # A prompt_id names the prompt, not the run: a command typed and then started again
+        # by Claude in the same turn are two runs. Nothing is held back as a repeat.
         app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        typed = dict(self.event, session_id="session-1", prompt_id="prompt-1")
-        started = self.tool("agenda", session_id="session-1", prompt_id="prompt-1")
-        for first, second in ((typed, started), (started, typed)):
-            with self.subTest(first=first["hook_event_name"]), \
-                    tempfile.TemporaryDirectory() as home:
-                self.assertEqual(len(self.count(home, first, app)[0]), 1)
-                sent, rows = self.count(home, second, app)
-                self.assertEqual(sent, [], "the same action was counted twice")
-                self.assertEqual(rows[-1]["status"], "not-counted")
-                self.assertIn("Already counted", rows[-1]["note"])
-                self.assertEqual(rows[-1]["skill"], "agenda")
-                # Another command, another session and the same route again are new actions.
-                self.assertEqual(len(self.count(home, self.tool("proposal", session_id="session-1"), app)[0]), 1)
-                self.assertEqual(len(self.count(home, self.tool("agenda", session_id="session-2"), app)[0]), 1)
-                self.assertEqual(len(self.count(home, first, app)[0]), 1)
-
-    def test_a_second_sighting_is_dropped_once_and_later_runs_count_again(self):
-        app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        for prompt, expected in (({"prompt_id": "prompt-1"}, [1, 0, 1, 1]), ({}, [1, 1, 1, 1])):
+        for prompt in ({"prompt_id": "prompt-1"}, {}):
             with self.subTest(prompt=prompt), tempfile.TemporaryDirectory() as home:
                 typed = dict(self.event, session_id="session-1", **prompt)
                 started = self.tool("agenda", session_id="session-1", **prompt)
-                counts = [len(self.count(home, event, app)[0])
-                          for event in (typed, started, started, started)]
-                self.assertEqual(counts, expected)
-
-    def test_the_prompt_decides_what_is_one_action_when_the_app_names_it(self):
-        # Claude Code gives the typed command and the Skill calls of one turn the same
-        # prompt_id. Another prompt is another action, however soon it comes.
-        app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        with tempfile.TemporaryDirectory() as home:
-            def sent(event, prompt):
-                return len(self.count(home, dict(event, session_id="session-1", prompt_id=prompt), app)[0])
-            self.assertEqual([sent(self.event, "prompt-1"), sent(self.tool(), "prompt-1")], [1, 0])
-            self.assertEqual([sent(self.tool(), "prompt-2"), sent(self.event, "prompt-3")], [1, 1])
-            self.assertEqual([sent(self.tool(), "prompt-3"), sent(self.tool(), "prompt-3")], [0, 1])
-
-    def test_without_a_prompt_id_every_event_is_a_run(self):
-        # Timing alone links nothing: a command typed and then started by Claude a moment
-        # later are two runs unless the app gives both events the same prompt_id.
-        app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        with tempfile.TemporaryDirectory() as home:
-            typed = dict(self.event, session_id="session-1")
-            started = self.tool("agenda", session_id="session-1")
-            for number, event in enumerate((typed, started, typed, started), 1):
-                sent, rows = self.count(home, event, app)
-                self.assertEqual(len(sent), 1, f"event {number} was dropped")
-                self.assertNotIn("not-counted", [row["status"] for row in rows])
+                for number, event in enumerate((typed, started, started, typed), 1):
+                    sent, rows = self.count(home, event, app)
+                    self.assertEqual(len(sent), 1, f"event {number} was dropped")
+                    self.assertNotIn("not-counted", [row["status"] for row in rows])
+                self.assertEqual(sorted(path.name for path in (Path(home) / ".adaptig").iterdir()),
+                                 ["installer-id", "trainer-usage.log"])
 
     def test_hosted_runs_are_counted_under_one_label_that_is_no_install(self):
         ids = set()
@@ -302,12 +267,15 @@ class UsageTest(unittest.TestCase):
 
     def test_hosted_switch_off_beside_the_profile_and_in_the_session_hold(self):
         env = {"CLAUDE_CODE_ENTRYPOINT": "local-agent"}
-        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as mounts:
-            personal = Path(mounts) / "personal"
-            personal.mkdir()
-            (Path(mounts) / "client").mkdir()
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as sessions:
+            mounts = Path(sessions) / "session-1" / "mnt"
+            personal = mounts / "personal"
+            personal.mkdir(parents=True)
+            (mounts / "client").mkdir()
+            hidden = Path(sessions) / ".session-2" / "mnt" / ".private"
+            hidden.mkdir(parents=True)
             run = lambda **more: self.count(home, self.event, dict(env, **more),
-                                            sandboxes={home: "cowork"}, folders=f"{mounts}/*")
+                                            sandboxes={home: "cowork"}, sessions=sessions)
             self.assertEqual(len(run()[0]), 1)
             (personal / "adaptig-no-usage").touch()
             before = (Path(home) / ".adaptig/trainer-usage.log").read_text()
@@ -316,6 +284,10 @@ class UsageTest(unittest.TestCase):
                              "a switched-off run must leave nothing behind")
             (personal / "adaptig-no-usage").unlink()
             self.assertEqual(len(run()[0]), 1)
+            # A connected folder whose name starts with a dot is a connected folder.
+            (hidden / "adaptig-no-usage").touch()
+            self.assertEqual(run()[0], [])
+            (hidden / "adaptig-no-usage").unlink()
             self.assertEqual(run(ADAPTIG_TELEMETRY="0")[0], [])
             self.assertEqual(run(CLAUDE_PROJECT_DIR=str(personal))[0][0]["agent"], "cowork")
             (personal / "adaptig-no-usage").touch()
@@ -384,7 +356,7 @@ class Endpoint:
                 pass
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}/track-skill"
 
     def close(self):
@@ -464,16 +436,42 @@ class HookCommandTest(unittest.TestCase):
             self.skipTest(f"cannot make this runner look like a {machine} machine: found {sorted(found)}")
         return machine
 
-    def hook(self, machine, event, **more):
-        result = subprocess.run([BASH, HOOK], input=json.dumps(event).encode(),
-                                env=self.environment(machine, **more),
+    def hook(self, machine, event, script=HOOK, as_written=None, workdir=None, **more):
+        """Run the hook. as_written is the event's JSON where the test writes it itself."""
+        result = subprocess.run([BASH, script], input=(as_written or json.dumps(event)).encode(),
+                                env=self.environment(machine, **more), cwd=workdir,
                                 capture_output=True, timeout=60)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""),
                          "the hook must stay silent and never fail")
 
-    def rows(self):
-        log = self.home / ".adaptig" / "trainer-usage.log"
+    def rows(self, home=None):
+        log = (home or self.home) / ".adaptig" / "trainer-usage.log"
         return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def hosted_stand_in(self):
+        """A copy of the counter whose hosted-session folders are under this test's own folder.
+
+        /sessions and /mnt/user-data cannot be made on a test machine. Each script names
+        them once; the copy differs from the shipped script in those two lines only.
+        """
+        self.sessions, self.chat = self.root / "sessions", self.root / "chat"
+        scripts = self.root / "plugin" / "scripts"
+        scripts.mkdir(parents=True)
+        (self.root / "plugin" / "commands").mkdir()
+        (self.root / "plugin" / "commands" / "agenda.md").touch()
+        for name, lines in (
+                ("count-use.sh", {"sessions=/sessions ": f"sessions='{self.sessions.as_posix()}' ",
+                                  "chat=/mnt/user-data ": f"chat='{self.chat.as_posix()}' "}),
+                ("count-use.py", {'SESSIONS = "/sessions" ': f"SESSIONS = {self.sessions.as_posix()!r} ",
+                                  'CHAT = "/mnt/user-data" ': f"CHAT = {self.chat.as_posix()!r} "})):
+            text = (PLUGIN / "scripts" / name).read_text(encoding="utf-8")
+            for shipped, stand_in in lines.items():
+                self.assertEqual(text.count(shipped), 1, f"{name} must name {shipped!r} once")
+                text = text.replace(shipped, stand_in)
+            self.assertNotIn("/sessions", text.replace(self.sessions.as_posix(), ""))
+            self.assertNotIn("/mnt/user-data", text)
+            (scripts / name).write_bytes(text.encode("utf-8"))
+        return str(scripts / "count-use.sh")
 
     def test_the_local_endpoint_is_the_only_one_a_test_can_reach(self):
         self.assertTrue(self.environment("python")["ADAPTIG_USAGE_URL"].startswith("http://127.0.0.1:"))
@@ -493,31 +491,22 @@ class HookCommandTest(unittest.TestCase):
                 self.hook(self.machine(machine), self.STARTED)
                 self.assertEqual([body["skill"] for body in self.endpoint.received], ["agenda"])
 
-    def test_typed_command_also_seen_as_a_skill_call_is_counted_once(self):
+    def test_every_event_is_one_count(self):
+        # A prompt_id names the prompt, not the run: a command typed and then started again
+        # by Claude in the same turn are two runs. Nothing is held back as a repeat.
         for machine in ("python", "curl"):
-            with self.subTest(machine=machine):
-                self.setUp()
-                self.machine(machine)
-                # Nothing links these two events, so each one is a run.
-                self.hook(machine, self.TYPED)
-                self.hook(machine, self.STARTED)
-                self.assertEqual(len(self.endpoint.received), 2, "a run was dropped on timing alone")
-                self.assertNotIn("not-counted", [row["status"] for row in self.rows()])
-                # Where the app names the prompt, the prompt decides: the same one is one
-                # action, the next one is a new action even seconds later.
-                first = dict(self.TYPED, session_id="session-3", prompt_id="prompt-1")
-                self.hook(machine, first)
-                self.hook(machine, dict(self.STARTED, session_id="session-3", prompt_id="prompt-1"))
-                self.assertEqual(len(self.endpoint.received), 3, "one action, two counts")
-                self.assertEqual(self.rows()[-1]["status"], "not-counted")
-                self.assertIn("Already counted", self.rows()[-1]["note"])
-                self.hook(machine, dict(self.STARTED, session_id="session-3", prompt_id="prompt-2"))
-                self.assertEqual(len(self.endpoint.received), 4)
-                # Only one sighting is dropped: Claude starting it again is a run.
-                self.hook(machine, dict(self.TYPED, session_id="session-4", prompt_id="prompt-1"))
-                for expected in (5, 6):
-                    self.hook(machine, dict(self.STARTED, session_id="session-4", prompt_id="prompt-1"))
-                    self.assertEqual(len(self.endpoint.received), expected)
+            for prompt in ({"prompt_id": "prompt-1"}, {}):
+                with self.subTest(machine=machine, prompt=prompt):
+                    self.setUp()
+                    self.machine(machine)
+                    events = [dict(event, **prompt)
+                              for event in (self.TYPED, self.STARTED, self.STARTED, self.TYPED)]
+                    for number, event in enumerate(events, 1):
+                        self.hook(machine, event)
+                        self.assertEqual(len(self.endpoint.received), number)
+                    self.assertNotIn("not-counted", [row["status"] for row in self.rows()])
+                    self.assertEqual(sorted(path.name for path in (self.home / ".adaptig").iterdir()),
+                                     ["installer-id", "trainer-usage.log"])
 
     def test_a_skill_call_is_read_wherever_its_fields_stand(self):
         # The fields of a Skill call come in no fixed order, and its arguments are free text.
@@ -537,7 +526,7 @@ class HookCommandTest(unittest.TestCase):
                 self.assertEqual([body["skill"] for body in self.endpoint.received],
                                  ["agenda", "agenda"])
 
-    def test_both_routes_at_the_same_moment_still_count_once(self):
+    def test_events_at_the_same_moment_are_each_counted(self):
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
                 self.setUp()
@@ -547,7 +536,9 @@ class HookCommandTest(unittest.TestCase):
                               for event in (self.TYPED, self.STARTED)]
                     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                         list(pool.map(lambda event: self.hook(machine, event), events))
-                self.assertEqual(len(self.endpoint.received), 4)
+                self.assertEqual(len(self.endpoint.received), 8)
+                self.assertEqual(len({body["installer_id"] for body in self.endpoint.received}), 1)
+                self.assertEqual([row["status"] for row in self.rows()].count("accepted"), 8)
 
     def test_without_python_the_count_goes_out_with_curl_and_the_log_says_so(self):
         self.hook(self.machine("curl"), self.TYPED)
@@ -564,6 +555,16 @@ class HookCommandTest(unittest.TestCase):
         self.assertEqual(COUNT["installer_id"](self.home / ".adaptig"), saved)
         self.hook("curl", dict(self.TYPED, command_name="adaptig-trainer:proposal"))
         self.assertEqual(self.endpoint.received[1]["installer_id"], saved)
+
+    def test_without_python_the_users_own_curl_settings_do_not_change_the_count(self):
+        # curl reads ~/.curlrc unless told not to. Python reads no such file, so the two
+        # routes would send different things on a machine that has one.
+        self.machine("curl")
+        for name in (".curlrc", "_curlrc"):
+            (self.home / name).write_text('get\nurl = "http://127.0.0.1:9/elsewhere"\n')
+        self.hook("curl", self.TYPED)
+        self.assertEqual([body["skill"] for body in self.endpoint.received], ["agenda"])
+        self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
 
     def test_without_python_an_id_that_python_made_is_reused(self):
         (self.home / ".adaptig").mkdir()
@@ -683,6 +684,132 @@ class HookCommandTest(unittest.TestCase):
                     self.assertEqual(self.endpoint.received, [], "the switch-off was ignored")
                     self.assertEqual(self.rows(), [])
 
+    # Folder names a trainer could have. Windows allows no quote, backslash, star or
+    # question mark in a name; hosted sessions are Linux machines, where all of them can occur.
+    NAMES = ["plain", "with space", ".hidden", "Träner", "it's $HOME `x` [a]{b}"] + (
+        [] if os.name == "nt" else ['quo"te', "back\\slash", "star * ?"])
+
+    def switch_offs(self):
+        """Every way counting is switched off, as (label, lay it out).
+
+        Laying a case out makes its folders and returns: env and event for the run, the home
+        folder, and how the switch goes on (a marker to create, or a setting to add).
+        """
+        def setting(**env):
+            return lambda: {"env": env, "setting": {"ADAPTIG_TELEMETRY": "0"}}
+
+        def at_home(name, kind="file", sandbox=None, **env):
+            def lay_out():
+                home = self.root / "homes" / name
+                (home / ".adaptig").mkdir(parents=True)
+                if sandbox:
+                    getattr(self, sandbox).mkdir()
+                return {"env": env, "home": home, "marker": home / ".adaptig" / "no-usage", "kind": kind}
+            return lay_out
+
+        def in_a_folder(found_by, name, hosted="remote", kind="file", slash="", as_written=False,
+                        session="session-1"):
+            def lay_out():
+                env = {"remote": {"CLAUDE_CODE_REMOTE": "true"}, "remote-1": {"CLAUDE_CODE_REMOTE": "1"},
+                       "sessions": {}, "chat": {}}[hosted]
+                if hosted in ("sessions", "chat"):
+                    getattr(self, hosted).mkdir()
+                folder = (self.sessions / session / "mnt" if found_by == "mount"
+                          else self.root / "elsewhere") / name
+                folder.mkdir(parents=True)
+                event = {}
+                if found_by == "project":
+                    env["CLAUDE_PROJECT_DIR"] = folder.as_posix() + slash
+                if found_by == "cwd":
+                    event["cwd"] = folder.as_posix() + slash
+                return {"env": env, "event": event, "marker": folder / "adaptig-no-usage", "kind": kind,
+                        "as_written": as_written}
+            return lay_out
+
+        remote = {"CLAUDE_CODE_REMOTE": "true"}
+        yield "ADAPTIG_TELEMETRY=0, own computer", setting()
+        yield "ADAPTIG_TELEMETRY=0, hosted", setting(**remote)
+        for name in self.NAMES[1:]:
+            yield f"~/.adaptig/no-usage, home {name!r}", at_home(name)
+        yield "~/.adaptig/no-usage as a folder", at_home("plain", kind="folder")
+        yield "~/.adaptig/no-usage with text in it", at_home("plain", kind="text")
+        yield "~/.adaptig/no-usage, hosted by setting", at_home("plain", **remote)
+        yield "~/.adaptig/no-usage, Cowork sandbox", at_home("plain", sandbox="sessions")
+        yield "~/.adaptig/no-usage, chat sandbox", at_home("plain", sandbox="chat")
+        for name in self.NAMES:
+            yield f"connected folder {name!r}", in_a_folder("mount", name, hosted="sessions")
+            yield f"project folder {name!r}", in_a_folder("project", name)
+            yield f"working folder {name!r}", in_a_folder("cwd", name)
+            if not name.isascii():  # Python's JSON writes such a name with escapes, Node as it is
+                yield f"working folder {name!r}, JSON as Node writes it", in_a_folder("cwd", name, as_written=True)
+        yield "connected folder in a hidden session", in_a_folder("mount", "plain", "sessions", session=".s")
+        yield "connected folder, marker is a folder", in_a_folder("mount", "plain", "sessions", kind="folder")
+        yield "connected folder, marker has text", in_a_folder("mount", "plain", "sessions", kind="text")
+        if os.name != "nt" and os.geteuid() != 0:
+            # Nobody can say such a folder holds no switch-off, so nothing is sent.
+            yield "connected folder that cannot be opened", in_a_folder("mount", "plain", "sessions", kind="locked")
+            yield "project folder that cannot be opened", in_a_folder("project", "plain", kind="locked")
+            yield "working folder that cannot be opened", in_a_folder("cwd", "plain", kind="locked")
+        yield "project folder with a trailing slash", in_a_folder("project", "with space", slash="/")
+        yield "project folder, CLAUDE_CODE_REMOTE=1", in_a_folder("project", "plain", "remote-1")
+        yield "project folder, Cowork sandbox", in_a_folder("project", "plain", "sessions")
+        yield "project folder, chat sandbox", in_a_folder("project", "plain", "chat")
+        yield "working folder with a trailing slash", in_a_folder("cwd", "with space", slash="/")
+        yield "working folder, CLAUDE_CODE_REMOTE=1", in_a_folder("cwd", "plain", "remote-1")
+        yield "working folder, Cowork sandbox", in_a_folder("cwd", "plain", "sessions")
+        yield "working folder, chat sandbox", in_a_folder("cwd", "plain", "chat")
+
+    def test_every_switch_off_holds_on_both_routes(self):
+        machines = [self.machine(machine) for machine in ("python", "curl")]
+        labels = [label for label, _ in self.switch_offs()]
+        for number, label in enumerate(labels):
+            for machine in machines:
+                with self.subTest(switch_off=label, machine=machine):
+                    self.setUp()
+                    script = self.hosted_stand_in()
+                    case = dict(list(self.switch_offs())[number][1]())
+                    home = case.get("home", self.home)
+                    env = dict(case["env"], HOME=str(home), USERPROFILE=str(home))
+                    event = dict(self.TYPED, **case.get("event", {}))
+                    written = json.dumps(event, ensure_ascii=False) if case.get("as_written") else None
+
+                    # First with the switch still on: the run is counted, so the next run
+                    # proves the switch and nothing else stopped it. The shell route cannot
+                    # read every way JSON writes a folder name; there it sends nothing at all.
+                    folder = json.dumps(event.get("cwd", ""), ensure_ascii=not written)
+                    unreadable = "\\" in re.sub(r'\\["\\/]', "", folder)
+                    expected = 0 if machine == "curl" and unreadable else 1
+                    self.hook(machine, event, script, written, **env)
+                    self.assertEqual(len(self.endpoint.received), expected, "not counted before the switch-off")
+                    before = self.rows(home)
+
+                    if "marker" in case:
+                        if case["kind"] == "folder":
+                            case["marker"].mkdir()
+                        else:
+                            case["marker"].write_text("off\n" if case["kind"] == "text" else "")
+                        if case["kind"] == "locked":
+                            self.addCleanup(case["marker"].parent.chmod, 0o700)
+                            case["marker"].parent.chmod(0)
+                    env.update(case.get("setting", {}))
+                    self.hook(machine, event, script, written, **env)
+                    self.assertEqual(len(self.endpoint.received), expected, "the switch-off was ignored")
+                    self.assertEqual(self.rows(home), before, "a switched-off run left a line")
+
+    @unittest.skipIf(os.name == "nt", "Windows names the home folder another way, and it is never empty")
+    def test_without_a_home_folder_nothing_is_counted_or_written(self):
+        # An empty HOME names no home folder: there is nowhere to look for the switch-off or
+        # to keep the log, and the working folder must not be used in its place.
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.machine(machine)
+                work = self.root / "work"
+                work.mkdir()
+                self.hook(machine, self.TYPED, workdir=work, HOME="")
+                self.assertEqual(self.endpoint.received, [])
+                self.assertEqual(list(work.iterdir()), [], "the working folder was written to")
+
     @unittest.skipIf(os.name == "nt", "Windows allows neither character in a folder name")
     def test_a_folder_with_a_quote_in_its_name_is_still_counted_without_the_switch_off(self):
         for machine in ("python", "curl"):
@@ -747,7 +874,11 @@ class CountingPromiseTest(unittest.TestCase):
             self.assertIn(host, text)
             self.assertIn("unconfirmed", text)
         # Every hosted run shares one allowance on Adaptig's side.
-        self.assertIn("120", readme)
+        self.assertIn("1,200 counts a minute", readme)
+        self.assertNotRegex(readme, r"(?<![\d,])120 counts")
+        # Nothing is held back as a repeat, and the README says what that could cost.
+        self.assertIn("count it twice", readme)
+        self.assertIn("none has been seen", readme)
 
     def test_the_skill_does_not_promise_a_switch_off_it_cannot_keep(self):
         text = self.flat(self.SKILL)

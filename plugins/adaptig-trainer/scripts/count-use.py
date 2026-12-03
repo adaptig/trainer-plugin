@@ -4,13 +4,11 @@ Adaptig counts runs, not people. count-use.sh sends the same count with curl whe
 Python is missing; keep the two in step.
 """
 import datetime as dt
-import glob
 import json
 import os
 import re
 import sys
 import tempfile
-import time
 import uuid
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -21,13 +19,14 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # A hosted session runs on a machine that is thrown away afterwards: its home folder keeps
 # neither an installer ID nor the no-usage marker. These folders mark such a machine.
-SANDBOXES = {"/sessions": "cowork", "/mnt/user-data": "unknown"}
+SESSIONS = "/sessions"  # Cowork: a connected folder is <SESSIONS>/<session>/mnt/<folder>
+CHAT = "/mnt/user-data"  # Claude's regular chat
+SANDBOXES = {SESSIONS: "cowork", CHAT: "unknown"}
 COWORK = {"local-agent", "cowork"}
 # Every hosted run carries this one label in place of an ID, so it can be counted as a
 # run and never mistaken for a new install, a machine or a person.
 HOSTED_ID = "hosted-session"
 # In a hosted session the trainer's switch-off is a file at the top of a connected folder.
-CONNECTED_FOLDERS = "/sessions/*/mnt/*"
 FOLDER_SWITCH_OFF = "adaptig-no-usage"
 
 
@@ -75,12 +74,42 @@ def local_agent():
     return None
 
 
+def home_folder():
+    """The trainer's home folder, or None where the machine names none."""
+    if os.name != "nt" and os.environ.get("HOME") == "":
+        return None  # Python versions disagree on where an empty HOME points
+    try:
+        home = Path.home()
+    except RuntimeError:
+        return None
+    return home if home.is_absolute() else None
+
+
+def listed(folder):
+    """What a folder holds, dot-first names included. Nothing where it cannot be listed."""
+    try:
+        return [entry.path for entry in os.scandir(folder)]
+    except OSError:
+        return []
+
+
 def switched_off_in_a_folder(payload):
-    """Look for the hosted switch-off in the connected folders. Only its name is checked."""
-    places = glob.glob(CONNECTED_FOLDERS)
+    """Look for the hosted switch-off at the top of each connected folder.
+
+    Only its name is checked. A folder that cannot be looked into raises OSError and main()
+    sends nothing: nobody can say counting is not switched off there.
+    """
+    places = [folder for session in listed(SESSIONS)
+              for folder in listed(os.path.join(session, "mnt"))]
     places += [os.environ.get("CLAUDE_PROJECT_DIR"), payload.get("cwd")]
-    return any((Path(place) / FOLDER_SWITCH_OFF).exists()
-               for place in places if isinstance(place, str) and place)
+    for place in places:
+        if isinstance(place, str) and place:
+            try:
+                os.stat(os.path.join(place, FOLDER_SWITCH_OFF))
+                return True
+            except (FileNotFoundError, NotADirectoryError):
+                pass
+    return False
 
 
 def installer_id(folder):
@@ -108,54 +137,6 @@ def installer_id(folder):
     return value
 
 
-def plain(value):
-    """Reduce an ID from the host to characters that are safe in a file name."""
-    return re.sub(r"[^A-Za-z0-9-]", "", value if isinstance(value, str) else "")[:64]
-
-
-def claim(mark, text):
-    """Publish a complete marker once. False when another sighting already holds it."""
-    with tempfile.NamedTemporaryFile(dir=mark.parent, delete=False, mode="w",
-                                     encoding="ascii") as staging:
-        name = Path(staging.name)
-        staging.write(text + "\n")
-    try:
-        os.link(name, mark)
-        return True
-    except FileExistsError:
-        return False
-    finally:
-        name.unlink()
-
-
-def already_counted(folder, payload, skill, now):
-    """True when this sighting is the other route's copy of an action already counted.
-
-    One action can reach the hook twice: as the typed command and as Claude's Skill call.
-    Only a prompt ID that both events carry links them. Without one, every event is a run.
-    """
-    session, prompt = plain(payload.get("session_id")), plain(payload.get("prompt_id"))
-    if not session or not prompt:
-        return False
-    seen = folder / "seen"
-    seen.mkdir(mode=0o700, exist_ok=True)
-    for old in seen.iterdir():
-        try:
-            if now - old.stat().st_mtime > 86400:
-                old.unlink()
-        except OSError:
-            pass
-    route = payload["hook_event_name"]
-    # Each action has its own marker, claimed once and never rewritten, so the two routes
-    # agree even when they arrive at the same moment. The first sighting counts; one
-    # sighting by the other route is its copy.
-    mark = seen / f"{session}.{prompt}.{skill}"
-    if claim(mark, route):
-        return False
-    first = mark.read_text(encoding="ascii").strip()
-    return first != route and claim(seen / f"{mark.name}.copy", route)
-
-
 def append(log, entry):
     line = (json.dumps(entry, separators=(",", ":")) + "\n").encode("ascii")
     with log.open("ab", buffering=0) as stream:
@@ -166,7 +147,10 @@ def append(log, entry):
 def main():
     if os.environ.get("ADAPTIG_TELEMETRY") == "0":
         return
-    folder = Path.home() / ".adaptig"
+    home = home_folder()
+    if home is None:
+        return  # nowhere to look for the switch-off or to keep the log
+    folder = home / ".adaptig"
     if (folder / "no-usage").exists():
         return
     payload = json.loads(sys.stdin.buffer.read(262144))
@@ -187,10 +171,6 @@ def main():
         app = re.sub(r"[^a-z0-9_-]", "", os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").lower())
         append(log, dict(left_out, note="Not counted: the plugin does not count in this app "
                                         f"(entrypoint: {app[:32] or 'not set'})."))
-        return
-    if already_counted(folder, payload, skill, time.time()):
-        append(log, dict(left_out, note="Already counted: the same command reached the "
-                                        "plugin twice for one prompt."))
         return
     body = {"occurred_at": timestamp,
             "installer_id": HOSTED_ID if hosted else installer_id(folder),

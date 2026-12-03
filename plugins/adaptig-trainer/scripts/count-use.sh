@@ -13,6 +13,9 @@ for python in python3 python py; do
 done
 
 url="https://ymahkihjsjukzvdinoca.supabase.co/functions/v1/track-skill"
+# These folders mark a hosted session, a machine that is thrown away afterwards.
+sessions=/sessions  # Cowork: a connected folder is $sessions/<session>/mnt/<folder>
+chat=/mnt/user-data  # Claude's regular chat
 
 # read_fields: read the hook's JSON from stdin without a JSON library. The text is cut
 # at every quote and walked once, so a field is found by where it stands in the JSON, in
@@ -32,7 +35,7 @@ read_fields() {
       if [ -n "$want" ]; then
         if [ "$at" -eq 1 ]; then
           case "$key" in
-            hook_event_name|expansion_type|command_source|command_name|tool_name|session_id|prompt_id|cwd)
+            hook_event_name|expansion_type|command_source|command_name|tool_name|cwd)
               printf -v "f_$key" '%s' "$text" ;;
           esac
         elif [ "$at" -eq 2 ] && [ "$top" = tool_input ] && [ "$key" = skill ]; then
@@ -80,8 +83,7 @@ new_id() {
   printf '%s-%s-4%s-a%s-%s' "${hex:0:8}" "${hex:8:4}" "${hex:13:3}" "${hex:17:3}" "${hex:20:12}"
 }
 
-# claim <marker> <text>: publish a complete marker once. Fails when another sighting
-# already holds it.
+# claim <file> <text>: publish a complete file once. Fails when it is already there.
 claim() {
   printf '%s\n' "$2" > "$1.$$" || return 1
   if ln "$1.$$" "$1" 2>/dev/null; then rm -f "$1.$$"; return 0; fi
@@ -91,9 +93,9 @@ claim() {
 
 count_without_python() {
   local route name pattern home folder log now app agent hosted place
-  local session prompt mark first id event body code status
+  local id event body code status
   local f_hook_event_name="" f_expansion_type="" f_command_source="" f_command_name=""
-  local f_tool_name="" f_session_id="" f_prompt_id="" f_cwd="" f_skill=""
+  local f_tool_name="" f_cwd="" f_skill=""
   read_fields || return
 
   route="$f_hook_event_name"
@@ -113,27 +115,34 @@ count_without_python() {
   [ -f "$here/../commands/$name.md" ] || [ -f "$here/../skills/$name/SKILL.md" ] || return
 
   # The same home folder Python would use: the Windows user folder, else $HOME.
-  home="$HOME"
+  home="${HOME:-}"
   if [ -n "${USERPROFILE:-}" ] && command -v cygpath >/dev/null 2>&1; then
     home="$(cygpath -u "$USERPROFILE")"
   fi
+  # No home folder named: nowhere to look for the switch-off or to keep the log.
+  case "$home" in /*) ;; *) return ;; esac
   folder="$home/.adaptig"
   [ -e "$folder/no-usage" ] && return
 
   app="$(printf '%s' "${CLAUDE_CODE_ENTRYPOINT:-}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-')"
   hosted=""
-  if [ -d /sessions ]; then hosted=cowork
-  elif [ -d /mnt/user-data ]; then hosted=unknown
+  if [ -d "$sessions" ]; then hosted=cowork
+  elif [ -d "$chat" ]; then hosted=unknown
   elif [ "${CLAUDE_CODE_REMOTE:-}" = true ] || [ "${CLAUDE_CODE_REMOTE:-}" = 1 ]; then hosted=claude-code
   fi
   if [ -n "$hosted" ]; then
     case "$app" in local-agent|cowork) hosted=cowork ;; esac
     # A hosted session keeps no home folder, so the switch-off is a file in a connected one.
-    # Where the session's folder cannot be read here, nobody can say it is not switched
-    # off there, so nothing is sent.
+    # Where a folder's name cannot be read here, or the folder cannot be looked into,
+    # nobody can say counting is not switched off there, so nothing is sent.
     place="$(decoded "$f_cwd")" || return
-    for place in /sessions/*/mnt/* "${CLAUDE_PROJECT_DIR:-}" "$place"; do
-      [ -n "$place" ] && [ -e "$place/adaptig-no-usage" ] && return
+    shopt -s dotglob  # a connected folder's name may start with a dot
+    set -- "$sessions"/*/mnt/*
+    shopt -u dotglob
+    for place in "$@" "${CLAUDE_PROJECT_DIR:-}" "$place"; do
+      [ -n "$place" ] || continue
+      [ -e "$place/adaptig-no-usage" ] && return
+      [ -d "$place" ] && [ ! -x "$place" ] && return
     done
     agent="$hosted"
   else
@@ -162,29 +171,6 @@ count_without_python() {
     return
   fi
 
-  # One action can reach the hook twice: as the typed command and as Claude's Skill call.
-  # Only a prompt ID that both events carry links them. Without one, every event is a run.
-  session="${f_session_id//[^A-Za-z0-9-]/}"
-  session="${session:0:64}"
-  prompt="${f_prompt_id//[^A-Za-z0-9-]/}"
-  prompt="${prompt:0:64}"
-  if [ -n "$session" ] && [ -n "$prompt" ]; then
-    [ -d "$folder/seen" ] || { mkdir -p "$folder/seen" || return; chmod 700 "$folder/seen" 2>/dev/null; }
-    # Each action has its own marker, claimed once and never rewritten, so the two routes
-    # agree even when they arrive at the same moment. The first sighting counts; one
-    # sighting by the other route is its copy.
-    mark="$folder/seen/$session.$prompt.$name"
-    if ! claim "$mark" "$route"; then
-      first=""
-      read -r first < "$mark"
-      first="${first%$'\r'}"
-      if [ -n "$first" ] && [ "$first" != "$route" ] && claim "$mark.copy" "$route"; then
-        left_out "Already counted: the same command reached the plugin twice for one prompt."
-        return
-      fi
-    fi
-  fi
-
   if [ -n "$hosted" ]; then
     # Runs, not people: every hosted run carries this one label in place of an ID.
     id=hosted-session
@@ -210,7 +196,8 @@ count_without_python() {
     printf '{"event_id":"%s","status":"cancelled"}\n' "$event" >> "$log"
     return
   fi
-  code="$(curl -sS -m 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  # -q first: the trainer's own ~/.curlrc must not change what is sent.
+  code="$(curl -q -sS -m 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
     --data-binary "$body" "${ADAPTIG_USAGE_URL:-$url}" 2>/dev/null)"
   case "$code" in 2??) status=accepted ;; *) status=unconfirmed ;; esac
   printf '{"event_id":"%s","status":"%s"}\n' "$event" "$status" >> "$log"

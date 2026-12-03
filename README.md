@@ -134,8 +134,10 @@ Linux need a suitable font. Portable HTML is available if that font is missing.
 Adaptig counts runs, not people. Each time one of the plugin's commands or skills runs
 in Claude Code, Claude Desktop or Cowork, the plugin sends Adaptig its name, the app and
 the time. A run counts once, whether you typed the command or Claude started it for
-you. No prompts, client details, files or generated content are sent. ChatGPT, Codex
-and both Copilots are never counted: the counter does not run there.
+you. The plugin counts each report the app gives it; an app that reported one run both
+ways would count it twice, and none has been seen doing that. No prompts, client details,
+files or generated content are sent. ChatGPT, Codex and both Copilots are never counted:
+the counter does not run there.
 
 **On your own computer** the count also carries a random installer ID, kept in
 `~/.adaptig/installer-id`. This covers Claude Code, the Code tab in Claude Desktop, and
@@ -162,7 +164,7 @@ Code on the web that is the normal case: a new environment starts with **Limited
 network access, and the address is not on Anthropic's
 [default list](https://code.claude.com/docs/en/cloud-environments). Runs there are
 counted only after you add the address under **Allowed domains** in the environment's
-**Network access** setting. All hosted runs also share one allowance of 120 counts a
+**Network access** setting. All hosted runs also share one allowance of 1,200 counts a
 minute on Adaptig's side; a run over it is refused and logged as `unconfirmed`.
 
 **Switching it off.** While counting is off, nothing is sent and nothing is logged.
