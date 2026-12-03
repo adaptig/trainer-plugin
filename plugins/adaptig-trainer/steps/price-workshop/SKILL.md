@@ -1,6 +1,6 @@
 ---
 name: price-workshop
-description: Step 3 of 8. Price a workshop. See what you pay Adaptig for the seats and what you keep at your price, as a table, with your own costs counted when you give them.
+description: Step 3 of 10. Price a workshop. See what you pay Adaptig for the seats and what you keep at your price, as a table, with your own costs counted when you give them.
 ---
 
 <!-- Generated from commands/price-workshop.md by tools/build_steps.py. Do not edit. -->

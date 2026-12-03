@@ -1,6 +1,6 @@
 ---
 name: win-client
-description: Step 1 of 8. Win a client. Get the meeting through people you know, or follow up when a client goes quiet.
+description: Step 1 of 10. Win a client. Get the meeting through people you know, or follow up when a client goes quiet.
 ---
 
 <!-- Generated from commands/win-client.md by tools/build_steps.py. Do not edit. -->
@@ -25,7 +25,7 @@ Work out where they are, from what they gave you. Ask one short question only if
 For meeting or follow-up copy, give the message and any gaps. When the message asks for a meeting, end with: "When the meeting is booked: step 2, prepare the discovery call: “Prepare my discovery call”". After discovery with no
 client fee, label the pricing table **Private to the trainer** and keep it out of any
 client copy. Once the trainer has set the fee, point to step 4 only if the proposal
-still needs writing. If you just drafted it, follow the proposal handoff: step 5 after
-the client says yes. After a nudge on a proposal already sent, wait for a reply.
+still needs writing. If you just drafted it, follow the proposal handoff: step 5 to
+present it, and step 6 after the client says yes. After a nudge on a proposal already sent, wait for a reply.
 
 Write in the trainer's voice, in the client's language (the `languages.md` reference the skill links to). Outreach goes out from the trainer's own account, so it needs no saved details. If they ask for slides or a pitch deck for a client, that is “Make the client deck”. If they ask for a contract, that is “Write the contract”, once the client has said yes.

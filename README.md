@@ -1,6 +1,6 @@
 # Adaptig trainer plugin
 
-A plugin for Adaptig trainers, for Claude, ChatGPT and Copilot. Eight steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` in Claude or GitHub Copilot, or say “Show me the eight steps” in ChatGPT or Microsoft 365 Copilot, and it tells you which step you are on.
+A plugin for Adaptig trainers, for Claude, ChatGPT and Copilot. Ten steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` in Claude or GitHub Copilot, or say “Show me the ten steps” in ChatGPT or Microsoft 365 Copilot, and it tells you which step you are on.
 
 ## Install
 
@@ -30,7 +30,7 @@ codex plugin add adaptig-trainer@adaptig
 ```
 
 Then restart the ChatGPT desktop app or Codex. **Adaptig Trainer** is in the Plugins
-list: mention it with `@`, or just say “Show me the eight steps”. ChatGPT has no slash
+list: mention it with `@`, or just say “Show me the ten steps”. ChatGPT has no slash
 commands for the steps. You ask in plain words, for example “Price this workshop” or
 “Make the agenda”, and each step tells you what to say next.
 
@@ -49,7 +49,7 @@ the free Copilot Chat cannot add plugins.
 1. Download [adaptig-trainer.zip](https://github.com/adaptig/trainer-plugin/raw/main/microsoft-365/adaptig-trainer.zip).
 2. In Microsoft 365 Copilot, open **Cowork**, then **Plugins**. Choose **Add > Upload**
    and pick the ZIP. Keep it shared with **Only you**.
-3. Say “Show me the eight steps”.
+3. Say “Show me the ten steps”.
 
 Microsoft 365 Copilot has no slash commands either: you ask in plain words, as in
 ChatGPT. It writes the messages, plans, proposals, slide text, report text and contract in the chat. This
@@ -79,26 +79,26 @@ install folders. On Mac/Linux, try `python3 --version`. If Python or the browser
 unavailable, use Cowork or the HTML fallback. In Cowork, choose the task’s output
 folder explicitly if it cannot be identified from the source file.
 
-## The eight steps
+## The ten steps
 
 | Step | Command | What you get |
 |---|---|---|
-| | `/adaptig-trainer:start` | The eight steps explained, a practice run through all of them, or help with your real client |
+| | `/adaptig-trainer:start` | The ten steps explained, a practice run through all of them, or help with your real client |
 | 1 | `/adaptig-trainer:win-client` | The message that gets you a meeting, or a follow-up when a client goes quiet |
 | 2 | `/adaptig-trainer:discovery-call` | Before the first call, a short brief on the company, the questions to ask and a reminder to record it; afterwards a recap of the call, a follow-up email to check and send, and a notes card the later steps work from |
 | 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table. Give your own costs (co-facilitators, travel, venue, materials, your hours) and it shows what is left after them, and per hour |
 | 4 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
-| | `/adaptig-trainer:client-deck` | To present the proposal: a short deck in Adaptig's brand, made for this client from your call notes and proposal, as a PDF with one page a slide and as slide text to paste into your own slides |
+| 5 | `/adaptig-trainer:client-deck` | To present the proposal: a short deck in Adaptig's brand, made for this client from your call notes and proposal, as a PDF with one page a slide and as slide text to paste into your own slides |
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
-| 5 | `/adaptig-trainer:agenda` | A one-page agenda the client reads before the workshop |
-| 6 | `/adaptig-trainer:prep-workshop` | A quick timed plan first, then exercises from the client's own work, participant sheets and facilitator notes |
-| | `/adaptig-trainer:client-report` | After the workshop: a one-page client report in Adaptig's brand from your survey results, with the number of answers beside every score and quotes without names, and a private note to you on the next step |
-| 7 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
-| 8 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
+| 6 | `/adaptig-trainer:agenda` | A one-page agenda the client reads before the workshop |
+| 7 | `/adaptig-trainer:prep-workshop` | A quick timed plan first, then exercises from the client's own work, participant sheets and facilitator notes |
+| 8 | `/adaptig-trainer:client-report` | After the workshop: a one-page client report in Adaptig's brand from your survey results, with the number of answers beside every score and quotes without names, and a private note to you on the next step |
+| 9 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
+| 10 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-In ChatGPT and Microsoft 365 Copilot the same twelve are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the client deck”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Write the client report”, “Share the workshop” or “Send feedback to Adaptig”.
+In ChatGPT and Microsoft 365 Copilot the same twelve are skills, not commands: say “Show me the ten steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the client deck”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Write the client report”, “Share the workshop” or “Send feedback to Adaptig”.
 
-New to the plugin? Type `/adaptig-trainer:start` to see the eight steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
+New to the plugin? Type `/adaptig-trainer:start` to see the ten steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
 **Research before the first call.** Give step 2 the company's name and it looks the
 company up: what it does, its size, the AI tools it already uses and recent news, each
@@ -116,7 +116,7 @@ You get what the client needs, which programmes came up, any price that was said
 does what by when, and a follow-up email in your own voice. You send the email; the
 plugin sends nothing.
 
-**The client deck.** `/adaptig-trainer:client-deck` makes a short deck for one client,
+**The client deck.** Step 5, `/adaptig-trainer:client-deck`, makes a short deck for one client,
 usually six slides: what you heard from them, what their people will be able to do, how
 the workshop runs, where it leads and the next step. It uses the fonts, colours, logo
 and shapes that come with the plugin. You get the slide text in the chat and a PDF
@@ -125,7 +125,7 @@ or ask for a PowerPoint in an app that can make one. The price stays in the prop
 unless you ask for a price slide. For a flyer or a handout, ask for a one-pager.
 
 **The client report.** After a workshop, paste or attach your survey results into
-`/adaptig-trainer:client-report`, for one workshop or for several with the same client.
+step 8, `/adaptig-trainer:client-report`, for one workshop or for several with the same client.
 You get a one-page report for the client: how many people answered, the scores, what
 participants said, what they will do next and one recommendation. Every score has its
 number of answers beside it, a small group is called small, and no participant is

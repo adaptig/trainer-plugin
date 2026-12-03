@@ -2,7 +2,7 @@
 
 How a trainer turns one Spark workshop into the longer journey. The steps that touch
 the client read this page: the first message, the discovery call, the proposal, the
-workshop plan and the follow-up after the day. It holds no prices and no client names.
+client deck, the workshop plan, the client report and the follow-up after the day. It holds no prices and no client names.
 
 ## Why there is a next step
 
@@ -26,15 +26,17 @@ the client whether it is true for them; do not tell them it is.
 
 Take lengths, rhythm and group sizes from that page, never from memory.
 
-## Where it comes up in the eight steps
+## Where it comes up in the ten steps
 
 | Step | What to do |
 |---|---|
 | 1. Win the client | Present the workshop as the first step. One sentence on what usually follows. Do not unload the catalogue. |
 | 2. Discovery call | Listen for signs of a later stage and write them on the notes card. Do not pitch them yet. |
 | 4. Proposal | End with Possible next steps: the later stages this offer does not include, one line each, marked as not part of this offer and priced separately. Leave out a programme the client already has or declined. |
-| 6. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
-| 7. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
+| 5. Client deck | One slide, "Where this leads": this offer first, then the later stages, marked as not part of this offer. Leave it out when the client has them or declined them. |
+| 7. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
+| 8. Client report | The survey results show which next step fits. The plugin says so in a private note in the chat, never in the report. |
+| 9. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
 
 ## What you saw decides what you offer
 

@@ -1,6 +1,6 @@
 ---
 name: discovery-call
-description: Step 2 of 8. Prepare the discovery call. A short brief on the company before it, the questions to ask, a reminder to record it, and afterwards a recap and the notes card that every later step works from.
+description: Step 2 of 10. Prepare the discovery call. A short brief on the company before it, the questions to ask, a reminder to record it, and afterwards a recap and the notes card that every later step works from.
 ---
 
 <!-- Generated from commands/discovery-call.md by tools/build_steps.py. Do not edit. -->

@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: Step 8 of 8. Tell Adaptig what worked, what didn't, or what you want next. Takes a minute.
+description: Step 10 of 10. Tell Adaptig what worked, what didn't, or what you want next. Takes a minute.
 ---
 
 <!-- Generated from commands/feedback.md by tools/build_steps.py. Do not edit. -->

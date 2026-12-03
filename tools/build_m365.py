@@ -81,7 +81,7 @@ def manifest(skills):
         },
         "name": {"short": interface["displayName"], "full": interface["displayName"]},
         "description": {
-            "short": "Eight steps from winning a client to sharing the workshop.",
+            "short": "Ten steps from winning a client to sharing the workshop.",
             "full": interface["longDescription"],
         },
         "icons": {"color": "color.png", "outline": "outline.png"},

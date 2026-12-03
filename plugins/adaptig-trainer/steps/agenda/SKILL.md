@@ -1,6 +1,6 @@
 ---
 name: agenda
-description: Step 5 of 8. A pre-workshop agenda. One page the client reads before the day; what happens, when, and what to bring.
+description: Step 6 of 10. A pre-workshop agenda. One page the client reads before the day; what happens, when, and what to bring.
 ---
 
 <!-- Generated from commands/agenda.md by tools/build_steps.py. Do not edit. -->
@@ -23,6 +23,6 @@ Use the `adaptig-trainer:explainer-one-pager` skill to make one A4 page for the 
 - **The trainer's details** come from their saved details (the `trainer-details.md` reference the skill links to); if they are not saved, ask at the end of the reply, with any other question.
 - **Language.** The client's language (the `languages.md` reference the skill links to); put the tag in the template's `{{LANG}}` slot.
 
-Give the agenda text in the chat first, then the checked PDF (or the HTML when no browser works). The blocks and times here are the starting point for step 6.
+Give the agenda text in the chat first, then the checked PDF (or the HTML when no browser works). The blocks and times here are the starting point for step 7.
 
-End with: "Next: step 6, prepare the workshop: “Prepare the workshop”".
+End with: "Next: step 7, prepare the workshop: “Prepare the workshop”".

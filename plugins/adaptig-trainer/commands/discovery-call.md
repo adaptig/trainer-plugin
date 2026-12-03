@@ -1,5 +1,5 @@
 ---
-description: Step 2 of 8. Prepare the discovery call. A short brief on the company before it, the questions to ask, a reminder to record it, and afterwards a recap and the notes card that every later step works from.
+description: Step 2 of 10. Prepare the discovery call. A short brief on the company before it, the questions to ask, a reminder to record it, and afterwards a recap and the notes card that every later step works from.
 argument-hint: "[the company and who the call is with, or your notes or transcript after the call]"
 ---
 

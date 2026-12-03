@@ -22,7 +22,7 @@ STEPS = PLUGIN / "steps"
 
 # What a trainer types in ChatGPT or Microsoft 365 Copilot in place of each slash command.
 SAY = {
-    "start": "Show me the eight steps",
+    "start": "Show me the ten steps",
     "win-client": "Help me win a client",
     "discovery-call": "Prepare my discovery call",
     "price-workshop": "Price this workshop",

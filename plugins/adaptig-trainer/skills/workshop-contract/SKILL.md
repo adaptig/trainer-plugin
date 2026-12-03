@@ -100,7 +100,7 @@ lawyer.
 ## What happens next
 
 When the agreement is signed, the next step is the agenda the client reads before the
-day (step 5).
+day (step 6).
 
 ## Language
 

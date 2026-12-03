@@ -1,6 +1,6 @@
 ---
 name: share-workshop
-description: Step 7 of 8. Share a workshop. A LinkedIn post with an image to upload, before or after it, a referral ask while the client is still happy, and the follow-up that opens Shift or Shape.
+description: Step 9 of 10. Share a workshop. A LinkedIn post with an image to upload, before or after it, a referral ask while the client is still happy, and the follow-up that opens Shift or Shape.
 ---
 
 <!-- Generated from commands/share-workshop.md by tools/build_steps.py. Do not edit. -->
@@ -17,8 +17,8 @@ The trainer wants to share a workshop. What they gave you: the trainer's message
 
 1. Use the `adaptig-trainer:linkedin-workshop-post` skill. Give the post text in the chat first, ready to paste: an announcement or interest check before the workshop, or a recap with one real moment after it. Then make the image to upload with it (a PNG), as the skill describes. Use only facts the trainer gave you; never name the client or participants without the trainer saying they agreed. A score or a comment from the survey goes in a public post only when the trainer says the client agreed, and a participant's comment never with their name.
 2. If the workshop has already run, offer a short referral message to the person who hired them, and write it with the `adaptig-trainer:warm-outreach` skill if they want it.
-3. If the workshop has already run, also write the next step with this client: a short follow-up to the person who hired them, written with the `adaptig-trainer:warm-outreach` skill and following its `next-programme.md` reference. If a client report was made for this workshop (“Write the client report”), start from its private note and its results. Ask one question if they have not said: "What did you see: a few people clearly ahead, leaders asking about rules and direction, other teams asking for the workshop, or none of these yet?" Then follow that page's table: Shift, Shape, both, more Spark workshops for the other teams, or only the 30-day check-in when there is no sign yet. Never offer the programme the client has just finished or already has, and never one they declined. Put no price in it. If the client wants a proposal for Shift or Shape, that is step 3 and step 4 again.
+3. If the workshop has already run, also write the next step with this client: a short follow-up to the person who hired them, written with the `adaptig-trainer:warm-outreach` skill and following its `next-programme.md` reference. If a client report was made for this workshop (step 8, “Write the client report”), start from its private note and its results. Ask one question if they have not said: "What did you see: a few people clearly ahead, leaders asking about rules and direction, other teams asking for the workshop, or none of these yet?" Then follow that page's table: Shift, Shape, both, more Spark workshops for the other teams, or only the 30-day check-in when there is no sign yet. Never offer the programme the client has just finished or already has, and never one they declined. Put no price in it. If the client wants a proposal for Shift or Shape, that is step 3 and step 4 again.
 
 Write in the language the trainer wants for this post (the `languages.md` reference the skill links to); offer "English or Traditional Chinese (Hong Kong)?" when it is unclear.
 
-The trainer posts and sends; you only write. End with: "Last step: tell Adaptig what worked and what to fix: “Send feedback to Adaptig”".
+The trainer posts and sends; you only write. End with: "Last step, step 10: tell Adaptig what worked and what to fix: “Send feedback to Adaptig”".

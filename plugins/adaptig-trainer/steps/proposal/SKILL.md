@@ -1,6 +1,6 @@
 ---
 name: proposal
-description: Step 4 of 8. Write a workshop proposal. Turn your meeting notes or the client's brief into a proposal they can review, at your own price.
+description: Step 4 of 10. Write a workshop proposal. Turn your meeting notes or the client's brief into a proposal they can review, at your own price.
 ---
 
 <!-- Generated from commands/proposal.md by tools/build_steps.py. Do not edit. -->
@@ -26,6 +26,6 @@ Use the `adaptig-trainer:workshop-proposal` skill to turn their notes into a fin
 
 If they give you an earlier proposal with changes, revise it and open with what changed.
 
-When it is done, give the trainer the proposal, anything they still need to fill in, and the next step: "To present it in a meeting: the client deck, “Make the client deck”. Once they say yes: the service agreement, “Write the contract”, then step 5, the agenda they read before the day: “Make the agenda”".
+When it is done, give the trainer the proposal, anything they still need to fill in, and the next step: "Next: step 5, the client deck to present it: “Make the client deck”. Once they say yes: the service agreement, “Write the contract”, then step 6, the agenda they read before the day: “Make the agenda”".
 
 A contract is its own command. If they ask for one, point to “Write the contract”; do not write contract terms into the proposal.

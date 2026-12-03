@@ -21,7 +21,7 @@ skill's brand pack and publisher.
 
 ## Pre-workshop agenda
 
-The page trainers use most is the agenda a client reads before the workshop (step 5 of
+The page trainers use most is the agenda a client reads before the workshop (step 6 of
 the trainer flow, `/adaptig-trainer:agenda`). It is built from the agreed proposal or a
 timed plan, not from research: skip the evidence step below. Use the compact sheet with
 these parts: title; date, time and place when given; who it is for; three to five things

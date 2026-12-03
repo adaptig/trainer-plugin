@@ -2416,10 +2416,10 @@ class ProgrammeFormatTest(unittest.TestCase):
 
 
 class StartOnboardingTest(unittest.TestCase):
-    """A first-time trainer is told all eight steps before or while trying the example."""
+    """A first-time trainer is told all ten steps before or while trying the example."""
 
-    STEPS = ("win-client", "discovery-call", "price-workshop", "proposal", "agenda",
-             "prep-workshop", "share-workshop", "feedback")
+    STEPS = ("win-client", "discovery-call", "price-workshop", "proposal", "client-deck",
+             "agenda", "prep-workshop", "client-report", "share-workshop", "feedback")
 
     def section(self, heading):
         text = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
@@ -2427,26 +2427,37 @@ class StartOnboardingTest(unittest.TestCase):
         self.assertIn(marker, text)
         return text.split(marker, 1)[1].split("\n## ", 1)[0]
 
-    def test_welcome_shows_the_eight_steps(self):
-        self.assertIn("eight-step table", self.section("Welcome"))
-        table = self.section("Eight steps")
-        for step in self.STEPS:
-            self.assertIn(f"`/adaptig-trainer:{step}`", table)
+    def test_welcome_shows_the_ten_steps(self):
+        self.assertIn("ten-step table", self.section("Welcome"))
+        table = self.section("Ten steps")
+        rows = [line for line in table.splitlines() if line.startswith("| ") and "`/adaptig-trainer:" in line]
+        numbered = [line for line in rows if not line.startswith("| |")]
+        for number, step in enumerate(self.STEPS, start=1):
+            with self.subTest(step=step):
+                self.assertTrue(numbered[number - 1].startswith(f"| {number} | `/adaptig-trainer:{step}` |"))
+        self.assertEqual(len(numbered), 10)
+        # The contract has no number of its own: it sits between the deck and the agenda.
+        (contract,) = [line for line in rows if line.startswith("| |")]
+        self.assertIn("`/adaptig-trainer:contract`", contract)
+        self.assertLess(table.index("client-deck"), table.index("contract"))
+        self.assertLess(table.index("contract"), table.index(":agenda"))
 
-    def test_example_walks_all_eight_steps_in_order(self):
+    def test_example_walks_all_ten_steps_in_order(self):
         example = self.section("The practice example")
         self.assertIn("what the plugin does", example)
-        positions = [example.index(f"**Step {number}: ") for number in range(1, 9)]
+        positions = [example.index(f"**Step {number}: ") for number in range(1, 11)]
         self.assertEqual(positions, sorted(positions))
-        for step in self.STEPS:
-            self.assertIn(f"`/adaptig-trainer:{step}`", example)
+        for number, step in enumerate(self.STEPS, start=1):
+            with self.subTest(step=step):
+                line = example.split(f"**Step {number}: ", 1)[1].split("\n", 2)
+                self.assertIn(f"(`/adaptig-trainer:{step}`)", " ".join(line[:2]))
 
     def test_example_and_welcome_routes_both_cover_the_steps(self):
         routes = self.section("Choose what to do in this reply").split("\n- **")[1:]
         for label in ("Example", "No usable arguments"):
             route = next(item for item in routes if label in item.split(":**")[0])
             with self.subTest(route=label):
-                self.assertIn("all eight steps", " ".join(route.split()))
+                self.assertIn("all ten steps", " ".join(route.split()))
 
 
 class NextProgrammeTest(unittest.TestCase):
@@ -2526,34 +2537,66 @@ class NextProgrammeTest(unittest.TestCase):
             self.assertIn(needed, page)
         self.assertNotIn("Say that plainly to the client", page)
         start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
-        share_step = start.split("**Step 7: ", 1)[1].split("**Step 8: ", 1)[0]
+        share_step = start.split("**Step 9: ", 1)[1].split("**Step 10: ", 1)[0]
         self.assertIn("candidates", " ".join(share_step.split()))
 
     def test_start_shows_the_follow_up_in_the_share_step(self):
         start = (PLUGIN / "commands/start.md").read_text(encoding="utf-8")
-        row = next(line for line in start.splitlines() if line.startswith("| 7 |"))
+        row = next(line for line in start.splitlines() if line.startswith("| 9 |"))
         self.assertIn("Shift or Shape", row)
-        share_step = start.split("**Step 7: ", 1)[1].split("**Step 8: ", 1)[0]
+        share_step = start.split("**Step 9: ", 1)[1].split("**Step 10: ", 1)[0]
         self.assertIn("Shift", share_step)
 
 
 class DiscoveryCallTest(unittest.TestCase):
     """Step 2 prepares the first call, has it recorded, and feeds the later steps."""
 
-    ORDER = ("win-client", "discovery-call", "price-workshop", "proposal", "agenda",
-             "prep-workshop", "share-workshop", "feedback")
+    ORDER = ("win-client", "discovery-call", "price-workshop", "proposal", "client-deck",
+             "agenda", "prep-workshop", "client-report", "share-workshop", "feedback")
     CALL = PLUGIN / "skills/warm-outreach/references/discovery-call.md"
 
     @staticmethod
     def flat(path):
         return " ".join(path.read_text(encoding="utf-8").split())
 
-    def test_the_eight_steps_are_numbered_in_order(self):
+    def test_the_ten_steps_are_numbered_in_order(self):
         for number, name in enumerate(self.ORDER, start=1):
             with self.subTest(step=name):
                 command = PLUGIN / "commands" / f"{name}.md"
                 self.assertTrue(command.is_file(), f"{name}.md is missing")
-                self.assertIn(f"\ndescription: Step {number} of 8. ", command.read_text(encoding="utf-8"))
+                self.assertIn(f"\ndescription: Step {number} of 10. ", command.read_text(encoding="utf-8"))
+        for name in ("start", "contract"):
+            with self.subTest(unnumbered=name):
+                self.assertNotIn("\ndescription: Step ",
+                                 (PLUGIN / "commands" / f"{name}.md").read_text(encoding="utf-8"))
+
+    def test_nothing_still_says_eight_steps(self):
+        import re
+        root = PLUGIN.parents[1]
+        files = [root / "README.md", root / "AGENTS.md", root / ".claude-plugin/marketplace.json",
+                 PLUGIN / ".claude-plugin/plugin.json", PLUGIN / ".codex-plugin/plugin.json",
+                 root / "tools/build_steps.py", root / "tools/build_m365.py"]
+        files += sorted((PLUGIN / "commands").glob("*.md")) + sorted((PLUGIN / "skills").rglob("*.md"))
+        # "Six to eight questions" and "three to eight slides" are counts of other things.
+        old = re.compile(r"eight[- ]steps?\b|\ball eight\b|\bof 8\b", re.IGNORECASE)
+        for path in files:
+            with self.subTest(file=str(path.relative_to(root))):
+                self.assertEqual(old.findall(path.read_text(encoding="utf-8")), [])
+
+    def test_a_step_number_beside_a_command_is_that_commands_number(self):
+        import re
+        root = PLUGIN.parents[1]
+        number = {name: index for index, name in enumerate(self.ORDER, start=1)}
+        beside = re.compile(r"[Ss]tep (\d+)[^.`\n]{0,80}`/adaptig-trainer:([a-z-]+)`")
+        files = [root / "README.md"] + sorted((PLUGIN / "commands").glob("*.md")) \
+            + sorted((PLUGIN / "skills").rglob("*.md"))
+        found = 0
+        for path in files:
+            for said, name in beside.findall(path.read_text(encoding="utf-8")):
+                found += 1
+                with self.subTest(file=path.name, command=name):
+                    self.assertEqual(int(said), number.get(name))
+        self.assertGreater(found, 15)
 
     def test_nothing_still_says_seven(self):
         root = PLUGIN.parents[1]

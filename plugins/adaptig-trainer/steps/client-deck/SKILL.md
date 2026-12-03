@@ -1,6 +1,6 @@
 ---
 name: client-deck
-description: After the proposal. A short client deck in Adaptig's brand, tailored to this client from your call notes and your proposal, to show in the meeting or send afterwards.
+description: Step 5 of 10. Make the client deck. A short deck in Adaptig's brand, tailored to this client from your call notes and your proposal, to show in the meeting or send afterwards.
 ---
 
 <!-- Generated from commands/client-deck.md by tools/build_steps.py. Do not edit. -->
@@ -26,4 +26,4 @@ Use the `adaptig-trainer:client-presentation` skill to make a short deck for thi
 - **Language.** The client's language (the `languages.md` reference the skill links to).
 - **Not a deck.** A flyer, a handout or a one-page summary is the `adaptig-trainer:explainer-one-pager` skill. Say so and make that instead.
 
-The trainer presents and sends; you only make the deck. End with: "Once they say yes: the service agreement, “Write the contract”, then the agenda they read before the day: “Make the agenda”".
+The trainer presents and sends; you only make the deck. End with: "Once they say yes: the service agreement, “Write the contract”, then step 6, the agenda they read before the day: “Make the agenda”".

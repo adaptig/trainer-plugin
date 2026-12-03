@@ -1,5 +1,5 @@
 ---
-description: After the workshop. A short client report in Adaptig's brand from your survey results, with the number of answers beside every score, and a private note to you on the next step.
+description: Step 8 of 10. Write the client report. After the workshop, a one-page report in Adaptig's brand from your survey results, with the number of answers beside every score, and a private note to you on the next step.
 argument-hint: "[the client and the workshop, with the survey results pasted or attached]"
 ---
 
@@ -16,4 +16,4 @@ Use the `adaptig-trainer:survey-report` skill to turn the survey results the tra
 - **Language.** The client's language (the `languages.md` reference the skill links to).
 - **Not a report.** A flyer or a handout is the `adaptig-trainer:explainer-one-pager` skill. Say so and make that instead.
 
-The trainer reads every response, checks the report and sends it; you only write it. End with: "Next: share the workshop and send the follow-up: `/adaptig-trainer:share-workshop`".
+The trainer reads every response, checks the report and sends it; you only write it. End with: "Next: step 9, share the workshop and send the follow-up: `/adaptig-trainer:share-workshop`".

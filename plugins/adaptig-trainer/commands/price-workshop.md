@@ -1,5 +1,5 @@
 ---
-description: Step 3 of 8. Price a workshop. See what you pay Adaptig for the seats and what you keep at your price, as a table, with your own costs counted when you give them.
+description: Step 3 of 10. Price a workshop. See what you pay Adaptig for the seats and what you keep at your price, as a table, with your own costs counted when you give them.
 argument-hint: "[your price, programme, participant or session count, and any costs of your own to count]"
 ---
 

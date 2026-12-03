@@ -1,7 +1,7 @@
 {
   "name": "adaptig-trainer",
   "version": "1.5.1",
-  "description": "For Adaptig trainers: eight steps from winning a client to sharing the workshop. Win the client, prepare the discovery call, price it, write the proposal, send the agenda, prepare, share and send feedback.",
+  "description": "For Adaptig trainers: ten steps from winning a client to sharing the workshop. Win the client, prepare the discovery call, price it, write the proposal, make the client deck, send the agenda, prepare, report the survey results to the client, share and send feedback.",
   "author": {
     "name": "Adaptig"
   },
@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "Adaptig Trainer",
     "shortDescription": "Win, price and run workshops",
-    "longDescription": "For independent Adaptig trainers. Eight steps take you from the first message to a client to sharing the workshop afterwards: win the client, prepare the discovery call, price the workshop, write the proposal, send the agenda, prepare the workshop, share it, and send feedback to Adaptig. You set your own price; the plugin never invents one.",
+    "longDescription": "For independent Adaptig trainers. Ten steps take you from the first message to a client to sharing the workshop afterwards: win the client, prepare the discovery call, price the workshop, write the proposal, make the client deck, send the agenda, prepare the workshop, write the client report from your survey results, share the workshop, and send feedback to Adaptig. You set your own price; the plugin never invents one.",
     "developerName": "Adaptig",
     "category": "Productivity",
     "capabilities": [
@@ -28,7 +28,7 @@
     ],
     "websiteURL": "https://github.com/adaptig/trainer-plugin",
     "defaultPrompt": [
-      "Show me the eight steps",
+      "Show me the ten steps",
       "Try the practice example",
       "The client said yes. I need an agenda."
     ],
