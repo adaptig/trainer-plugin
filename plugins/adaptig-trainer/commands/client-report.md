@@ -8,7 +8,7 @@ The trainer wants a client report from survey results. What they gave you: $ARGU
 Use the `adaptig-trainer:survey-report` skill to turn the survey results the trainer gives you into a short report for the client: one page in the brand.
 
 - **Only their results.** Work from the export or the pasted results in this conversation, for one workshop or for several workshops of the same client. Ask once for the results when there are none, and once for the number of participants when it is missing. Do not write a report from an impression of the day, and never invent a number, a quote or a result.
-- **Count first.** Count the responses and the answers to each question before you write. Put the number of answers beside every score. Give a response rate only when the trainer gave the number of participants. Say plainly when the group is small.
+- **Count first.** Count the responses and the answers to each question before you write. Put the number of answers beside every score: the number of answers to that question, not the number of responses to the survey. A score whose own count is not known is left out until the trainer gives it. Give a response rate only when the trainer gave the number of participants. Say plainly when the group is small.
 - **What participants said.** Quotes as they were written, with no name. Take a name out of a quote, and never name a participant in the report or in any file the client can open.
 - **Report text first.** Give the report in the chat first, with the working for every figure. Then make the file: a checked one-page PDF in the brand, or the HTML when no browser works.
 - **One recommendation.** For the client, from these results, with no price and no promised outcome.

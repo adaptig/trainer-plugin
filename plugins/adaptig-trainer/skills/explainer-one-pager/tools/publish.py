@@ -39,8 +39,9 @@ without hunting for a folder of assets — but it is still source, still ungated
 Every shape is GATED, and a page that fails its gate reaches nobody. A PDF that is not
 exactly one page, a social page whose headline ran past the type floor, and a deck
 whose PDF does not have exactly one page for each slide (a slide with too much on it
-spills onto a second page) are all REJECTED and kept beside the source HTML for
-inspection; the exit code is 3 and the user's folder is untouched. A page that still carries a template slot ({{HEADLINE}}) or
+spills onto a second page, and a slide with something wider than itself gets a page
+added by the width check, see DECK_GUARD) are all REJECTED and kept beside the source
+HTML for inspection; the exit code is 3 and the user's folder is untouched. A page that still carries a template slot ({{HEADLINE}}) or
 review wording ("ready for your review", "draft material", "unconfirmed") is REJECTED
 before any rendering: that belongs in the chat reply, never on the page.
 
@@ -81,6 +82,60 @@ SIZES = {"4x5": (1080, 1350), "1x1": (1080, 1080)}
 # A client deck is short: fewer than three slides is a one-pager, more than eight is a
 # presentation nobody asked for. Each slide is one <section class="slide"> in the HTML.
 DECK_SLIDES = (3, 8)
+
+# The page count catches a slide that grew downwards. It cannot see a slide with
+# something wider than itself: the browser shrinks the whole deck to fit the width and
+# prints the rest on white, still one page a slide. So the deck is printed with this
+# check added to the copy that goes to the browser, never to a file that is handed
+# over. It fails closed: the copy carries one page too many until the script has run
+# and found every slide inside its own box, and that page names the slides that are
+# not. The same check covers the footer, a fixed strip that a long line overfills.
+DECK_GUARD = """
+<style>
+body::after { content: "The width check did not run, so this deck cannot be saved.";
+  display: block; break-before: page; page-break-before: always;
+  padding: 40px; font: 24px/1.4 sans-serif; }
+body[data-width="ok"]::after { content: none; display: none; }
+body[data-width="wide"]::after { content: attr(data-wide); }
+</style>
+<script>
+(function () {
+  function check() {
+    var wide = [];
+    var slides = document.querySelectorAll("section.slide");
+    for (var i = 0; i < slides.length; i++) {
+      var box = slides[i].getBoundingClientRect();
+      var parts = slides[i].querySelectorAll("*");
+      for (var j = 0; j < parts.length; j++) {
+        var part = parts[j];
+        if (part.closest(".art")) continue;  // the shape is cropped at the edge on purpose
+        var rect = part.getBoundingClientRect();
+        if (!rect.width && !rect.height) continue;
+        var outside = rect.right > box.right + 1 || rect.left < box.left - 1 ||
+                      rect.bottom > box.bottom + 1;
+        var spills = part.clientWidth > 0 && part.scrollWidth > part.clientWidth + 1;
+        var overfull = part.classList.contains("foot") &&
+                       part.scrollHeight > part.clientHeight + 1;
+        if (outside || spills || overfull) { wide.push(i + 1); break; }
+      }
+    }
+    if (wide.length) {
+      document.body.setAttribute("data-wide", "Slide " + wide.join(", ") +
+        ": something is wider than the slide, or the footer holds too much.");
+      document.body.setAttribute("data-width", "wide");
+    } else {
+      document.body.setAttribute("data-width", "ok");
+    }
+  }
+  window.addEventListener("load", function () {
+    check();  // a verdict before the print, then again once the fonts are in
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(check);
+  });
+})();
+</script>
+"""
+# Long enough for the embedded fonts to load and the check to measure again.
+DECK_SETTLE = "--virtual-time-budget=3000"
 
 WINDOWS_DOWNLOADS_GUID = "{374DE290-123F-4565-9164-39C4925E467B}"
 
@@ -302,9 +357,16 @@ def target_path(folder: Path, topic: str, label: str, stamp: str, suffix: str = 
 
 
 @contextlib.contextmanager
-def prepared_html(html: Path, photos: list[Path]) -> Iterator[Path]:
-    """Render the same portable page that is used for HTML fallback."""
+def prepared_html(html: Path, photos: list[Path], guard: str = "") -> Iterator[Path]:
+    """Render the same portable page that is used for HTML fallback.
+
+    `guard` is markup for the browser's copy only (see DECK_GUARD). It goes in just
+    before the closing body tag and never into a file that is handed over.
+    """
     text = inline_pack(html, photos)
+    if guard:
+        end = text.lower().rfind("</body>")
+        text = text + guard if end < 0 else text[:end] + guard + text[end:]
     handle, name = tempfile.mkstemp(dir=html.parent, suffix=".html",
                                     prefix=f"{html.stem}.__publish__-")
     tmp = Path(name)
@@ -592,9 +654,12 @@ def _launch(browser: str, flags: list[str], produces: Path, what: str, deadline:
         raise BrowserFailed(f"{Path(browser).name} could not start: {error}") from None
 
 
-def render(browser: str, html: Path, pdf: Path, deadline: float | None = None) -> None:
+def render(browser: str, html: Path, pdf: Path, deadline: float | None = None,
+           settle: bool = False) -> None:
     deadline = deadline if deadline is not None else time.monotonic() + TOTAL_SECONDS
     flags = ["--no-pdf-header-footer", f"--print-to-pdf={pdf}", html.resolve().as_uri()]
+    if settle:
+        flags.insert(0, DECK_SETTLE)
     proc = _launch(browser, flags, pdf, "printing the PDF", deadline, finished_pdf=pdf)
     if not pdf.exists() and _seconds_left(deadline) >= MIN_ATTEMPT_SECONDS:
         # Older builds spell the header flag differently; retry once before failing.
@@ -605,15 +670,20 @@ def render(browser: str, html: Path, pdf: Path, deadline: float | None = None) -
                             f"{(proc.stderr or proc.stdout or '').strip()[:300]}")
 
 
-def render_any(browsers: list[str], html: Path, pdf: Path, deadline: float) -> str:
-    """Print with the first browser that works inside the budget; return which one."""
+def render_any(browsers: list[str], html: Path, pdf: Path, deadline: float,
+               settle: bool = False) -> str:
+    """Print with the first browser that works inside the budget; return which one.
+
+    `settle` lets the page finish loading its fonts and running its script before the
+    print; only a deck asks for it.
+    """
     reasons = []
     for browser in browsers:
         if _seconds_left(deadline) < MIN_ATTEMPT_SECONDS:
             reasons.append("the time budget ran out")
             break
         try:
-            render(browser, html, pdf, deadline)
+            render(browser, html, pdf, deadline, settle)
             return browser
         except BrowserFailed as error:
             pdf.unlink(missing_ok=True)
@@ -984,13 +1054,14 @@ def main() -> int:
     pairs = list(zip(args.html, labels))
     for index, (html, label) in enumerate(pairs):
         failed = None
-        with prepared_html(Path(html), args.photo) as src:
+        with prepared_html(Path(html), args.photo, DECK_GUARD if args.deck else "") as src:
             with tempfile.TemporaryDirectory() as scratch:
                 tmp_pdf = Path(scratch) / "render.pdf"
                 # A browser that fails or hangs costs at most ATTEMPT_SECONDS; when none
                 # works inside TOTAL_SECONDS the HTML is handed over instead.
                 try:
-                    used = render_any(browsers, src, tmp_pdf, deadline)
+                    used = render_any(browsers, src, tmp_pdf, deadline,
+                                      **({"settle": True} if args.deck else {}))
                     browsers = [used] + [b for b in browsers if b != used]
                 except BrowserFailed as error:
                     failed = str(error)
@@ -1004,8 +1075,10 @@ def main() -> int:
                         shutil.copy2(tmp_pdf, kept)
                         if args.deck:
                             print(f"REJECTED {kept}  ({pages}pp for {slides} slides — a slide "
-                                  f"holds too much and ran onto a second page; nothing was "
-                                  f"delivered; cut words on that slide, do not shrink the "
+                                  f"holds too much: it ran onto a second page, or something "
+                                  f"on it is wider than the slide (the last page of this "
+                                  f"file then names the slide); nothing was delivered; cut "
+                                  f"or shorten what is on that slide, do not shrink the "
                                   f"type, then run again)")
                         else:
                             print(f"REJECTED {kept}  ({pages}pp, expected 1 — nothing was "

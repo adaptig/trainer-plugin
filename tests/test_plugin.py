@@ -2951,6 +2951,17 @@ class CallResearchAndRecapTest(unittest.TestCase):
         self.assertIn("quoted as said", card)
         self.assertIn("notes card", self.flat(PLUGIN / "commands/price-workshop.md"))
 
+    def test_a_price_from_the_call_is_never_restated_in_another_currency(self):
+        page = " ".join((PLUGIN / "skills/warm-outreach/references/discovery-call.md")
+                        .read_text(encoding="utf-8").split())
+        for needed in ("in the currency it was said in", "convert a currency",
+                       "word for word and in the currency it was said in",
+                       "never in another currency"):
+            with self.subTest(rule=needed):
+                self.assertIn(needed, page)
+        command = " ".join((PLUGIN / "commands/discovery-call.md").read_text(encoding="utf-8").split())
+        self.assertIn("never add, convert, round or correct a price", command)
+
 
 class OwnCostsTest(unittest.TestCase):
     """Step 3 counts the trainer's own costs without turning them into Adaptig fees."""
@@ -3022,6 +3033,19 @@ class OwnCostsTest(unittest.TestCase):
             with self.subTest(command=needed):
                 self.assertIn(needed, command)
 
+    def test_a_cost_in_another_currency_gets_the_trainers_own_rate(self):
+        command = " ".join((PLUGIN / "commands/price-workshop.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("Ask for an exchange rate only when converting USD fees", command)
+        for needed in ("a cost of their own is in another currency than the price",
+                       "The rate is always the trainer's", "never look one up or suggest one"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+        skill = " ".join((PLUGIN / "skills/pricing-explainer/SKILL.md").read_text(encoding="utf-8").split())
+        for needed in ("A cost in another currency than the price needs the rate from the trainer",
+                       "never look one up or suggest one", "needs your rate"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+
 
 class ClientDeckTest(unittest.TestCase):
     """A trainer gets a short client deck in the brand, as a checked PDF with one page a slide."""
@@ -3058,7 +3082,7 @@ class ClientDeckTest(unittest.TestCase):
 
     def publish(self, page, pages=None, browsers=("browser",)):
         """Run the publisher on a deck, with the browser replaced by a PDF of `pages` pages."""
-        def render(found, html, pdf, deadline):
+        def render(found, html, pdf, deadline, **options):
             pdf.write_bytes(self.PDF.replace(b"{n}", str(pages).encode()))
             return found[0]
         argv = ["publish.py", "--deck", "--topic", "Example client", "--out", str(self.out), str(page)]
@@ -3187,6 +3211,98 @@ class ClientDeckTest(unittest.TestCase):
                       (PLUGIN.parents[1] / "README.md").read_text(encoding="utf-8"))
         build = runpy.run_path(str(PLUGIN.parents[1] / "tools/build_m365.py"))
         self.assertEqual(build["FOLD"].get("client-deck"), "client-presentation")
+
+    def test_nothing_in_the_template_is_held_on_one_line_or_wider_than_the_slide(self):
+        import re
+        template = re.sub(r"<!--.*?-->|/\*.*?\*/", "", self.TEMPLATE.read_text(encoding="utf-8"),
+                          flags=re.DOTALL)
+        self.assertNotIn("nowrap", template, "a cell that cannot wrap pushes the table past the slide")
+        self.assertIn("overflow-wrap: anywhere", template)
+        rows = re.search(r"\.rows\s*\{([^}]*)\}", template).group(1)
+        self.assertIn("table-layout: fixed", rows)
+        self.assertIn("width: 100%", rows)
+        self.assertIn("two time zones", self.flat(self.SPINE))
+
+    def test_the_deck_is_printed_with_a_width_check_that_fails_closed(self):
+        page = self.deck(4)
+        seen = {}
+
+        def render(found, html, pdf, deadline, **options):
+            seen["html"] = Path(html).read_text(encoding="utf-8")
+            seen["options"] = options
+            pdf.write_bytes(self.PDF.replace(b"{n}", b"4"))
+            return found[0]
+        argv = ["publish.py", "--deck", "--topic", "Example client", "--out", str(self.out), str(page)]
+        with patch.dict(PUB, {"find_browsers": lambda: ["browser"], "render_any": render}), \
+                patch.object(sys, "argv", argv), \
+                patch.object(sys, "stdout", new_callable=io.StringIO):
+            self.assertEqual(PUB["main"](), 0)
+        guard = PUB["DECK_GUARD"]
+        self.assertIn(guard, seen["html"])
+        self.assertLess(seen["html"].index(guard), seen["html"].lower().rindex("</body>"))
+        self.assertEqual(seen["options"], {"settle": True})
+        # Until the check has run and found nothing, the deck has one page too many.
+        self.assertIn("body::after", guard)
+        self.assertIn("break-before: page", guard)
+        self.assertIn('body[data-width="ok"]::after', guard)
+        for measured in ("getBoundingClientRect", "scrollWidth", "section.slide", ".art"):
+            with self.subTest(measured=measured):
+                self.assertIn(measured, guard)
+        # The file a trainer is handed when no browser works carries no check and no script.
+        self.assertNotIn("data-width", PUB["inline_pack"](page))
+
+    def test_a_one_pager_is_printed_as_before_without_the_width_check(self):
+        page = self.root / "sheet.html"
+        page.write_text("<!doctype html><html lang='en'><body><p>Checked text</p></body></html>",
+                        encoding="utf-8")
+        seen = {}
+
+        def render(found, html, pdf, deadline, **options):
+            seen["html"] = Path(html).read_text(encoding="utf-8")
+            seen["options"] = options
+            pdf.write_bytes(self.PDF.replace(b"{n}", b"1"))
+            return found[0]
+        argv = ["publish.py", "--topic", "Example", "--labels", "sheet", "--out", str(self.out), str(page)]
+        with patch.dict(PUB, {"find_browsers": lambda: ["browser"], "render_any": render}), \
+                patch.object(sys, "argv", argv), \
+                patch.object(sys, "stdout", new_callable=io.StringIO):
+            self.assertEqual(PUB["main"](), 0)
+        self.assertNotIn("data-width", seen["html"])
+        self.assertEqual(seen["options"], {})
+
+    def test_a_refused_deck_says_it_may_be_too_wide(self):
+        code, report = self.publish(self.deck(5), pages=6)
+        self.assertEqual(code, 3, report)
+        self.assertIn("wider than the slide", report)
+        self.assertIn("ran onto a second page", report)
+
+    def test_a_prospect_brief_is_enough_for_a_first_meeting_deck(self):
+        command = self.flat(self.COMMAND)
+        self.assertNotIn("Ask once for the notes or the proposal only when you have neither", command)
+        for needed in ("prospect brief", "only when you have none of the three",
+                       "only facts that have a source"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+        skill = self.flat(self.SKILL)
+        self.assertNotIn("With neither notes nor a proposal, ask for one of them once", skill)
+        self.assertNotIn("No notes and no proposal: ask for one of them", skill)
+        for needed in ("With none of the three, ask for one of them once",
+                       "No notes, no proposal and no prospect brief: ask for one of them",
+                       "shows only facts that have a source",
+                       "written as a question"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        self.assertIn("written as a question", self.flat(self.SPINE))
+
+    def test_without_python_the_deck_falls_back_to_self_contained_html_or_text(self):
+        skill = self.flat(self.SKILL)
+        self.assertNotIn("No Python or no browser: hand over the publisher's HTML", skill)
+        for needed in ("No browser: hand over the publisher's HTML and its message",
+                       "No Python, but the app can write files",
+                       "self-contained HTML", "Never hand over the scratch copy of the template",
+                       "state that no branded file could be made"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, skill)
 
 
 class ClientReportTest(unittest.TestCase):
@@ -3352,6 +3468,61 @@ class ClientReportTest(unittest.TestCase):
         self.assertIn("`client-report`", " ".join(steps["NOTE"].split()))
         build = runpy.run_path(str(root / "tools/build_m365.py"))
         self.assertEqual(build["FOLD"].get("client-report"), "survey-report")
+
+    def test_a_score_takes_the_survey_total_only_when_every_respondent_answered(self):
+        skill = self.flat(self.SKILL)
+        self.assertNotIn("When the results give only the total number of responses, use that", skill)
+        for needed in ("the number of answers to that question",
+                       "only when the results show that every respondent answered that question",
+                       "is left out of the report until the trainer gives the count for that question"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        spine = self.flat(self.SPINE)
+        self.assertIn("the answers to that question, not the responses to the survey", spine)
+        self.assertIn("the number of answers to that question", self.flat(self.COMMAND))
+
+    def test_responses_across_workshops_are_not_called_people(self):
+        import re
+        skill = self.flat(self.SKILL)
+        for needed in ("Responses are not people",
+                       "the same person may have answered after each one",
+                       'call the total "responses"',
+                       "only when the trainer confirms that nobody is counted twice"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        spine = self.flat(self.SPINE)
+        self.assertIn('`{{RESPONSES_LABEL}}` ("responses"', spine)
+        self.assertIn('"people answered" only for one workshop', spine)
+        # No example on the page writes a count of people for several workshops.
+        several = spine.split("## Several workshops of one client", 1)[1].split("## ", 1)[0]
+        self.assertIn('labelled "responses"', several)
+        self.assertNotIn("people answered", re.sub(r'never "people answered"', "", several))
+
+    def test_a_response_rate_is_never_made_across_workshops(self):
+        skill = self.flat(self.SKILL)
+        for needed in ("A response rate for each workshop", "No rate for all the workshops together"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        spine = self.flat(self.SPINE)
+        self.assertIn("no rate for all of them together", spine)
+
+    def test_no_cell_of_the_report_can_push_past_the_page(self):
+        import re
+        template = re.sub(r"<!--.*?-->|/\*.*?\*/", "", self.TEMPLATE.read_text(encoding="utf-8"),
+                          flags=re.DOTALL)
+        self.assertNotIn("nowrap", template, "a cell that cannot wrap is cut off at the page edge")
+        self.assertIn("overflow-wrap: anywhere", template)
+        self.assertIn("table-layout: fixed", template)
+
+    def test_without_python_the_report_falls_back_to_self_contained_html_or_text(self):
+        skill = self.flat(self.SKILL)
+        self.assertNotIn("No Python or no browser: hand over the publisher's HTML", skill)
+        for needed in ("No browser: hand over the publisher's HTML and its message",
+                       "No Python, but the app can write files",
+                       "self-contained HTML", "Never hand over the scratch copy of the template",
+                       "state that no branded file could be made"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, skill)
 
 
 if __name__ == "__main__":

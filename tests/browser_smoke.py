@@ -53,11 +53,25 @@ def run(draft, output):
 
     deck_source = PUBLISHER.parents[2] / "client-presentation/assets/deck.html"
 
-    def deck(path, text):
-        source = re.sub(r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else text,
-                        deck_source.read_text(encoding="utf-8"))
+    def deck(path, text, rows=None, foot=None):
+        source = deck_source.read_text(encoding="utf-8")
+        if rows is not None:
+            source = source.replace("{{PROGRAMME_ROWS}}", rows)
+        if foot is not None:
+            source = source.replace("{{FOOT}}", foot)
+        source = re.sub(r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else text, source)
         path.write_text(source, encoding="utf-8")
         return path
+
+    def refused(topic, src, flags, because):
+        result = subprocess.run(
+            [sys.executable, str(PUBLISHER), *flags, "--topic", topic, "--out", str(output), str(src)],
+            capture_output=True, encoding="utf-8", timeout=80,
+        )
+        print(result.stdout, end="")
+        assert result.returncode == 3 and "REJECTED" in result.stdout, (result.returncode, result.stdout, result.stderr)
+        assert because in result.stdout, result.stdout
+        assert not list(output.glob(topic.replace(" ", "-") + "-*")), "a refused file reached the folder"
 
     good = deck(draft / "Client deck.html", "Check the facts")
     export("Example client", good, ("--deck",))
@@ -74,6 +88,27 @@ def run(draft, output):
     assert result.returncode == 3 and "REJECTED" in result.stdout, (result.returncode, result.stderr)
     assert not list(output.glob("Full-deck-Deck*"))
 
+    # The same session in two time zones, four rows: the long labels stay inside the
+    # slide, one zone on each line.
+    zones = "".join(
+        f"<tr><td>{here} Copenhagen<br>{there} Hong Kong</td><td>Guided practice on a real task</td>"
+        "<td>Everyone works through one task from their own week</td></tr>"
+        for here, there in (("09:00", "16:00"), ("09:45", "16:45"), ("11:00", "18:00"), ("12:30", "19:30")))
+    both = deck(draft / "Two zones.html", "Check the facts", rows=zones)
+    export("Two zones", both, ("--deck",))
+    assert PUB["page_count"](max(output.glob("Two-zones-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)) == 6
+
+    # Something wider than the slide is refused. The browser would otherwise shrink the
+    # whole deck to fit and print the rest on white.
+    held = ('<tr><td style="white-space:nowrap">' + "09:00 Copenhagen / 16:00 Hong Kong / 04:00 New York " * 3
+            + "</td><td>Block</td><td>What happens in it</td></tr>")
+    refused("Wide deck", deck(draft / "Wide deck.html", "Check the facts", rows=held), ("--deck",),
+            "wider than the slide")
+    # The footer is a fixed strip: one that holds too much is refused too.
+    long_foot = deck(draft / "Long footer.html", "Check the facts",
+                     foot="A footer with far too many words in it for one line. " * 8)
+    refused("Long footer", long_foot, ("--deck",), "wider than the slide")
+
     # The client report is the one-pager layout with its own page: one A4 page, or nothing.
     report_source = PUBLISHER.parents[2] / "survey-report/assets/report.html"
     report = draft / "Client report.html"
@@ -82,6 +117,16 @@ def run(draft, output):
     export("Example client results", report, ("--labels", "report"))
     assert PUB["page_count"](max(output.glob("Example-client-results-Report*.pdf"),
                                  key=lambda p: p.stat().st_mtime_ns)) == 1
+
+    # A result too long for its cell wraps and the page is refused. It is never held on
+    # one line and cut off at the edge of the page.
+    long_rows = ('<tr><td>How useful was the workshop for your work?</td><td class="result">'
+                 + "4.4 of 5 before and after " * 150 + '</td><td class="answers">14 answers</td></tr>')
+    long_report = draft / "Long report.html"
+    long_report.write_text(re.sub(
+        r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else "Check the facts",
+        report_source.read_text(encoding="utf-8").replace("{{SCORE_ROWS}}", long_rows)), encoding="utf-8")
+    refused("Long report", long_report, ("--labels", "report"), "REJECTED")
 
     slots = {
         "LANG": "en", "TITLE": "Check AI output", "KICKER": "From the workshop",

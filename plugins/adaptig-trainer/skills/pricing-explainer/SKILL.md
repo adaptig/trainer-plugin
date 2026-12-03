@@ -116,7 +116,9 @@ When the trainer gives any of these figures, add a third table under the first t
 - The first two tables stay as they are. The fee the trainer pays Adaptig is worked out
   from seats or sessions alone, exactly as before.
 - Keep currencies apart here too. A cost in another currency than the price needs the
-  rate from the trainer; do not supply one.
+  rate from the trainer: ask once, and never look one up or suggest one. Until they
+  give it, show the cost in its own currency, write "needs your rate" on that line, and
+  leave "Left after your own costs" and "Per hour" open.
 - The per-hour line is a check for the trainer, not a way to set the price: price the
   outcome, not the hours.
 - This table is private to the trainer, like the other two: never in anything a client

@@ -8,7 +8,7 @@ skill reads this page. It holds no prices, no client names and no real results.
 | # | Part | What is in it | Where it comes from |
 |---|---|---|---|
 | 1 | Heading | The client's name, "Workshop results", the date of the report, a title of a few words, and one sentence on which workshop this was and who took part | The conversation, the proposal or the agenda |
-| 2 | Responses | How many people answered. The response rate, with both numbers, when the number of participants is known | Counted from the results; participants from the trainer |
+| 2 | Responses | How many responses there are: "people answered" for one workshop, "responses" for a total across several. The response rate of a workshop, with both numbers, when its number of participants is known | Counted from the results; participants from the trainer |
 | 3 | Two scores at the top | The two scores that say most about the day, each with its question and its number of answers | The results |
 | 4 | Scores | A table: the question as it was asked, the result with its scale, the number of answers. One row for each question, or for each workshop when there are several | The results |
 | 5 | What participants said | Two or three quotes, with no name | The written answers, as written |
@@ -17,7 +17,8 @@ skill reads this page. It holds no prices, no client names and no real results.
 | 8 | About these results | Which survey, when it ran, how many answered, how averages were made, a plain line when the group is small, and whether quotes were translated | The results and the trainer |
 | 9 | Footer | The trainer's name, role and contact, and the client and the workshop | The trainer's details |
 
-- Parts 2 to 4 always carry the number of answers. A box or a row without one is deleted.
+- Parts 2 to 4 always carry the number of answers. Beside a score it is the answers to
+  that question, not the responses to the survey. A box or a row without one is deleted.
 - Part 6 is left out when the survey asked nothing about it. Part 5 is left out with no
   usable comment, and with fewer than five responses.
 - The page says nothing about a price, a fee or a contract.
@@ -42,7 +43,10 @@ Cut rows, quotes or words. Give what was cut in the chat.
 - The score table gets a row for each workshop: the workshop and its date in the first
   column, then its result and its number of answers. With two questions that matter,
   use two short tables or put the second question in "What they will do next".
-- "Responses" gives the total and, in the line under it, the number for each workshop.
+- The figure at the top is the total, labelled "responses": the same person may have
+  answered after each workshop, so the total is not a number of people. The line under
+  it gives the number for each workshop, with each workshop's own response rate when
+  its participants are known, and no rate for all of them together.
 - A total across workshops is its own row, labelled "All workshops", and only for a
   question asked the same way in each. It is made from all the answers together.
 - Quotes are not marked with their workshop when a workshop had fewer than five
@@ -57,6 +61,7 @@ The figures in this table are invented, to show the wording.
 | "4.4 of 5, 14 answers" | "4.4" |
 | "12 of 14 said yes" | "Almost everyone said yes" |
 | "14 of 16 participants answered (88%)" | "88% response rate" |
+| "20 responses across two workshops" | "20 people answered", when the same ten may have answered twice |
 | "7 of 9 chose 4 or 5. This is a small group, so one answer moves the result a lot." | "78% were satisfied" |
 | "Confidence: 2.6 of 5 before (14 answers), 3.9 of 5 after (13 answers)" | "Confidence rose by 50%" |
 | "A participant" | A name, initials or a job title only one person has |
@@ -79,7 +84,7 @@ For the trainer, in the chat only. Never in the report or in any file.
 |---|---|
 | The file | `{{LANG}}`, `{{TITLE}}` (the file's title) |
 | Heading | `{{DOC_KIND}}` ("Workshop results"), `{{CLIENT}}`, `{{DATE_LONG}}`, `{{EYEBROW}}` (the programme and the date of the workshop), `{{HEADLINE}}`, `{{HEADLINE_ACCENT}}` (the last words of the title, in orange), `{{STANDFIRST}}` |
-| Responses | `{{RESPONSES}}` (the number), `{{RESPONSES_LABEL}}` ("people answered"), `{{RESPONSE_RATE}}` ("14 of 16 participants (88%)", or the number for each workshop; delete the line when there is nothing to say) |
+| Responses | `{{RESPONSES}}` (the number), `{{RESPONSES_LABEL}}` ("responses"; "people answered" only for one workshop, or when the trainer confirms that nobody is counted twice), `{{RESPONSE_RATE}}` ("14 of 16 participants (88%)" for one workshop; for several, the number for each workshop and each one's own rate; delete the line when there is nothing to say) |
 | Two scores at the top | `{{SCORE_1}}`, `{{SCORE_1_LABEL}}` (the question), `{{SCORE_1_N}}` (the number of answers), and the same for `SCORE_2` |
 | Scores | `{{SCORES_TITLE}}`, `{{COL_1}}` to `{{COL_3}}` ("Question", "Result", "Answers"), `{{SCORE_ROWS}}` (one `<tr>` for each row: the question, `<td class="result">` with the result, `<td class="answers">` with the number of answers) |
 | What participants said | `{{QUOTES_TITLE}}`, `{{QUOTE_1}}` to `{{QUOTE_3}}` |

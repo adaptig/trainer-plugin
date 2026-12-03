@@ -11,6 +11,9 @@
     - quotes carry no name and nothing that shows who wrote them
     - exactly ONE A4 page: cut rows, quotes or words when it overflows, never shrink
       the type
+    - nothing is held on one line: every cell and every long word wraps, so a long
+      question or result makes the page longer and the publisher refuses it; it is
+      never cut off at the edge of the page
     - real logo and shape PNGs, never redrawn, stretched or recoloured
 -->
 <html lang="{{LANG}}">
@@ -21,6 +24,11 @@
 <link rel="stylesheet" href="../adaptig-brand/tokens.css">
 <link rel="stylesheet" href="../adaptig-brand/layout/one-pager-a4.css">
 <style>
+/* Every long word, address or link wraps inside the page. The layout cuts off what is
+   wider than the page, so nothing here may be held on one line. */
+.page { overflow-wrap: anywhere; }
+.figures > div { min-width: 0; }
+
 /* The three figures at the top. Each one states what it counts. */
 .figures {
   display: grid;
@@ -39,9 +47,10 @@
 .figures .label { font-weight: 700; line-height: 1.3; margin: var(--s1) 0 0; }
 .figures .count { font-size: var(--caption); color: var(--ink-soft); margin: 0; }
 
-/* The number of answers sits in its own column, in the same size as the score. */
-.matrix .result { font-family: var(--font-display); font-weight: 700; white-space: nowrap; }
-.matrix .answers { white-space: nowrap; }
+/* The columns keep the widths set on the header cells; a long question or result
+   wraps inside its cell. The number of answers sits in its own column. */
+.matrix { table-layout: fixed; }
+.matrix .result { font-family: var(--font-display); font-weight: 700; }
 
 .said blockquote {
   margin: 0 0 var(--s2);

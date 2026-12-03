@@ -1,6 +1,6 @@
 ---
 name: "client-presentation"
-description: "Make a short client deck or pitch deck in Adaptig's brand, tailored to one client: about six slides built from the discovery-call notes and the proposal, given as slide text in the chat and as a checked PDF with one page for each slide. Use when: client deck, pitch deck, make the client deck, slides for the client meeting, presentation for the client, present my proposal, tailor the pitch to this client, branded slides, PowerPoint for the client. Uses the bundled fonts, colours, logo and shapes. No Adaptig fee ever goes on a slide. Drafts and files only; nothing is sent."
+description: "Make a short client deck or pitch deck in Adaptig's brand, tailored to one client: about six slides built from the discovery-call notes and the proposal, or from the prospect brief before a first meeting, given as slide text in the chat and as a checked PDF with one page for each slide. Use when: client deck, pitch deck, make the client deck, slides for the client meeting, presentation for the client, present my proposal, tailor the pitch to this client, branded slides, PowerPoint for the client. Uses the bundled fonts, colours, logo and shapes. No Adaptig fee ever goes on a slide. Drafts and files only; nothing is sent."
 license: "MIT"
 metadata:
   department: "marketing"
@@ -36,16 +36,24 @@ Use what is already in the conversation. In this order:
    and the next step with its date.
 2. **The proposal** (step 4): the outcomes, the programme, what the client provides and
    the next step. The deck says nothing the proposal does not say.
-3. **The trainer's details**: the name, role and contact to show, from
-   [trainer-details.md](../brand-voice/references/trainer-details.md). Ask once, at the
-   end, when they are not saved.
+3. **The prospect brief** of step 2, before the first meeting, when there are no call
+   notes and no proposal yet: what the company does, its size and sector, the tools it
+   uses and its news, each with its source and date.
 
-With neither notes nor a proposal, ask for one of them once. Do not write a deck about
-a client from the client's name alone.
+The trainer's details, the name, role and contact to show, come from
+[trainer-details.md](../brand-voice/references/trainer-details.md). Ask once, at the
+end, when they are not saved.
 
-A deck for a first meeting, before there is a proposal, is built from the notes, or from
-the prospect brief and what the trainer knows. It shows only facts that have a source,
-and it describes the workshop in the standard format from
+The deck needs the notes card, the proposal or the prospect brief. With none of the
+three, ask for one of them once. Do not write a deck about a client from the client's
+name alone.
+
+A deck for a first meeting is built from the prospect brief alone, or from the notes
+when the call has happened and there is no proposal yet. It shows only facts that have
+a source, and nothing the brief marked "not found". What the trainer does not know
+yet, such as the problem, who takes part and who decides, is written as a question to
+ask in the meeting, never as a fact about the client. It describes the workshop in the
+standard format from
 [programme-formats.md](../brand-voice/references/programme-formats.md). Say in the chat
 that it holds no agreed programme yet.
 
@@ -85,7 +93,8 @@ where it comes from.
   Those go in the chat reply. The publisher refuses a slide that still carries a
   `{{SLOT}}` or review wording.
 - **One idea a slide, few words.** Use `brand-voice` for the wording. Too much on a
-  slide: cut words or split the slide. Never shrink the type.
+  slide: cut words or split the slide. Never shrink the type, and never hold text on
+  one line with a style of your own: everything wraps inside its slide.
 
 ## Build the file
 
@@ -116,7 +125,7 @@ shapes of its own.
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF with exactly one 16:9 page for each slide. Look at every slide before you hand it over. |
-   | `REJECTED` | Nothing was delivered. A slide held too much and ran onto a second page, a slot or review wording was left in, or the deck is not three to eight slides. Cut words or slides, never the type, and render again. |
+   | `REJECTED` | Nothing was delivered. A slide held too much and ran onto a second page, something on a slide was wider than the slide or its footer was too long (the last page of the rejected file then names the slide), a slot or review wording was left in, or the deck is not three to eight slides. Cut words or slides, never the type, and render again. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check every slide: no clipped or
@@ -152,9 +161,16 @@ it and sends it.
 
 ## Failure and fallback
 
-No notes and no proposal: ask for one of them. No Python or no browser: hand over the
-publisher's HTML and its message. No file tools at all: the slide text in the chat is
-the deliverable; say that no file could be made in this app. A Chinese deck on Linux
+No notes, no proposal and no prospect brief: ask for one of them. No browser: hand over the publisher's HTML
+and its message. No Python, but the app can write files: the publisher cannot run, so
+there is no `FALLBACK` file and no `MESSAGE`. Write the deck as self-contained HTML
+with the tools the app has, with the styles inside the file and the colours and fonts
+that `branding-guidelines` names, and say what it is: HTML that the publisher did not
+check, with the logo and shapes only if the app could put the real files inside it.
+Never hand over the scratch copy of the template: its links to the brand pack lead
+nowhere outside the plugin. When that cannot be done either, give the slide text and
+state that no branded file could be made in this app. No file tools at all: the slide
+text in the chat is the deliverable; say that no file could be made in this app. A Chinese deck on Linux
 needs the font check in [languages.md](../brand-voice/references/languages.md). A
 request for a flyer or a handout: `explainer-one-pager`. A request to send the deck to
 the client: decline that part and hand over the file.

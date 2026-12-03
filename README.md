@@ -86,7 +86,7 @@ folder explicitly if it cannot be identified from the source file.
 | | `/adaptig-trainer:start` | The ten steps explained, a practice run through all of them, or help with your real client |
 | 1 | `/adaptig-trainer:win-client` | The message that gets you a meeting, or a follow-up when a client goes quiet |
 | 2 | `/adaptig-trainer:discovery-call` | Before the first call, a short brief on the company, the questions to ask and a reminder to record it; afterwards a recap of the call, a follow-up email to check and send, and a notes card the later steps work from |
-| 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table. Give your own costs (co-facilitators, travel, venue, materials, your hours) and it shows what is left after them, and per hour |
+| 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table. Give your own costs (co-facilitators, travel, venue, materials, your hours) and it shows what is left after them, and per hour. For a cost in another currency it asks for your rate and never looks one up |
 | 4 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
 | 5 | `/adaptig-trainer:client-deck` | To present the proposal: a short deck in Adaptig's brand, made for this client from your call notes and proposal, as a PDF with one page a slide and as slide text to paste into your own slides |
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
@@ -122,11 +122,14 @@ the workshop runs, where it leads and the next step. It uses the fonts, colours,
 and shapes that come with the plugin. You get the slide text in the chat and a PDF
 with one page for each slide. For PowerPoint, paste the slide text into your own file,
 or ask for a PowerPoint in an app that can make one. The price stays in the proposal
-unless you ask for a price slide. For a flyer or a handout, ask for a one-pager.
+unless you ask for a price slide. Before a first meeting, with no call notes or
+proposal yet, the brief on the company from step 2 is enough: that deck shows only
+facts with a source and puts what you do not know yet as questions. For a flyer or a
+handout, ask for a one-pager.
 
 **The client report.** After a workshop, paste or attach your survey results into
 step 8, `/adaptig-trainer:client-report`, for one workshop or for several with the same client.
-You get a one-page report for the client: how many people answered, the scores, what
+You get a one-page report for the client: how many responses there were, the scores, what
 participants said, what they will do next and one recommendation. Every score has its
 number of answers beside it, a small group is called small, and no participant is
 named. No number is invented: what your results do not show is left out. You also get

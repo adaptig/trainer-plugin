@@ -37,8 +37,11 @@ Eight slides at most, with the six above.
 
 A deck for a first meeting uses slides 1, 2, 4, 5 and 6.
 
+- The prospect brief of step 2 is enough to build it; call notes are not needed.
 - Slide 2 holds only what the trainer knows, or what the prospect brief found with a
   source. Title it as something to check with them, such as "What I understand so far".
+  What is not known yet is written as a question to ask in the meeting, never as a
+  fact, and nothing the brief marked "not found" is filled in.
 - Slide 4 shows how the standard programme runs, from
   [programme-formats.md](../../brand-voice/references/programme-formats.md), and says
   that the plan for this client follows the call.
@@ -50,12 +53,15 @@ A deck for a first meeting uses slides 1, 2, 4, 5 and 6.
 |---|---|
 | Slide title | About eight words |
 | Points | Four at most, each no longer than two lines on the slide |
-| Table | Six rows at most |
+| Table | Six rows at most. With two time zones in the first column, one zone on each line and four rows at most |
+| Footer | One line: the trainer's name and the client's name |
 | Quote | One, of one or two sentences |
 | The whole deck | Three to eight slides |
 
 A slide that holds more than this runs onto a second page and the publisher refuses the
-deck. Cut words or split the slide.
+deck. Cut words or split the slide. Every cell and every long word wraps inside its
+slide. The publisher also refuses a deck with something wider than a slide, or a footer
+that does not fit its strip, and the last page of the rejected file names the slide.
 
 ## The line to say
 

@@ -151,7 +151,8 @@ first, in the chat. The notes card comes after it.
 - **The follow-up email is a draft.** Write it with `brand-voice`, in the trainer's own
   voice and the client's language: what the client said matters to them, what was
   agreed, and the next step with its date. It carries a price only when the trainer
-  said that price on the call and asks for it in the email, word for word. The trainer
+  said that price on the call and asks for it in the email, word for word and in the
+  currency it was said in. The trainer
   sends it. The plugin never sends, schedules or saves it to a mail app.
 - **The recap fills the notes card.** The same facts go into the card below, so the
   later steps need no retyping.
@@ -172,7 +173,7 @@ uses only what the notes say, and lists what is missing as questions to send.
 | When and where | The date window and the place |
 | Success | What they would call a good result |
 | Later stages | Any sign of Shift or Shape |
-| Programmes and prices | Which programmes came up, and any price said on the call, quoted as said |
+| Programmes and prices | Which programmes came up, and any price said on the call, quoted as said, never in another currency |
 | Next step | What was agreed, and its date |
 | Still open | What the call did not answer |
 

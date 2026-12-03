@@ -1,6 +1,6 @@
 ---
 name: "survey-report"
-description: "Turn the survey results of a workshop into a short client report in Adaptig's brand: how many people answered, the scores with the number of answers beside each, what participants said with no names, what they will do next and one recommendation, given as text in the chat and as a checked one-page PDF. Also gives the trainer a private note on the next step with this client. Use when: client report, write the client report, survey results, feedback results, evaluation results, post-workshop report, results for the client, turn the survey into a report, what did participants say. Works only from results the trainer supplies. Never invents a number and never names a participant. Drafts and files only; nothing is sent."
+description: "Turn the survey results of a workshop into a short client report in Adaptig's brand: how many responses there were, the scores with the number of answers beside each, what participants said with no names, what they will do next and one recommendation, given as text in the chat and as a checked one-page PDF. Also gives the trainer a private note on the next step with this client. Use when: client report, write the client report, survey results, feedback results, evaluation results, post-workshop report, results for the client, turn the survey into a report, what did participants say. Works only from results the trainer supplies. Never invents a number and never names a participant. Drafts and files only; nothing is sent."
 license: "MIT"
 metadata:
   department: "content"
@@ -14,8 +14,8 @@ metadata:
 Turn the survey results a trainer has after a workshop into two things:
 
 1. **A client report.** One page in Adaptig's brand for the person who hired the trainer:
-   how many people answered, the scores, what participants said, what they will do next
-   and one recommendation.
+   how many responses there were, the scores, what participants said, what they will do
+   next and one recommendation.
 2. **A private note for the trainer.** The natural next step with this client. It is
    given in the chat only.
 
@@ -68,17 +68,29 @@ profile or in any other file.
 - **Never invent a number.** Every figure in the report is in the results, or is counted
   or calculated from them. A figure you cannot trace is left out. No estimate, no
   "about", no rounding up.
-- **The number of answers beside every score.** Write "4.4 of 5, 14 answers", never
-  "4.4" alone. A score with no count is left out of the report until the trainer gives
-  the count. When the results give only the total number of responses, use that and say
-  in the chat that you did.
+- **The number of answers beside every score.** It is the number of answers to that
+  question, not the number of responses to the survey: people skip questions. Write
+  "4.4 of 5, 14 answers", never "4.4" alone. Use the survey's total as the count only
+  when the results show that every respondent answered that question: the question
+  was required, or the export shows no blank for it. Otherwise ask once for the count.
+  A score without one is left out of the report until the trainer gives the count for
+  that question. Say in the chat which scores were left out and why.
 - **Scores as the results give them.** An average the export already shows is used as it
   is. An average you calculate has one decimal and its scale. Where a count says it
   better, use the count: "12 of 14 said yes".
 - **A response rate only when** the trainer gave the number of participants: "14 of 16
   participants answered (88%)", with both numbers. Without it, give the number of
   responses and no rate.
-- **A small group is said to be small.** With fewer than ten answers, give counts
+- **Responses are not people.** One form is one response. With several workshops for
+  the same group, the same person may have answered after each one, so the forms added
+  together are not a number of people: call the total "responses" ("20 responses
+  across two workshops"). Write "people answered" for one workshop. For several, write
+  it only when the trainer confirms that nobody is counted twice, or the results let
+  you count each person once.
+- **A response rate for each workshop.** With several workshops, each one gets its own
+  rate, from its own responses and its own participants. No rate for all the workshops
+  together: adding them up counts the same people more than once.
+- **A small group is said to be small.** With fewer than ten answers to a question, give counts
   ("7 of 9 chose 4 or 5") in place of percentages and averages, and write on the page
   that this is a small group, so one answer moves the result a lot. Say the same in the
   chat.
@@ -230,9 +242,16 @@ trainer checks it and sends it.
 No results: ask for them. Results as a picture or a scan you cannot read with
 certainty: say which figures you could not read and ask for the export or the numbers;
 never guess a digit. No number of participants: give the number of responses and no
-rate. No Python or no browser: hand over the publisher's HTML and its message. No file
-tools at all: the report text in the chat is the deliverable; say that no file could be
-made in this app. A Chinese report on Linux needs the font check in
+rate. No browser: hand over the publisher's HTML and its message. No Python, but the app
+can write files: the publisher cannot run, so there is no `FALLBACK` file and no
+`MESSAGE`. Write the report as self-contained HTML with the tools the app has, with the
+styles inside the file and the colours and fonts that `branding-guidelines` names, and
+say what it is: HTML that the publisher did not check, with the logo only if the app
+could put the real file inside it. Never hand over the scratch copy of the template:
+its links to the brand pack lead nowhere outside the plugin. When that cannot be done
+either, give the report text and state that no branded file could be made in this app.
+No file tools at all: the report text in the chat is the deliverable; say that no file
+could be made in this app. A Chinese report on Linux needs the font check in
 [languages.md](../brand-voice/references/languages.md). A request to send the report to
 the client: decline that part and hand over the file. A request to name who gave a low
 score: decline; the report and the note do not single out a participant for the client.
