@@ -51,7 +51,7 @@ their name. Give any needed instructions in the conversation.
 | Step | Command | What you get |
 |---|---|---|
 | 1 | `/adaptig-trainer:win-client` | A message to get a meeting or follow up |
-| 2 | `/adaptig-trainer:discovery-call` | A brief on the company, a plan for the first call, a reminder to record it, and a notes card afterwards |
+| 2 | `/adaptig-trainer:discovery-call` | A brief on the company, a plan for the first call, a reminder to record it, and a recap and a notes card afterwards |
 | 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig and what you keep |
 | 4 | `/adaptig-trainer:proposal` | A client proposal at your price |
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement from your proposal, to check and send |
@@ -82,8 +82,8 @@ each: what the trainer gives, and what comes back.
 2. **Step 2: Prepare the discovery call** (`/adaptig-trainer:discovery-call`). The
    trainer names the company and who the call is with, and gets a short brief on the
    company, the questions to ask, in order, and a reminder to ask whether they may
-   record it. After the call, the notes become a
-   notes card that the next steps work from. Show the first question.
+   record it. After the call, the transcript or the notes become a recap, a follow-up
+   email to check and send, and a notes card that the next steps work from. Show the first question.
 3. **Step 3: Price the workshop** (`/adaptig-trainer:price-workshop`). Show the
    private pricing in a small table: client pays USD 3,000, Adaptig seat fees are
    10 × USD 60 + 2 × USD 50 = USD 700, and the trainer keeps USD 2,300 before their

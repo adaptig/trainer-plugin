@@ -85,7 +85,7 @@ folder explicitly if it cannot be identified from the source file.
 |---|---|---|
 | | `/adaptig-trainer:start` | The eight steps explained, a practice run through all of them, or help with your real client |
 | 1 | `/adaptig-trainer:win-client` | The message that gets you a meeting, or a follow-up when a client goes quiet |
-| 2 | `/adaptig-trainer:discovery-call` | Before the first call, a short brief on the company, the questions to ask and a reminder to record it; afterwards a notes card the later steps work from |
+| 2 | `/adaptig-trainer:discovery-call` | Before the first call, a short brief on the company, the questions to ask and a reminder to record it; afterwards a recap of the call, a follow-up email to check and send, and a notes card the later steps work from |
 | 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table |
 | 4 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
@@ -107,6 +107,12 @@ app without web search, paste the text of the company's website or LinkedIn page
 **Record the discovery call.** Step 2 gives you the questions for the first call and
 reminds you to ask whether you may record it. Keep the recording and your notes: the
 price, the proposal, the agenda and the workshop plan are built from them.
+
+**The recap after the call.** Paste or attach the transcript, or your notes, into step 2.
+You get what the client needs, which programmes came up, any price that was said
+(quoted as it was said, never changed), the open questions, the next steps with who
+does what by when, and a follow-up email in your own voice. You send the email; the
+plugin sends nothing.
 
 **The contract.** `/adaptig-trainer:contract` fills Adaptig's service agreement template
 from your proposal and your call notes and lists what is still missing. It is a template,

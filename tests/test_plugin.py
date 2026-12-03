@@ -2837,5 +2837,46 @@ class CallResearchAndRecapTest(unittest.TestCase):
         self.assertIn("Never invent a fact about the client", plan)
 
 
+    def test_the_recap_quotes_prices_and_never_changes_them(self):
+        command = self.flat(self.COMMAND)
+        for needed in ("**After the call: the recap.**", "transcript", "what the client needs",
+                       "which programmes came up", "exactly as it was said",
+                       "never add, convert, round or correct a price",
+                       '"no price was said"', "who does each and by when"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+        recap = self.section("After the call: the recap")
+        for needed in ("What the client needs", "Programmes that came up",
+                       "Prices said on the call", "Open questions", "Next steps",
+                       "Follow-up email", "Only what the transcript or notes say",
+                       "A price is quoted, never touched", "convert a currency",
+                       "Never add Adaptig's fee", "check each quoted price against the recording",
+                       '"no date agreed"'):
+            with self.subTest(page=needed):
+                self.assertIn(needed, recap)
+        self.assertIn("**Call recap.**", self.OUTREACH.read_text(encoding="utf-8"))
+
+    def test_the_follow_up_email_is_a_draft_in_the_trainers_voice(self):
+        command = self.flat(self.COMMAND)
+        recap = command.split("**After the call: the recap.**", 1)[1].split(
+            "**After the call: the notes card.**", 1)[0]
+        self.assertIn("adaptig-trainer:brand-voice", recap)
+        self.assertIn("the trainer sends it", recap)
+        self.assertIn("never send", recap)
+        page = self.section("After the call: the recap")
+        for needed in ("The follow-up email is a draft", "`brand-voice`",
+                       "The trainer sends it", "never sends"):
+            self.assertIn(needed, page)
+
+    def test_the_recap_fills_the_notes_card_the_price_step_reads(self):
+        command = self.flat(self.COMMAND)
+        self.assertLess(command.index("**After the call: the recap.**"),
+                        command.index("**After the call: the notes card.**"))
+        card = self.section("The notes card")
+        self.assertIn("| Programmes and prices |", card)
+        self.assertIn("quoted as said", card)
+        self.assertIn("notes card", self.flat(PLUGIN / "commands/price-workshop.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

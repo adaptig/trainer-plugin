@@ -1,7 +1,7 @@
 # The discovery call
 
 The first real conversation with a client: what to find out before it, how to prepare
-it, what to ask, and what to keep from it. Step 2 of the plugin reads this page. It holds no prices and no client
+it, what to ask, and what to keep from it: the recap and the notes card. Step 2 of the plugin reads this page. It holds no prices and no client
 names.
 
 ## Before the call: the prospect brief
@@ -121,9 +121,44 @@ person inside who will coordinate.
 Give your own price or range when you have set one. Otherwise say it comes in the
 proposal within 48 hours. Never quote Adaptig's fee or another trainer's fee.
 
+## After the call: the recap
+
+When the trainer pastes or attaches the transcript, or their own notes, give a recap
+first, in the chat. The notes card comes after it.
+
+| Part | What goes in it |
+|---|---|
+| What the client needs | The problem and what they want to change, in their words |
+| Programmes that came up | Spark, Shift, Shape or Show, and what was said about each |
+| Prices said on the call | Each price that was actually said, word for word, and who said it. "No price was said" when none was |
+| Open questions | What the call did not answer |
+| Next steps | What was agreed, who does it and by when |
+| Follow-up email | A draft in the trainer's own voice |
+
+- **Only what the transcript or notes say.** Nothing from memory, from another client
+  or from what usually happens on such a call. What the call did not cover goes under
+  open questions.
+- **A price is quoted, never touched.** Copy it as it was said, in the currency it was
+  said in. Never add prices together, convert a currency, round a figure, work out a
+  total or correct what looks like a slip. If a price looks wrong, say so to the
+  trainer under the quote and leave the quote as it is. Never add Adaptig's fee or a
+  guidance figure to a recap.
+- **A transcript can mishear a number.** Tell the trainer to check each quoted price
+  against the recording before they rely on it.
+- **Next steps need an owner and a date.** Write them as they were said. Where the
+  call left one out, write "no owner agreed" or "no date agreed" and put it under open
+  questions.
+- **The follow-up email is a draft.** Write it with `brand-voice`, in the trainer's own
+  voice and the client's language: what the client said matters to them, what was
+  agreed, and the next step with its date. It carries a price only when the trainer
+  said that price on the call and asks for it in the email, word for word. The trainer
+  sends it. The plugin never sends, schedules or saves it to a mail app.
+- **The recap fills the notes card.** The same facts go into the card below, so the
+  later steps need no retyping.
+
 ## The notes card
 
-After the call, the plugin turns the trainer's notes or transcript into one card. It
+After the recap, the plugin turns the trainer's notes or transcript into one card. It
 uses only what the notes say, and lists what is missing as questions to send.
 
 | Field | What goes in it |
@@ -137,6 +172,7 @@ uses only what the notes say, and lists what is missing as questions to send.
 | When and where | The date window and the place |
 | Success | What they would call a good result |
 | Later stages | Any sign of Shift or Shape |
+| Programmes and prices | Which programmes came up, and any price said on the call, quoted as said |
 | Next step | What was agreed, and its date |
 | Still open | What the call did not answer |
 
