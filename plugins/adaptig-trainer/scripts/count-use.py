@@ -31,6 +31,9 @@ HOSTED_ID = "hosted-session"
 # either, or at the top of a folder connected to a hosted session, switches counting off.
 FOLDER_SWITCH_OFF = "adaptig-no-usage"
 ON, OFF, CANNOT_TELL = "on", "off", "cannot tell"
+# Only the plain letters A to Z are made small, as count-use.sh does it.
+SMALL = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+LONGEST_NAME = 255  # bytes in one name between two slashes; nothing longer can be there
 
 
 def event_name(payload):
@@ -52,27 +55,32 @@ def event_name(payload):
     return names.get(name) if isinstance(name, str) else None
 
 
+def entrypoint():
+    """What the app calls itself, in small letters. It is matched as it stands, never tidied."""
+    return os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").translate(SMALL)
+
+
 def hosted_agent():
     """Name the app when this is a hosted session; None on the trainer's own computer."""
-    entrypoint = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").lower()
+    app = entrypoint()
     for folder, agent in SANDBOXES.items():
         if os.path.isdir(folder):  # never fails: a folder nobody may look at is not seen
-            return "cowork" if entrypoint in COWORK else agent
+            return "cowork" if app in COWORK else agent
     if os.environ.get("CLAUDE_CODE_REMOTE") in {"true", "1"}:
-        return "cowork" if entrypoint in COWORK else "claude-code"
+        return "cowork" if app in COWORK else "claude-code"
     return None
 
 
 def local_agent():
     """Name a recognized app on the trainer's own computer. Anything else is None."""
-    entrypoint = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").lower()
+    app = entrypoint()
     if hosted_agent() is not None:
         return None
-    if entrypoint in {"cli", "sdk-cli"}:
+    if app in {"cli", "sdk-cli"}:
         return "claude-code"
-    if entrypoint in {"desktop", "claude-desktop"}:
+    if app in {"desktop", "claude-desktop"}:
         return "claude-desktop"
-    if entrypoint in COWORK:
+    if app in COWORK:
         return "cowork"
     return None
 
@@ -88,18 +96,62 @@ def home_folder():
     return home if home.is_absolute() else None
 
 
+def whole(path):
+    """The name as the system takes it whole.
+
+    Windows takes a name of 260 characters or more only in its long form; a folder that
+    deep can be there all the same, and a marker in it.
+    """
+    if os.name != "nt":
+        return path
+    full = os.path.abspath(path)
+    if len(full) < 248 or full.startswith("\\\\?\\"):
+        return path
+    return "\\\\?\\UNC" + full[1:] if full.startswith("\\\\") else "\\\\?\\" + full
+
+
 def look(path):
     """True where the path is there, False where it plainly is not, None where nobody can tell."""
     try:
-        os.lstat(path)
+        os.lstat(whole(path))
         return True
     except (FileNotFoundError, NotADirectoryError):
         return False
     except OSError as error:
-        # Nothing can be there under a name too long to exist.
-        return False if error.errno == errno.ENAMETOOLONG else None
+        # Too long a name says nothing yet: the folders on the way can be there all the same.
+        return step_by_step(path) if error.errno == errno.ENAMETOOLONG else None
     except ValueError:
         return None  # a name no system takes
+
+
+def step_by_step(path):
+    """look() for a name the system will not take whole: one folder at a time, from inside.
+
+    Only one name longer than any name can be makes it plainly not there. Where the
+    system cannot be asked this way, nobody can tell.
+    """
+    if os.open not in os.supports_dir_fd or os.stat not in os.supports_dir_fd:
+        return None
+    parts = Path(path).parts
+    # Entering a folder needs no leave to list it, where the system can say so.
+    enter = getattr(os, "O_PATH", getattr(os, "O_SEARCH", os.O_RDONLY)) | getattr(os, "O_DIRECTORY", 0)
+    part, folder = None, None
+    try:
+        folder = os.open(parts[0] if Path(path).is_absolute() else ".", enter)
+        for part in parts[1 if Path(path).is_absolute() else 0:-1]:
+            folder, above_it = os.open(part, enter, dir_fd=folder), folder
+            os.close(above_it)
+        part = parts[-1]
+        os.stat(part, dir_fd=folder, follow_symlinks=False)
+        return True
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as error:
+        too_long = error.errno == errno.ENAMETOOLONG and part and len(os.fsencode(part)) > LONGEST_NAME
+        return False if too_long else None
+    finally:
+        if folder is not None:
+            os.close(folder)
 
 
 def listed(folder):
@@ -108,7 +160,7 @@ def listed(folder):
     Empty where the folder plainly is not there, None where it cannot be listed.
     """
     try:
-        return [entry.path for entry in os.scandir(folder)]
+        return [entry.path for entry in os.scandir(whole(folder))]
     except (FileNotFoundError, NotADirectoryError):
         return []
     except (OSError, ValueError):
@@ -134,14 +186,17 @@ def real(folder):
     """The folder a name really leads to, every link on the way followed.
 
     False where there plainly is no such folder: it is gone, a link leads nowhere, or the
-    system cannot say where its folders really are. None where the system refuses to say.
+    system cannot say where its folders really are. None where the system refuses to say,
+    and where the folder is there under a real name too long for the system to give.
     """
     try:
-        found = Path(folder).resolve(strict=True)
-        return found if os.path.isdir(found) else False
+        found = Path(whole(folder)).resolve(strict=True)
+        return found if os.path.isdir(whole(found)) else False
     except PermissionError:
         return None
     except OSError as error:
+        if error.errno == errno.ENAMETOOLONG:
+            return False if look(folder) is False else None
         return None if error.errno == errno.ELOOP else False
     except (RuntimeError, ValueError):
         return None  # links that lead round in a circle; a name no system takes
@@ -247,7 +302,8 @@ def main():
         agent = hosted_agent()
         hosted = agent is not None
     if agent is None:
-        app = re.sub(r"[^a-z0-9_-]", "", os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").lower())
+        # Only what the log shows is tidied; the app was matched as it stands.
+        app = re.sub(r"[^a-z0-9_-]", "", entrypoint())
         append(log, dict(left_out, note="Not counted: the plugin does not count in this app "
                                         f"(entrypoint: {app[:32] or 'not set'})."))
         return

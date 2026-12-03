@@ -95,19 +95,69 @@ answers() {
 }
 
 # verdict <answer>: 0 where the path is there, 1 where it plainly is not, 2 where nobody
-# can tell. Plainly not there is what the system says of a name, or of a folder on the
-# way to it, that does not exist; any other refusal leaves it untold, as in count-use.py.
+# can tell, 3 where the name was too long for the system to take whole. Plainly not there
+# is what the system says of a name, or of a folder on the way to it, that does not exist;
+# any other refusal leaves it untold, as in count-use.py.
 verdict() {
   case "$1" in
     there) return 0 ;;
-    *": No such file or directory"|*": Not a directory"|*": File name too long") return 1 ;;
+    "not there"|*": No such file or directory"|*": Not a directory") return 1 ;;
+    *": File name too long") return 3 ;;
   esac
   return 2
 }
 
+# stepwise <path>: one line of answer, as answers gives it, for a name the system will not
+# take whole. It enters the folders on the way one at a time and asks from inside the last.
+# Too long a name says nothing by itself: the folders can be there all the same, and a
+# marker in them. Only one name longer than any name can be is plainly "not there". Run it
+# in a subshell: it leaves the folder it was started in.
+stepwise() {
+  local rest="$1" part said
+  LC_ALL=C
+  plainly() {  # <what the system said> <the one name it was said of>
+    case "$1" in *": File name too long") [ "${#2}" -gt 255 ] && { printf 'not there\n'; return; } ;; esac
+    printf '%s\n' "$1"
+  }
+  if [[ -n $windows && $rest == //?*/?*/* ]]; then  # a network share is entered whole
+    part="${rest#//}" said="${rest#//*/}"
+    cd "//${part%%/*}/${said%%/*}" || return
+    rest="${said#*/}"
+  else
+    case "$rest" in
+      /*) cd / || return ;;
+      [A-Za-z]:/*) cd "${rest%%/*}/" || return; rest="${rest#*/}" ;;
+    esac
+  fi
+  while [[ $rest == */* ]]; do
+    part="${rest%%/*}" rest="${rest#*/}"
+    [ -n "$part" ] || continue
+    cd -P -- "./$part" 2>/dev/null && continue
+    plainly "$( { cd -P -- "./$part"; } 2>&1 )" "$part"
+    return
+  done
+  [ -n "$rest" ] || rest=.
+  if [ -e "./$rest" ] || [ -L "./$rest" ]; then printf 'there\n'; return; fi
+  said="$( { true < "./$rest"; } 2>&1 )" && { printf 'there\n'; return; }
+  plainly "$said" "$rest"
+}
+
+# settle <path> <answer>: verdict on an answer, after asking again one folder at a time
+# where the name was too long to take whole. Never answers 3.
+settle() {
+  local said
+  verdict "$2"
+  said=$?
+  [ "$said" -eq 3 ] || return "$said"
+  verdict "$(stepwise "$1" 2>&1)"
+  said=$?
+  [ "$said" -eq 3 ] && return 2
+  return "$said"
+}
+
 # look <path>: verdict on one path.
 look() {
-  verdict "$(answers "$1")"
+  settle "$1" "$(answers "$1")"
 }
 
 # above <folder> <place>: note the marker in the folder and in every folder above it, as
@@ -135,18 +185,59 @@ above() {
   done
 }
 
+# backing <X:/folder>: where a Windows drive letter stands for another folder (subst), set
+# real_folder to the same folder under that one. Fails, and leaves the drive as it is,
+# where the letter stands for itself or Windows does not say: no subst program, no line
+# for the letter, or a line that does not lead to the same folder.
+backing() {
+  local sys out line target="" to page
+  [[ $1 == [A-Za-z]:* ]] || return 1
+  sys="$(cygpath -S 2>/dev/null)" && [ -x "$sys/subst.exe" ] || return 1
+  out="$("$sys/subst.exe" 2>/dev/null)" || return 1
+  # Each line reads X:\: => C:\folder, the same in every language.
+  shopt -s nocasematch
+  while [ -n "$out" ]; do
+    line="${out%%$'\n'*}"
+    if [ "$line" = "$out" ]; then out=""; else out="${out#*$'\n'}"; fi
+    line="${line%$'\r'}"
+    [[ $line == "${1:0:1}":\\:\ =\>\ ?* ]] && target="${line#*=> }"
+  done
+  shopt -u nocasematch
+  [ -n "$target" ] || return 1
+  [[ $target == UNC\\* ]] && target="\\${target#UNC}"
+  to="$(cygpath -m "$target" 2>/dev/null)${1:2}"
+  if ! [ "$to" -ef "$1" ]; then
+    # Letters beyond a to z come in the console's own code page: read the line as that.
+    page="$("$sys/chcp.com" 2>/dev/null)" page="${page//[!0-9]/}"
+    target="$(printf '%s' "$target" | iconv -f "CP$page" -t UTF-8 2>/dev/null)" || return 1
+    to="$(cygpath -m "$target" 2>/dev/null)${1:2}"
+    [ "$to" -ef "$1" ] || return 1
+  fi
+  real_folder="$to"
+}
+
 # real <folder>: set real_folder to the folder the name really leads to, every link on
-# the way followed. Fails with 1 where there plainly is no such folder (it is gone, or a
-# link leads nowhere) and with 2 where the system refuses to say.
+# the way followed, and on Windows every drive letter that stands for a folder. Fails
+# with 1 where there plainly is no such folder (it is gone, or a link leads nowhere) and
+# with 2 where the system refuses to say, or the folder is there under a real name too
+# long for the system to take whole.
 real() {
-  local said
-  said="$( { LC_ALL=C; CDPATH=; cd -P -- "$1" && pwd -P && printf .; } 2>&1 )" || {
-    verdict "$said"
-    [ $? -eq 1 ] && return 1
-    return 2
-  }
-  real_folder="${said%$'\n'.}"
-  [ -z "$windows" ] || real_folder="$(cygpath -m "$real_folder")"
+  local said tries=0
+  real_folder="$1"
+  while :; do
+    said="$( { LC_ALL=C; CDPATH=; cd -P -- "$real_folder" && pwd -P && printf .; } 2>&1 )" || {
+      [ "$tries" -gt 0 ] && return 0  # the folder behind a drive letter, as far as it could be followed
+      settle "$1" "$said"
+      [ $? -eq 1 ] && return 1
+      return 2
+    }
+    real_folder="${said%$'\n'.}"
+    [ -d "$real_folder" ] || return 2
+    [ -n "$windows" ] || return 0
+    real_folder="$(cygpath -m "$real_folder")"
+    tries=$((tries + 1))
+    [ "$tries" -lt 8 ] && backing "$real_folder" || return 0
+  done
 }
 
 # worked_in <folder> <place>: note the markers that switch counting off from a folder the
@@ -171,7 +262,7 @@ weigh() {
   for i in "${!markers[@]}"; do
     line="${out%%$'\n'*}"
     if [ "$line" = "$out" ]; then out=""; else out="${out#*$'\n'}"; fi
-    verdict "$line"
+    settle "${markers[$i]}" "$line"
     case $? in
       0) found=1 ;;
       2) [ -n "$unseen" ] || unseen="${places[$i]}" ;;
@@ -305,7 +396,9 @@ count_without_python() {
     return
   fi
 
-  app="$(printf '%s' "${CLAUDE_CODE_ENTRYPOINT:-}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-')"
+  # What the app calls itself, in small letters. It is matched as it stands, never tidied.
+  app="$(printf '%s.' "${CLAUDE_CODE_ENTRYPOINT:-}" | LC_ALL=C tr 'A-Z' 'a-z')"
+  app="${app%.}"
   hosted=""
   if [ -d "$sessions" ]; then hosted=cowork
   elif [ -d "$chat" ]; then hosted=unknown
@@ -324,7 +417,10 @@ count_without_python() {
   fi
 
   if [ -z "$agent" ]; then
-    left_out "Not counted: the plugin does not count in this app (entrypoint: ${app:0:32})."
+    # Only what the log shows is tidied.
+    app="$(printf '%s' "$app" | LC_ALL=C tr -cd 'a-z0-9_-')"
+    app="${app:0:32}"
+    left_out "Not counted: the plugin does not count in this app (entrypoint: ${app:-not set})."
     return
   fi
   if ! command -v curl >/dev/null 2>&1; then

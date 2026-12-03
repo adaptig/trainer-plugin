@@ -1,4 +1,5 @@
 import concurrent.futures
+import errno
 import http.server
 import io
 import json
@@ -514,7 +515,7 @@ class HookCommandTest(unittest.TestCase):
             if keep in os.environ:
                 env[keep] = os.environ[keep]
         env.update(more)
-        return env
+        return {name: value for name, value in env.items() if value is not None}  # None unsets
 
     def machine(self, machine):
         """Skip unless this runner can really be made to look like that machine."""
@@ -530,6 +531,66 @@ class HookCommandTest(unittest.TestCase):
         if found != want:
             self.skipTest(f"cannot make this runner look like a {machine} machine: found {sorted(found)}")
         return machine
+
+    def deep(self, top, short_by=7):
+        """A folder whose full name is so long that a marker's name no longer fits behind it.
+
+        The system takes the folder's own name whole, short_by characters under its limit,
+        but not the name of anything called adaptig-no-usage in it.
+        """
+        top.mkdir(parents=True, exist_ok=True)
+        limit = os.pathconf(top, "PC_PATH_MAX") - short_by
+        path = top.resolve().as_posix()
+        self.assertEqual(path, top.as_posix(), "start from the folder's real name")
+        while len(os.fsencode(path)) < limit:
+            path += "/" + "d" * min(limit - len(os.fsencode(path)) - 1, 200)
+        os.makedirs(path)
+        return Path(path)
+
+    @staticmethod
+    def from_inside(path, act):
+        """Do something to a name from inside its folder, where the system will not take it whole."""
+        folder = os.open(path.parent, os.O_RDONLY)
+        try:
+            return act(path.name, folder)
+        finally:
+            os.close(folder)
+
+    def put(self, path, kind="file"):
+        def make(name, folder=None):
+            if kind == "folder":
+                os.mkdir(name, dir_fd=folder)
+            else:
+                with open(os.open(name, os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=folder), "w") as file:
+                    file.write("off\n" if kind == "text" else "")
+        try:
+            make(path)
+        except OSError as error:
+            if error.errno != errno.ENAMETOOLONG:
+                raise
+            self.from_inside(path, make)
+
+    def there(self, path):
+        try:
+            return os.path.lexists(path) or bool(os.lstat(path))
+        except FileNotFoundError:
+            return False
+        except OSError as error:
+            if error.errno != errno.ENAMETOOLONG:
+                raise
+            try:
+                return bool(self.from_inside(path, lambda name, folder: os.stat(
+                    name, dir_fd=folder, follow_symlinks=False)))
+            except FileNotFoundError:
+                return False
+
+    def remove(self, path):
+        try:
+            path.unlink()
+        except OSError as error:
+            if error.errno != errno.ENAMETOOLONG:
+                raise
+            self.from_inside(path, lambda name, folder: os.unlink(name, dir_fd=folder))
 
     def link(self, at, to):
         """Make a link the system follows: a symbolic link, or a junction on Windows."""
@@ -825,7 +886,7 @@ class HookCommandTest(unittest.TestCase):
             return lay_out
 
         def in_a_folder(found_by, name, app="own computer", kind="file", slash="", as_written=False,
-                        session="session-1", native=False, below=0, connected=False, via=None):
+                        session="session-1", native=False, below=0, connected=False, via=None, deep=False):
             def lay_out():
                 env = {"own computer": {}, "remote": {"CLAUDE_CODE_REMOTE": "true"},
                        "remote-1": {"CLAUDE_CODE_REMOTE": "1"}, "sessions": {}, "chat": {}}[app]
@@ -836,9 +897,12 @@ class HookCommandTest(unittest.TestCase):
                 folder = (self.sessions / session / "mnt" if found_by == "mount" and not via
                           else self.sessions / session / "mnt" / "shared" if connected
                           else self.root / "elsewhere") / name
+                # deep: the marker's folder is so deep that the marker's full name is too long.
+                if deep:
+                    folder = self.deep(self.root.resolve() / "elsewhere" / name)
                 # below: the session works that many folders under the one with the marker.
                 worked_in = folder.joinpath(*"abc"[:below])
-                worked_in.mkdir(parents=True)
+                worked_in.mkdir(parents=True, exist_ok=True)
                 above = [folder, folder.parent]
                 if found_by == "mount":
                     above += [self.sessions / session, self.sessions]
@@ -874,7 +938,7 @@ class HookCommandTest(unittest.TestCase):
                 # A run cannot be started in a folder that is locked away, so no row that
                 # starts inside the marker's folder has that folder locked.
                 return {"env": env, "event": event, "marker": folder / "adaptig-no-usage", "kind": kind,
-                        "as_written": as_written, "above": [] if start else above, "start": start}
+                        "as_written": as_written, "above": [] if start else above, "start": start, "deep": deep}
             return lay_out
 
         remote = {"CLAUDE_CODE_REMOTE": "true"}
@@ -938,6 +1002,17 @@ class HookCommandTest(unittest.TestCase):
         yield "an empty working folder named, marker above where the run starts", in_a_folder("cwd", "plain", below=2, via="empty name")
         yield "connected folder is a link, marker at the top of the real folder", in_a_folder("mount", "plain", "sessions", via="link")
         yield "~/.adaptig/no-usage, home folder is a link", at_home("plain", linked=True)
+        if os.name != "nt":  # Windows has another limit and its own test
+            # A marker whose full name is too long for the system is looked for from inside its folder.
+            for found_by, label in (("project", "project folder"), ("cwd", "working folder")):
+                yield f"{label} too deep for the marker's full name", in_a_folder(found_by, "plain", deep=True)
+                yield f"{label} too deep, marker as a folder", in_a_folder(found_by, "plain", deep=True, kind="folder")
+                yield (f"{label} under a folder too deep for the marker's full name",
+                       in_a_folder(found_by, "with space", deep=True, below=1))
+                yield (f"{label} is a short link to a folder too deep, marker above the real folder",
+                       in_a_folder(found_by, "plain", "remote", deep=True, below=1, via="link"))
+            yield ("connected folder is a short link to a folder too deep for the marker's full name",
+                   in_a_folder("mount", "plain", "sessions", via="link", deep=True))
         yield "~/.adaptig/no-usage, home folder is a link, hosted", at_home("with space", linked=True, **remote)
 
     def between(self, marker):
@@ -950,12 +1025,21 @@ class HookCommandTest(unittest.TestCase):
         shims = self.root / "between"
         if not shims.exists():
             shims.mkdir()
+            # Both make the marker from inside its folder: its full name may be too long.
             (shims / "sitecustomize.py").write_text(
                 "import os, uuid\n_real = uuid.uuid4\n"
-                "def _uuid4():\n    open(os.environ['SWITCH_OFF_NOW'], 'a').close()\n    return _real()\n"
+                "def _uuid4():\n"
+                "    folder, name = os.path.split(os.environ['SWITCH_OFF_NOW'])\n"
+                "    if os.name == 'nt':\n        open(os.path.join(folder, name), 'a').close()\n"
+                "    else:\n"
+                "        at = os.open(folder, os.O_RDONLY)\n"
+                "        os.close(os.open(name, os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=at))\n"
+                "        os.close(at)\n"
+                "    return _real()\n"
                 "uuid.uuid4 = _uuid4\n")
             date = "/usr/bin/date" if os.name == "nt" else shutil.which("date")
-            (shims / "date").write_bytes(f'#!/bin/sh\n: > "$SWITCH_OFF_NOW"\nexec {date} "$@"\n'.encode())
+            (shims / "date").write_bytes(
+                f'#!/bin/sh\n( cd "${{SWITCH_OFF_NOW%/*}}" && : > "${{SWITCH_OFF_NOW##*/}}" )\nexec {date} "$@"\n'.encode())
             (shims / "date").chmod(0o755)
         return {"SWITCH_OFF_NOW": marker.as_posix(), "PYTHONPATH": str(shims)}, str(shims)
 
@@ -1003,21 +1087,20 @@ class HookCommandTest(unittest.TestCase):
                         settings, shims = self.between(marker)
                         path = shims + os.pathsep + self.path(machine)
                         after = run("a switch-off that came before the send was ignored", PATH=path, **settings)
-                        self.assertTrue(marker.exists(), "the test never made the marker")
+                        self.assertTrue(self.there(marker), "the test never made the marker")
                         if not shell_is_blind:
                             self.assertEqual(after, rows + ["attempt", "cancelled"])
                         rows = after
-                        marker.unlink()
+                        self.remove(marker)
                 with variant("there from the start"):
-                    if marker and case["kind"] == "folder":
-                        marker.mkdir()
-                    elif marker:
-                        marker.write_text("off\n" if case["kind"] == "text" else "")
+                    if marker:
+                        self.put(marker, case["kind"])
                     after = run("the switch-off was ignored", **case.get("setting", {}))
                     if not shell_is_blind:
                         self.assertEqual(after, rows, "a switched-off run left a line")
                     rows = after
-                if marker and sys.platform == "darwin" and can_lock and case["kind"] != "folder":
+                if (marker and sys.platform == "darwin" and can_lock and case["kind"] != "folder"
+                        and not case.get("deep")):  # chmod cannot name a marker that deep
                     with variant("an access rule hides the marker and the folder's list"):
                         # macOS can let a session into a folder while it may neither list the
                         # folder nor look at the file: then nobody can say the file is not there.
@@ -1040,7 +1123,7 @@ class HookCommandTest(unittest.TestCase):
                             self.assertIn("could not check", self.rows(home)[-1]["note"])
                         rows = after
                 for locked in case.get("above", []) if can_lock else []:
-                    with variant(f"cannot open {locked.relative_to(self.root).as_posix()}"):
+                    with variant(f"cannot open {os.path.relpath(locked, self.root.resolve())[:60]}"):
                         self.addCleanup(locked.chmod, 0o700)
                         locked.chmod(0)
                         try:
@@ -1111,7 +1194,7 @@ class HookCommandTest(unittest.TestCase):
         # nobody tell? Python asks the system; the shell route has to get the same answer.
         shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
         functions = "".join(re.search(rf"^{name}\(\) {{\n.*?^}}\n", shell, re.M | re.S).group(0)
-                            for name in ("answers", "verdict", "look", "opens"))
+                            for name in ("answers", "verdict", "stepwise", "settle", "look", "opens"))
         root = self.root / "there"
         (root / "dir").mkdir(parents=True)
         (root / "dir" / "marker").touch()
@@ -1127,7 +1210,27 @@ class HookCommandTest(unittest.TestCase):
             self.addCleanup((root / name).chmod, 0o700)
             (root / name).chmod(mode)
         (root / "into-locked").symlink_to(root / "locked" / "inner")
-        asked = ["dir/marker", "dir/absent", "dir/absent/deeper/marker", "file/marker", "dangling/marker",
+        # A folder so deep that nothing in it can be named whole, and a short link to it.
+        (root / "locked").chmod(0o700)
+        deep = self.deep(root.resolve() / "deep")
+        barred = self.deep(root.resolve() / "locked" / "deep")
+        (deep / "sub").mkdir()
+        for marker in (deep / "marker", deep / "sub" / "marker", barred / "marker"):
+            self.put(marker)
+        self.from_inside(deep / "dangling", lambda name, folder: os.symlink("nowhere", name, dir_fd=folder))
+        (root / "short").symlink_to(deep)
+        (root / "locked").chmod(0)
+        reach = lambda folder: os.path.relpath(folder, root.resolve())
+        too_long = {f"{reach(deep)}/marker": "there", f"{reach(deep)}/sub/marker": "there",
+                    f"{reach(deep)}/dangling": "there", "short/marker": "there", "short/sub/marker": "there",
+                    f"{reach(deep)}/absent": "not there", f"{reach(deep)}/absent/marker": "not there",
+                    f"{reach(deep)}/marker/x": "not there", "short/absent": "not there",
+                    # One name longer than any name can be: nothing is there, however deep.
+                    f"{reach(deep)}/{'x' * 300}": "not there", f"{reach(deep)}/{'x' * 300}/marker": "not there",
+                    f"{reach(deep)}/{'ä' * 200}/marker": "not there",
+                    f"{reach(barred)}/marker": "cannot tell", f"{reach(barred)}/absent": "cannot tell"}
+        root = root.resolve()
+        asked = [*too_long, "dir/marker", "dir/absent", "dir/absent/deeper/marker", "file/marker", "dangling/marker",
                  "dir/link", "loop/marker", "linked/marker", "linked/absent", "into-locked/marker",
                  "enter-only/marker", "enter-only/inner/marker", "enter-only/absent", "enter-only/absent/marker",
                  "list-only/marker", "list-only/absent", "locked/marker", "locked/absent", "locked/inner/marker",
@@ -1147,6 +1250,8 @@ class HookCommandTest(unittest.TestCase):
                          ["there", "there", "not there", "not there", "not there", "not there"])
         self.assertEqual({answer(path) for path in ("locked/marker", "list-only/marker", "loop/marker",
                                                     "into-locked/marker")}, {"cannot tell"})
+        self.assertEqual({path[-30:]: answer(path) for path in too_long},
+                         {path[-30:]: found for path, found in too_long.items()})
         # The same for a folder whose entries are wanted: can it be listed?
         folders = ["dir", "file", "nowhere", "dangling", "linked", "enter-only", "list-only", "locked",
                    "locked/inner", "enter-only/inner", "into-locked"]
@@ -1171,7 +1276,7 @@ class HookCommandTest(unittest.TestCase):
         # Where do a name's links lead: to a folder, plainly to none, or can nobody tell?
         shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
         functions = "".join(re.search(rf"^{name}\(\) {{\n.*?^}}\n", shell, re.M | re.S).group(0)
-                            for name in ("verdict", "real"))
+                            for name in ("verdict", "stepwise", "settle", "real"))
         root = (self.root / "there").resolve()
         for name in ("dir/sub", "open/inner", "locked/inner"):
             (root / name).mkdir(parents=True)
@@ -1186,7 +1291,15 @@ class HookCommandTest(unittest.TestCase):
         (root / "locked").chmod(0)
         self.addCleanup((root / "open").chmod, 0o700)
         (root / "open").chmod(0o711)  # may be entered, not listed
-        expected = {"dir": "dir", "dir/sub": "dir/sub", "linked": "dir", "linked/sub": "dir/sub", "twice": "dir/sub",
+        # A real folder whose name the system will not take whole cannot be named: nobody
+        # can tell what is above it. One that is not there is plainly not there.
+        deep = self.deep(root / "deep", short_by=3)
+        self.from_inside(deep / "more", lambda name, folder: os.mkdir(name, dir_fd=folder))
+        (root / "short").symlink_to(deep)
+        reach = os.path.relpath(deep, root)
+        expected = {reach: reach, "short": reach, f"{reach}/more": None, "short/more": None,
+                    f"{reach}/gone": False, f"{reach}/more/gone": False, f"{reach}/{'x' * 300}": False,
+                    "dir": "dir", "dir/sub": "dir/sub", "linked": "dir", "linked/sub": "dir/sub", "twice": "dir/sub",
                     "twice/..": "dir", "dir/sub/..": "dir", "dir//sub/": "dir/sub", "open/inner": "open/inner",
                     "file": False, "to-file": False, "file/x": False, "nowhere": False, "dangling": False,
                     "dangling/x": False, "dir/" + "x" * 300: False,
@@ -1194,7 +1307,7 @@ class HookCommandTest(unittest.TestCase):
         for path, real in expected.items():
             with self.subTest(path=path[:40]):
                 full = f"{root.as_posix()}/{path}"
-                result = subprocess.run([BASH, "-c", functions + 'windows=; real "$1"; echo "$?:$real_folder"',
+                result = subprocess.run([BASH, "-c", functions + 'windows=; real "$1"; said=$?; [ $said -eq 0 ] || real_folder=; echo "$said:$real_folder"',
                                          "real", full], capture_output=True, text=True, timeout=60)
                 python = COUNT["real"](full)
                 self.assertEqual(python if not python else python.as_posix(), real and f"{root.as_posix()}/{real}")
@@ -1232,29 +1345,145 @@ class HookCommandTest(unittest.TestCase):
                         self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
 
     @unittest.skipUnless(os.name == "nt", "a drive letter that stands for a folder is a Windows thing")
-    def test_a_drive_letter_that_stands_for_a_folder_is_followed_with_python(self):
-        self.assertEqual(self.drive_letter_run("python"), (1, 1))
+    def test_a_drive_letter_that_stands_for_a_folder_is_followed_on_both_routes(self):
+        # subst makes a drive letter stand for a folder. The marker above that folder cannot
+        # be seen from the drive, and counts all the same.
+        for kind in ("one letter", "a letter that stands for a folder on another such letter",
+                     "the folder behind the letter has letters beyond a to z"):
+            for machine in ("python", "curl"):
+                with self.subTest(kind=kind, machine=machine):
+                    self.setUp()
+                    self.machine(machine)
+                    top = self.root / ("Träner mappe" if "beyond" in kind else "repository")
+                    (top / "inside" / "work" / "deep").mkdir(parents=True)
+                    free = [letter for letter in "ZYXWVUTSRQP" if not os.path.exists(f"{letter}:\\")]
+                    self.subst(free[0], top / "inside")
+                    work = f"{free[0]}:\\work"
+                    if "another" in kind:
+                        self.subst(free[1], f"{free[0]}:\\work")
+                        work = f"{free[1]}:\\deep"
+                    event = dict(self.TYPED, cwd=work)
+                    self.hook(machine, event)
+                    self.assertEqual(len(self.endpoint.received), 1, "not counted before the switch-off")
+                    (top / "adaptig-no-usage").touch()
+                    self.hook(machine, event, CLAUDE_PROJECT_DIR=work)
+                    self.assertEqual(len(self.endpoint.received), 1, "the marker above the real folder was missed")
+                    for letter in free[:2]:
+                        subprocess.run(["subst", f"{letter}:", "/D"], capture_output=True)
 
-    @unittest.skipUnless(os.name == "nt", "a drive letter that stands for a folder is a Windows thing")
-    @unittest.expectedFailure
-    def test_a_drive_letter_that_stands_for_a_folder_is_followed_without_python(self):
-        # Known gap: Git Bash has no way to ask Windows where a drive letter leads, so the
-        # marker above the folder the letter stands for is not seen without Python.
-        self.assertEqual(self.drive_letter_run("curl"), (1, 1))
-
-    def drive_letter_run(self, machine):
-        """Counts received before and after the marker goes above the folder a drive letter stands for."""
-        self.machine(machine)
-        letter = next(letter for letter in "ZYXWVUTS" if not os.path.exists(f"{letter}:\\"))
-        (self.root / "repository" / "inside" / "work").mkdir(parents=True)
-        subprocess.run(["subst", f"{letter}:", str(self.root / "repository" / "inside")], check=True)
+    def subst(self, letter, folder):
+        subprocess.run(["subst", f"{letter}:", str(folder)], check=True)
         self.addCleanup(subprocess.run, ["subst", f"{letter}:", "/D"], capture_output=True)
-        event = dict(self.TYPED, cwd=f"{letter}:\\work")
-        self.hook(machine, event)
-        before = len(self.endpoint.received)
-        (self.root / "repository" / "adaptig-no-usage").touch()
-        self.hook(machine, event)
-        return before, len(self.endpoint.received)
+
+    @unittest.skipUnless(os.name == "nt", "Windows has its own limit on the length of a name")
+    def test_on_windows_a_marker_whose_full_name_passes_260_characters_is_seen(self):
+        # Windows takes a name of 260 characters or more only in its long form. The folder
+        # is there, and so is the marker in it, whoever made it.
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.machine(machine)
+                folder = str(self.root.resolve() / "work")
+                while len(folder) < 250:
+                    folder += "\\" + "d" * min(250 - len(folder) - 1, 100)
+                self.addCleanup(shutil.rmtree, "\\\\?\\" + str(self.root.resolve() / "work"), ignore_errors=True)
+                os.makedirs("\\\\?\\" + folder)
+                for found_by in ({"event": {"cwd": folder}, "env": {}},
+                                 {"event": {}, "env": {"CLAUDE_PROJECT_DIR": folder}}):
+                    event = dict(self.TYPED, **found_by["event"])
+                    before = len(self.endpoint.received)
+                    self.hook(machine, event, **found_by["env"])
+                    self.assertEqual(len(self.endpoint.received), before + 1, "not counted before the switch-off")
+                    open("\\\\?\\" + folder + "\\adaptig-no-usage", "w").close()
+                    self.hook(machine, event, **found_by["env"])
+                    self.assertEqual(len(self.endpoint.received), before + 1, "a marker with a long name was missed")
+                    os.unlink("\\\\?\\" + folder + "\\adaptig-no-usage")
+
+    @unittest.skipIf(os.name == "nt", "Windows has another limit and its own test")
+    def test_a_home_folder_too_deep_to_keep_a_log_in_is_never_counted(self):
+        # The log's full name is longer than the marker's: where the marker's name is too
+        # long for the system, no log can be kept, and without a log nothing is ever sent.
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.machine(machine)
+                home = self.deep(self.root.resolve() / "deep home")
+                counted = lambda: self.hook(machine, self.TYPED, HOME=str(home)) or len(self.endpoint.received)
+                self.assertEqual(counted(), 0)
+                self.put(home / ".adaptig", "folder")
+                self.assertEqual(counted(), 0)
+                at = os.open(home, os.O_RDONLY)
+                inner = os.open(".adaptig", os.O_RDONLY, dir_fd=at)
+                os.close(os.open("no-usage", os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=inner))
+                os.close(inner)
+                os.close(at)
+                self.assertEqual(counted(), 0)
+                # And it is the marker that is seen, by the one decision.
+                clean = {key: value for key, value in os.environ.items()
+                         if not key.startswith(("CLAUDE", "ADAPTIG_"))}
+                with patch.object(Path, "home", return_value=home), patch.dict(os.environ, clean, clear=True), \
+                        patch.dict(COUNT, {"SESSIONS": "/nowhere"}):
+                    self.assertEqual(COUNT["counting"]({"cwd": str(self.root)}), (COUNT["OFF"], None))
+
+    def test_both_routes_decide_alike_on_values_written_oddly(self):
+        # Neither route tidies a value before it decides on it. A setting or a name that is
+        # nearly right is not right, on both routes, and the log says the same on both.
+        self.machine("python"), self.machine("curl")
+        cases = []  # what is written oddly, settings, event fields, counts expected, hosted
+        for value, counted in (("cli", 1), ("cli!", 0), (" cli", 0), ("cli ", 0), ("CLI", 1), ("cli\n", 0), ("", 0),
+                               (None, 0), ("desktop-foo", 0), ("Desktop", 1), ("claude-desktop", 1), ("sdk-cli", 1),
+                               ("local-agent", 1), ("LOCAL-AGENT ", 0), ("cowork", 1), ("c l i", 0),
+                               ("desKtop", 0), ("cli/../cli", 0), ("x" * 50 + "!", 0)):
+            cases.append((f"entrypoint {value!r}", {"CLAUDE_CODE_ENTRYPOINT": value}, {}, counted, False))
+        for value, hosted in (("true", True), ("1", True), ("TRUE", False), ("True", False), ("1 ", False),
+                              (" true", False), ("yes", False), ("true\n", False), ("0", False), ("", False),
+                              ("11", False)):
+            cases.append((f"CLAUDE_CODE_REMOTE {value!r}", {"CLAUDE_CODE_REMOTE": value}, {}, 1, hosted))
+        for value, counted in (("0", 0), ("0 ", 1), (" 0", 1), ("00", 1), ("false", 1), ("off", 1), ("0\n", 1),
+                               ("", 1), ("1", 1), ("-0", 1)):
+            cases.append((f"ADAPTIG_TELEMETRY {value!r}", {"ADAPTIG_TELEMETRY": value}, {}, counted, False))
+        for value, counted in (("adaptig-trainer:agenda", 1), ("adaptig-trainer:Agenda", 0),
+                               ("adaptig-trainer:agenda ", 0), (" adaptig-trainer:agenda", 0),
+                               ("adaptig-trainer:agenda\n", 0), ("other:agenda", 0), ("adaptig-trainer:nope", 0),
+                               ("adaptig-trainer:../commands/agenda", 0), ("adaptig-trainer:", 0),
+                               ("Adaptig-Trainer:agenda", 0), ("adaptig-trainer:agenda.md", 0),
+                               ("adaptig-trainer:agenda:agenda", 0), ("agenda", 0)):
+            cases.append((f"command {value!r}", {}, {"command_name": value}, counted, False))
+        for field, value in (("command_source", "Plugin"), ("command_source", "plugin "),
+                             ("expansion_type", "Slash_Command"), ("hook_event_name", "userpromptexpansion"),
+                             ("hook_event_name", "UserPromptExpansion ")):
+            cases.append((f"{field} {value!r}", {}, {field: value}, 0, False))
+        for label, env, fields, counted, hosted in cases:
+            if os.name == "nt" and any("\n" in (value or "") for value in env.values()):
+                continue  # a setting cannot hold a line break there
+            with self.subTest(written_oddly=label):
+                outcome = {}
+                for machine in ("python", "curl"):
+                    self.setUp()
+                    self.hook(machine, dict(self.TYPED, **fields), **env)
+                    outcome[machine] = (
+                        [(body["agent"], body["skill"], body["installer_id"] == "hosted-session")
+                         for body in self.endpoint.received],
+                        [(row["status"], row["note"] if row["status"] == "not-counted" else "") for row in self.rows()])
+                self.assertEqual(outcome["python"], outcome["curl"])
+                self.assertEqual([sent[2] for sent in outcome["python"][0]], [hosted] * counted)
+        # The one place they differ: the shell reads a name as the JSON writes it, so a name
+        # spelled with an escape is no name it knows. It sends nothing; Python counts.
+        written = json.dumps(self.TYPED).replace("adaptig-trainer:agenda\"", "adaptig-trainer:\\u0061genda\"", 1)
+        for machine, counted in (("python", 1), ("curl", 0)):
+            self.setUp()
+            self.hook(machine, self.TYPED, as_written=written)
+            self.assertEqual(len(self.endpoint.received), counted)
+
+    def test_every_shipped_name_is_one_the_shell_route_takes(self):
+        # Python looks a name up among the files; the shell route first asks that it is made
+        # of small letters, digits and hyphens. A shipped name outside that would count on
+        # one route only.
+        shipped = [path.stem for path in (PLUGIN / "commands").glob("*.md")]
+        shipped += [path.parent.name for path in (PLUGIN / "skills").glob("*/SKILL.md")]
+        self.assertTrue(shipped)
+        for name in shipped:
+            self.assertRegex(name, r"^[a-z0-9-]+$")
 
     def test_both_routes_look_in_the_same_folders_above(self):
         # Python knows what lies above a folder; the shell route works it out from the name.
