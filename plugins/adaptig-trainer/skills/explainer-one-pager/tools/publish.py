@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Render a page and put it where THIS user will find it.
 
-Two shapes come out of the same publisher:
+Three shapes come out of the same publisher:
 
   * PDF  (default)  -- the A4 one-pager, gated on being exactly one page.
   * PNG  (--png)    -- a social post at exact pixel size, gated on the headline fitting.
+  * PDF  (--deck)   -- a short client deck, one 16:9 page a slide, gated on every slide
+                       fitting its page.
 
 Works from any folder and on any surface the skill ships to:
 
@@ -22,6 +24,7 @@ Usage:
     publish.py --png --topic "AI for Surgeons" cover.html
     publish.py --png --carousel --topic "..." 1.html 2.html 3.html
     publish.py --png --size 1x1 --topic "..." cover.html        # square instead of 4:5
+    publish.py --deck --topic "Example Ltd" deck.html           # a client deck, 3 to 8 slides
 
 Rendering is headless: no window appears, and nothing is opened for the user afterwards.
 Every line printed is for the agent to relay: SURFACE, FOLDER, SAVED <path>.
@@ -33,10 +36,11 @@ finished file, followed by one MESSAGE line to pass to the trainer as written. T
 carries the brand pack embedded inside it, so the user can open and print it anywhere
 without hunting for a folder of assets — but it is still source, still ungated.
 
-Both shapes are GATED, and a page that fails its gate reaches nobody. A PDF that is not
-exactly one page, and a social page whose headline ran past the type floor, are both
-REJECTED and kept beside the source HTML for inspection; the exit code is 3 and the
-user's folder is untouched. A page that still carries a template slot ({{HEADLINE}}) or
+Every shape is GATED, and a page that fails its gate reaches nobody. A PDF that is not
+exactly one page, a social page whose headline ran past the type floor, and a deck
+whose PDF does not have exactly one page for each slide (a slide with too much on it
+spills onto a second page) are all REJECTED and kept beside the source HTML for
+inspection; the exit code is 3 and the user's folder is untouched. A page that still carries a template slot ({{HEADLINE}}) or
 review wording ("ready for your review", "draft material", "unconfirmed") is REJECTED
 before any rendering: that belongs in the chat reply, never on the page.
 
@@ -73,6 +77,10 @@ VERSION_LABELS = {"sheet": "Sheet", "card": "Card"}
 # Social sizes, in the words a person uses for them. 4:5 is the default everywhere;
 # 1:1 exists only because someone asked for a square.
 SIZES = {"4x5": (1080, 1350), "1x1": (1080, 1080)}
+
+# A client deck is short: fewer than three slides is a one-pager, more than eight is a
+# presentation nobody asked for. Each slide is one <section class="slide"> in the HTML.
+DECK_SLIDES = (3, 8)
 
 WINDOWS_DOWNLOADS_GUID = "{374DE290-123F-4565-9164-39C4925E467B}"
 
@@ -132,6 +140,8 @@ _SESSIONS = Path("/sessions")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _NON_TEXT = re.compile(r"<(script|style)\b.*?</\1\s*>", re.DOTALL | re.IGNORECASE)
 _TAG = re.compile(r"<[^>]+>")
+_SLIDE = re.compile(r"""<section\b[^>]*\bclass\s*=\s*["'](?:[^"']*\s)?slide(?:\s[^"']*)?["']""",
+                    re.IGNORECASE)
 
 
 class BrowserFailed(RuntimeError):
@@ -260,6 +270,12 @@ def page_problems(html: Path) -> list[str]:
         found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))
     return sorted(set(found))
+
+
+def slide_count(html: Path) -> int:
+    """How many slides a deck has: its <section class="slide"> elements, comments aside."""
+    text = _COMMENT.sub(" ", html.read_text(encoding="utf-8", errors="replace"))
+    return len(_SLIDE.findall(text))
 
 
 def slug(text: str) -> str:
@@ -728,6 +744,9 @@ def hand_over_html(pairs: list[tuple[str, str]], args, folder: Path, stamp: str,
     """
     if args.png:
         made, advice = "image", "Open it in your browser and take a screenshot at 1080 pixels wide."
+    elif args.deck:
+        made, advice = "PDF", ("Open it in your browser and choose Print > Save as PDF "
+                               "(margins: None, Background graphics on, no headers and footers).")
     else:
         made, advice = "PDF", ("Open it in your browser and choose Print > Save as PDF "
                                "(A4, no headers and footers).")
@@ -855,7 +874,15 @@ def main() -> int:
                     help="approved local photo referenced by its file URI; repeat for multiple photos")
     ap.add_argument("--carousel", action="store_true",
                     help="the pages are one carousel: number them and stack them into a PDF too")
+    ap.add_argument("--deck", action="store_true",
+                    help="one HTML file is a client deck: print one 16:9 page for each slide")
     args = ap.parse_args()
+
+    if args.deck and (args.png or args.carousel or args.force or args.labels
+                      or len(args.html) != 1):
+        print("! --deck takes one HTML file and no --png, --carousel, --force or --labels: "
+              "a deck is one PDF with one page for each slide", file=sys.stderr)
+        return 1
 
     if args.carousel and not args.png:
         print("! --carousel only applies to --png", file=sys.stderr)
@@ -884,6 +911,8 @@ def main() -> int:
         labels = [f"Carousel-{n}" for n in range(1, len(args.html) + 1)]
     elif args.png:
         labels = ["Post"] * len(args.html)
+    elif args.deck:
+        labels = ["Deck"]
     else:
         labels = ["Sheet", "Card"]
 
@@ -899,6 +928,13 @@ def main() -> int:
                 print(f"REJECTED {html}  (still carries {', '.join(found)} — fill or remove "
                       f"every slot, and keep review status and gaps for the chat reply; "
                       f"nothing was delivered)")
+        return 3
+
+    slides = slide_count(Path(args.html[0])) if args.deck else 0
+    if args.deck and not DECK_SLIDES[0] <= slides <= DECK_SLIDES[1]:
+        print(f"REJECTED {args.html[0]}  ({slides} slides; a client deck is "
+              f"{DECK_SLIDES[0]} to {DECK_SLIDES[1]} slides, each one "
+              f'<section class="slide"> — cut or merge slides; nothing was delivered)')
         return 3
 
     sources = [Path(path) for path in args.html]
@@ -939,7 +975,10 @@ def main() -> int:
 
     # Render to a scratch file and GATE on the page count before anything reaches the
     # user's folder. A two-page "one-pager" must never land in Downloads, and the agent
-    # must never have to delete a failed attempt out of the user's own files.
+    # must never have to delete a failed attempt out of the user's own files. A deck is
+    # gated the same way on one page for each slide: a slide that holds too much spills
+    # onto a second page, and the count gives it away.
+    expected = slides if args.deck else 1
     bad = 0
     deadline = time.monotonic() + TOTAL_SECONDS
     pairs = list(zip(args.html, labels))
@@ -957,20 +996,27 @@ def main() -> int:
                     failed = str(error)
                 if failed is None:
                     pages = page_count(tmp_pdf)
-                    if pages != 1:
+                    if pages != expected:
                         bad += 1
                         source = Path(html).resolve()
                         kept = target_path(source.parent, source.stem, label, stamp,
                                            suffix=".rejected.pdf")
                         shutil.copy2(tmp_pdf, kept)
-                        print(f"REJECTED {kept}  ({pages}pp, expected 1 — nothing was "
-                              f"delivered; cut content, do not shrink the type, then run again)")
+                        if args.deck:
+                            print(f"REJECTED {kept}  ({pages}pp for {slides} slides — a slide "
+                                  f"holds too much and ran onto a second page; nothing was "
+                                  f"delivered; cut words on that slide, do not shrink the "
+                                  f"type, then run again)")
+                        else:
+                            print(f"REJECTED {kept}  ({pages}pp, expected 1 — nothing was "
+                                  f"delivered; cut content, do not shrink the type, then run again)")
                         continue
                     pdf = target_path(folder, args.topic, label, stamp)
                     shutil.copy2(tmp_pdf, pdf)
         if failed is not None:
             return hand_over_html(pairs[index:], args, folder, stamp, failed)
-        print(f"SAVED {pdf}  ({pages}pp, {pdf.stat().st_size // 1024} KB)")
+        what = f"{slides} slides, one page each" if args.deck else f"{pages}pp"
+        print(f"SAVED {pdf}  ({what}, {pdf.stat().st_size // 1024} KB)")
 
     print(f"BROWSER {Path(browsers[0]).name}")
     return 3 if bad else 0

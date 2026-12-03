@@ -83,7 +83,7 @@ skill in this plugin:
 - A first call went well: offer step 3 to work out the trainer’s fee if they haven’t
   set it, or step 4 to draft the proposal at their fee if no proposal exists yet.
 - The client wants to show colleagues: "Want a one-page summary they can forward?"
-- A meeting is booked: "Want three to five slides for it?"
+- The proposal will be shown in a meeting: "Want a short client deck for it?" (`client-presentation`)
 
 Otherwise stop.
 

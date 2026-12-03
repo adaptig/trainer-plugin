@@ -1,0 +1,19 @@
+---
+description: After the proposal. A short client deck in Adaptig's brand, tailored to this client from your call notes and your proposal, to show in the meeting or send afterwards.
+argument-hint: "[the client and the meeting, with your notes card or your proposal]"
+---
+
+The trainer wants a deck for one client. What they gave you: $ARGUMENTS
+
+Use the `adaptig-trainer:client-presentation` skill to make a short deck for this client: usually six slides, never more than eight.
+
+- **Start from what exists.** Build it from the notes card of the discovery call (step 2) and the proposal (step 4) in this conversation, and from the trainer's saved details. Ask once for the notes or the proposal only when you have neither.
+- **Tailored, not generic.** Every slide carries something this client said or agreed, and the problem is in their own words. Never invent a fact, a number, a quote or a result.
+- **Slide text first.** Give every slide in the chat first: its title, the lines on it and one line to say. Then make the file: a checked PDF in the brand with one page for each slide, or the HTML when no browser works.
+- **Price.** The proposal carries the price. Add a price slide only when the trainer asks for one, with only the price in the proposal, as it is written there, and never an Adaptig fee.
+- **What comes next.** Unless the trainer says to leave it out, one slide shows where this leads: Shift for a small group of champions and Shape for the leadership team, marked as not part of this offer (the `next-programme.md` reference in the `warm-outreach` skill). Leave out a programme the client already has or declined.
+- **PowerPoint.** When the trainer needs a file they can edit, follow the skill's PowerPoint section. Never call the PDF a PowerPoint.
+- **Language.** The client's language (the `languages.md` reference the skill links to).
+- **Not a deck.** A flyer, a handout or a one-page summary is the `adaptig-trainer:explainer-one-pager` skill. Say so and make that instead.
+
+The trainer presents and sends; you only make the deck. End with: "Once they say yes: the service agreement, `/adaptig-trainer:contract`, then the agenda they read before the day: `/adaptig-trainer:agenda`".

@@ -15,6 +15,8 @@ actual visual client leave-behind or workshop handout. Use the independent publi
 a verified one-page A4 PDF, or the companion workshop-pack renderer for a matched HTML
 collection. Commercial offers belong in the bundled `workshop-proposal` workflow and the
 trainer's current approved commercial process; an explainer is not a price offer.
+Slides for a client meeting belong in the bundled `client-presentation` skill, which
+uses this skill's brand pack and publisher.
 
 ## Pre-workshop agenda
 

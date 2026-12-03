@@ -51,6 +51,29 @@ def run(draft, output):
     export("Spark Workshop Montréal", agenda, ("--labels", "Agenda"))
     assert PUB["page_count"](max(output.glob("Spark-Workshop-*-Agenda*.pdf"), key=lambda p: p.stat().st_mtime_ns)) == 1
 
+    deck_source = PUBLISHER.parents[2] / "client-presentation/assets/deck.html"
+
+    def deck(path, text):
+        source = re.sub(r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else text,
+                        deck_source.read_text(encoding="utf-8"))
+        path.write_text(source, encoding="utf-8")
+        return path
+
+    good = deck(draft / "Client deck.html", "Check the facts")
+    export("Example client", good, ("--deck",))
+    saved = max(output.glob("Example-client-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)
+    assert PUB["page_count"](saved) == PUB["slide_count"](good) == 6
+
+    # A slide that holds too much runs onto a second page, and the deck reaches nobody.
+    full = deck(draft / "Full deck.html", "Too many words for one slide. " * 40)
+    result = subprocess.run(
+        [sys.executable, str(PUBLISHER), "--deck", "--topic", "Full deck", "--out", str(output),
+         str(full)], capture_output=True, encoding="utf-8", timeout=80,
+    )
+    print(result.stdout, end="")
+    assert result.returncode == 3 and "REJECTED" in result.stdout, (result.returncode, result.stderr)
+    assert not list(output.glob("Full-deck-Deck*"))
+
     slots = {
         "LANG": "en", "TITLE": "Check AI output", "KICKER": "From the workshop",
         "HEADLINE": "Check before you share", "SUBLINE": "One habit from a Spark workshop.",

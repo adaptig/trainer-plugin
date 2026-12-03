@@ -2630,7 +2630,7 @@ class ChatGPTPackagingTest(unittest.TestCase):
     def test_every_command_has_a_step_skill_in_sync(self):
         build = runpy.run_path(str(self.ROOT / "tools/build_steps.py"))
         commands = sorted((PLUGIN / "commands").glob("*.md"))
-        self.assertEqual(len(commands), 10)
+        self.assertEqual(len(commands), 11)
         self.assertEqual(sorted(path.name for path in self.STEPS.iterdir()),
                          [command.stem for command in commands])
         for command in commands:
@@ -2978,6 +2978,172 @@ class OwnCostsTest(unittest.TestCase):
                        "never goes into anything a client reads"):
             with self.subTest(command=needed):
                 self.assertIn(needed, command)
+
+
+class ClientDeckTest(unittest.TestCase):
+    """A trainer gets a short client deck in the brand, as a checked PDF with one page a slide."""
+
+    SKILL = PLUGIN / "skills/client-presentation/SKILL.md"
+    SPINE = PLUGIN / "skills/client-presentation/references/deck-spine.md"
+    TEMPLATE = PLUGIN / "skills/client-presentation/assets/deck.html"
+    COMMAND = PLUGIN / "commands/client-deck.md"
+    BRAND = PLUGIN / "skills/explainer-one-pager/adaptig-brand"
+    PDF = b"%PDF-1.4\n1 0 obj << /Type /Pages /Count {n} >> endobj\n%%EOF\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.out = self.root / "out"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def deck(self, slides):
+        """A filled copy of the template, cut down or padded to `slides` slides."""
+        import re
+        text = re.sub(r"<!--.*?-->", "", self.TEMPLATE.read_text(encoding="utf-8"), flags=re.DOTALL)
+        text = re.sub(r"\{\{\w+\}\}", "Checked text", text)
+        head, *sections = re.split(r"(?=<section\b)", text)
+        tail = sections[-1].split("</section>", 1)[1]
+        sections[-1] = sections[-1].split("</section>", 1)[0] + "</section>"
+        sections = (sections * 4)[:slides]
+        page = self.root / "deck.html"
+        page.write_text(head + "\n".join(sections) + tail, encoding="utf-8")
+        return page
+
+    def publish(self, page, pages=None, browsers=("browser",)):
+        """Run the publisher on a deck, with the browser replaced by a PDF of `pages` pages."""
+        def render(found, html, pdf, deadline):
+            pdf.write_bytes(self.PDF.replace(b"{n}", str(pages).encode()))
+            return found[0]
+        argv = ["publish.py", "--deck", "--topic", "Example client", "--out", str(self.out), str(page)]
+        with patch.dict(PUB, {"find_browsers": lambda: list(browsers), "render_any": render}), \
+                patch.object(sys, "argv", argv), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as report:
+            return PUB["main"](), report.getvalue()
+
+    def test_the_template_uses_the_bundled_brand_kit_and_carries_no_second_copy(self):
+        import re
+        self.assertTrue(self.TEMPLATE.is_file(), "the deck template is missing")
+        template = self.TEMPLATE.read_text(encoding="utf-8")
+        references = re.findall(r"""(?:href=|src=|url\()["']\.\./adaptig-brand/([^"']+)["']""", template)
+        for needed in ("fonts/fonts.css", "tokens.css", "logo/adaptig-wordmark.png"):
+            self.assertIn(needed, references)
+        self.assertTrue(any(ref.startswith("shapes/") for ref in references))
+        for reference in references:
+            with self.subTest(asset=reference):
+                self.assertTrue((self.BRAND / reference).is_file())
+        kit = {".woff2", ".woff", ".ttf", ".otf", ".png", ".jpg", ".svg"}
+        own = [path.name for path in self.SKILL.parent.rglob("*") if path.suffix.lower() in kit]
+        self.assertEqual(own, [], "the deck must use the bundled kit, not a second copy")
+        palette = {"#f9f5ea", "#212124", "#fa5929", "#0a66db", "#30966b", "#abc9f5"}
+        screen_only = {"#d9d4c7"}  # the surround of the one-pager, never printed
+        self.assertLessEqual(set(re.findall(r"#[0-9a-f]{6}\b", template.lower())),
+                             palette | screen_only)
+        self.assertIn("size: 1280px 720px", template)
+        self.assertEqual(PUB["slide_count"](self.TEMPLATE), 6)
+
+    def test_a_filled_template_passes_the_publishers_checks(self):
+        page = self.deck(6)
+        self.assertEqual(PUB["page_problems"](page), [])
+        self.assertEqual(PUB["slide_count"](page), 6)
+        packed = PUB["inline_pack"](page)
+        self.assertIn("data:font/woff2;base64,", packed)
+        self.assertIn("data:image/png;base64,", packed)
+        self.assertNotIn("../adaptig-brand/", packed)
+        self.assertIn("{{CLIENT}}", PUB["page_problems"](self.TEMPLATE))
+
+    def test_a_deck_is_saved_only_with_one_page_for_each_slide(self):
+        page = self.deck(5)
+        code, report = self.publish(page, pages=5)
+        self.assertEqual(code, 0, report)
+        (saved,) = self.out.glob("Example-client-Deck-*.pdf")
+        self.assertIn(f"SAVED {saved}", report)
+        self.assertIn("5 slides", report)
+        code, report = self.publish(page, pages=6)
+        self.assertEqual(code, 3, report)
+        self.assertIn("REJECTED", report)
+        self.assertIn("6pp for 5 slides", report)
+        self.assertEqual(len(list(self.out.glob("*.pdf"))), 1, "a rejected deck reached the folder")
+
+    def test_a_deck_outside_three_to_eight_slides_is_rejected_before_rendering(self):
+        for slides in (2, 9):
+            with self.subTest(slides=slides):
+                result = subprocess.run(
+                    [sys.executable, str(PUBLISHER), "--deck", "--topic", "Example client",
+                     "--out", str(self.out), str(self.deck(slides))],
+                    capture_output=True, encoding="utf-8")
+                self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+                self.assertIn("REJECTED", result.stdout)
+                self.assertIn("3 to 8 slides", result.stdout)
+                self.assertFalse(self.out.exists())
+
+    def test_a_deck_with_a_slot_left_in_it_reaches_nobody(self):
+        page = self.deck(4)
+        page.write_text(page.read_text(encoding="utf-8").replace("Checked text", "{{NEXT_STEP}}", 1),
+                        encoding="utf-8")
+        code, report = self.publish(page, pages=4)
+        self.assertEqual(code, 3)
+        self.assertIn("{{NEXT_STEP}}", report)
+        self.assertFalse(self.out.exists())
+
+    def test_without_a_browser_the_deck_is_handed_over_as_html(self):
+        code, report = self.publish(self.deck(4), browsers=())
+        self.assertEqual(code, 2)
+        self.assertIn("FALLBACK", report)
+        self.assertIn("MESSAGE The PDF could not be made", report)
+        self.assertIn("Background graphics", report)
+        self.assertEqual(list(self.out.glob("*.pdf")), [])
+        html = next(self.out.glob("Example-client-Deck-*.html")).read_text(encoding="utf-8")
+        self.assertIn("data:font/woff2;base64,", html)
+
+    def test_deck_is_its_own_shape(self):
+        for extra in (["--png"], ["--force"], ["--labels", "sheet,card"]):
+            with self.subTest(flags=extra):
+                result = subprocess.run(
+                    [sys.executable, str(PUBLISHER), "--deck", *extra, "--topic", "Example",
+                     "--out", str(self.out), str(self.deck(4)), str(self.deck(4))],
+                    capture_output=True, encoding="utf-8")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertFalse(self.out.exists())
+
+    def test_the_skill_keeps_the_price_and_fact_rules(self):
+        self.assertTrue(self.SKILL.is_file(), "client-presentation/SKILL.md is missing")
+        self.assertTrue(self.SKILL.read_text(encoding="utf-8").startswith(
+            '---\nname: "client-presentation"\n'))
+        skill = self.flat(self.SKILL)
+        for rule in ("notes card", "proposal", "assets/deck.html", "references/deck-spine.md",
+                     "../explainer-one-pager/tools/publish.py", "--deck",
+                     "Slide text first", "PowerPoint", "No Adaptig fee",
+                     "only the price in the proposal", "Never invent",
+                     "`explainer-one-pager`", "Drafts and files only",
+                     "programme-formats.md", "trainer-details.md", "languages.md",
+                     "`brand-voice`", "`branding-guidelines`"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, skill)
+        spine = self.flat(self.SPINE)
+        for slide in ("What we heard", "What your people will be able to do",
+                      "How the workshop runs", "Where this leads", "Next step"):
+            with self.subTest(slide=slide):
+                self.assertIn(slide, spine)
+
+    def test_the_command_and_the_steps_point_to_it(self):
+        self.assertTrue(self.COMMAND.is_file(), "client-deck.md is missing")
+        command = self.flat(self.COMMAND)
+        for needed in ("adaptig-trainer:client-presentation", "notes card", "proposal",
+                       "adaptig-trainer:explainer-one-pager",
+                       "never an Adaptig fee", "`/adaptig-trainer:contract`"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+        self.assertIn("`/adaptig-trainer:client-deck`", self.flat(PLUGIN / "commands/proposal.md"))
+        self.assertIn("`/adaptig-trainer:client-deck`",
+                      (PLUGIN / "commands/start.md").read_text(encoding="utf-8"))
+        self.assertIn("`/adaptig-trainer:client-deck`",
+                      (PLUGIN.parents[1] / "README.md").read_text(encoding="utf-8"))
+        build = runpy.run_path(str(PLUGIN.parents[1] / "tools/build_m365.py"))
+        self.assertEqual(build["FOLD"].get("client-deck"), "client-presentation")
 
 
 if __name__ == "__main__":

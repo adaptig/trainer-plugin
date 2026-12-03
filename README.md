@@ -52,7 +52,7 @@ the free Copilot Chat cannot add plugins.
 3. Say “Show me the eight steps”.
 
 Microsoft 365 Copilot has no slash commands either: you ask in plain words, as in
-ChatGPT. It writes the messages, plans, proposals and contract in the chat. This
+ChatGPT. It writes the messages, plans, proposals, slide text and contract in the chat. This
 package leaves out the LinkedIn image layouts and the font files, to stay within
 Microsoft's limit of 20 files per skill. If **Upload** is missing, ask your
 company's Microsoft 365 admin. For a new version, download the ZIP
@@ -88,13 +88,14 @@ folder explicitly if it cannot be identified from the source file.
 | 2 | `/adaptig-trainer:discovery-call` | Before the first call, a short brief on the company, the questions to ask and a reminder to record it; afterwards a recap of the call, a follow-up email to check and send, and a notes card the later steps work from |
 | 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table. Give your own costs (co-facilitators, travel, venue, materials, your hours) and it shows what is left after them, and per hour |
 | 4 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
+| | `/adaptig-trainer:client-deck` | To present the proposal: a short deck in Adaptig's brand, made for this client from your call notes and proposal, as a PDF with one page a slide and as slide text to paste into your own slides |
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
 | 5 | `/adaptig-trainer:agenda` | A one-page agenda the client reads before the workshop |
 | 6 | `/adaptig-trainer:prep-workshop` | A quick timed plan first, then exercises from the client's own work, participant sheets and facilitator notes |
 | 7 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
 | 8 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-In ChatGPT and Microsoft 365 Copilot the same ten are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
+In ChatGPT and Microsoft 365 Copilot the same eleven are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the client deck”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
 
 New to the plugin? Type `/adaptig-trainer:start` to see the eight steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
@@ -113,6 +114,14 @@ You get what the client needs, which programmes came up, any price that was said
 (quoted as it was said, never changed), the open questions, the next steps with who
 does what by when, and a follow-up email in your own voice. You send the email; the
 plugin sends nothing.
+
+**The client deck.** `/adaptig-trainer:client-deck` makes a short deck for one client,
+usually six slides: what you heard from them, what their people will be able to do, how
+the workshop runs, where it leads and the next step. It uses the fonts, colours, logo
+and shapes that come with the plugin. You get the slide text in the chat and a PDF
+with one page for each slide. For PowerPoint, paste the slide text into your own file,
+or ask for a PowerPoint in an app that can make one. The price stays in the proposal
+unless you ask for a price slide. For a flyer or a handout, ask for a one-pager.
 
 **The contract.** `/adaptig-trainer:contract` fills Adaptig's service agreement template
 from your proposal and your call notes and lists what is still missing. It is a template,

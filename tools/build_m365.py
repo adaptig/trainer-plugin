@@ -51,6 +51,7 @@ LEAVE_OUT = {
 # within 20 skills. Step name: skill name. A step belongs here only when its command
 # does nothing but start that skill; each skill takes one step at most.
 FOLD = {
+    "client-deck": "client-presentation",
     "contract": "workshop-contract",
     "feedback": "trainer-feedback",
 }

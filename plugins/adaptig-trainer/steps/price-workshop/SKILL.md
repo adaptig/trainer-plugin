@@ -7,9 +7,9 @@ description: Step 3 of 8. Price a workshop. See what you pay Adaptig for the sea
 
 **This step is running in ChatGPT, Codex or Microsoft 365 Copilot.** Slash commands do
 not exist here: each step is a skill of this plugin with the same name (`start`, `win-client`,
-`discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
-`share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
-quotation marks to type. Where the text says Claude, Cowork or Code, it means the
+`discovery-call`, `price-workshop`, `proposal`, `client-deck`, `contract`, `agenda`,
+`prep-workshop`, `share-workshop`, `feedback`). When you tell the trainer what to do next, give
+them the words in quotation marks to type. Where the text says Claude, Cowork or Code, it means the
 assistant and app the trainer is using now. Make a file only when this app has the
 tools for it; otherwise give the text in the chat.
 

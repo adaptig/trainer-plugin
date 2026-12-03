@@ -16,6 +16,6 @@ Use the `adaptig-trainer:workshop-proposal` skill to turn their notes into a fin
 
 If they give you an earlier proposal with changes, revise it and open with what changed.
 
-When it is done, give the trainer the proposal, anything they still need to fill in, and the next step: "Once they say yes: the service agreement, `/adaptig-trainer:contract`, then step 5, the agenda they read before the day: `/adaptig-trainer:agenda`".
+When it is done, give the trainer the proposal, anything they still need to fill in, and the next step: "To present it in a meeting: the client deck, `/adaptig-trainer:client-deck`. Once they say yes: the service agreement, `/adaptig-trainer:contract`, then step 5, the agenda they read before the day: `/adaptig-trainer:agenda`".
 
 A contract is its own command. If they ask for one, point to `/adaptig-trainer:contract`; do not write contract terms into the proposal.
