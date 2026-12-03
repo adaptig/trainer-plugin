@@ -124,7 +124,10 @@ proposal within 48 hours. Never quote Adaptig's fee or another trainer's fee.
 ## After the call: the recap
 
 When the trainer pastes or attaches the transcript, or their own notes, give a recap
-first, in the chat. The notes card comes after it.
+first, in the chat. The notes card comes after it. This is the default whenever a
+transcript or notes arrive without another request: the recap, the follow-up email
+draft and the notes card, in one reply. Give the card alone only when the trainer asks
+for only the card.
 
 | Part | What goes in it |
 |---|---|

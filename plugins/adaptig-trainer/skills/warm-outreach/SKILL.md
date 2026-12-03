@@ -28,8 +28,8 @@ For the first call with a client, read [discovery-call.md](references/discovery-
 | "Ask for an introduction" | **Introduction request.** Who they would like to meet and why, plus two forwardable sentences the contact can pass on unchanged. |
 | "Research this company before my call", "what should I know about them?" | **Prospect brief.** Before the first call, from [discovery-call.md](references/discovery-call.md): what the company does, its size, its sector, the AI tools it already uses, recent news, which programme fits and why, and questions to ask. Every fact with its source and date, "not found" where nothing was found, public information only. It feeds the call plan. |
 | "Prepare my discovery call", "I have a first call with a client" | **Call plan.** On one screen, from [discovery-call.md](references/discovery-call.md): the opening line, six to eight questions in order, what to listen for, what to find out before hanging up, and the close with a date. Always with the reminder to ask before recording, to record on a yes, and to take notes either way. |
-| "Recap my call", "what did we discuss?", a pasted transcript | **Call recap.** From [discovery-call.md](references/discovery-call.md), only from the transcript or notes: what the client needs, the programmes that came up, each price said on the call quoted word for word (never added, converted or corrected), open questions, next steps with who and by when, and a follow-up email draft in the trainer's voice. Then the notes card. |
-| "Here are my call notes", a pasted transcript | **Notes card.** The card that page describes, from the notes alone, with what is missing listed as questions to send. Tell the trainer to paste it into the later steps. |
+| "Recap my call", "what did we discuss?", "here are my call notes", or a pasted transcript or call notes with no other request | **Call recap, the default after a call.** From [discovery-call.md](references/discovery-call.md), only from the transcript or notes: what the client needs, the programmes that came up, each price said on the call quoted word for word (never added, converted or corrected), open questions, next steps with who and by when, and a follow-up email draft in the trainer's voice. Then the notes card, in the same reply. |
+| "Only the notes card", "just the card", "turn my call notes into a card" | **Notes card alone.** Only when the trainer asks for the card alone. The card that page describes, from the notes or the transcript, with what is missing listed as questions to send. Tell the trainer to paste it into the later steps. |
 | "Follow up after my call" | **Next-day follow-up.** What the client said matters to them, in their words; what was agreed; one useful thing (an answer, an example, a one-page summary); the next step with a date. |
 | "They went quiet", "chase the proposal" | **Useful nudge.** Something tied to the last conversation, and an easy way to say it is no longer a priority. Never "just checking in". |
 | "Ask for a referral" | **Referral ask.** Sent right after a good workshop: thanks, one real moment from the session, and who else in their world has the same problem. |
@@ -62,6 +62,12 @@ broadcast; say so and personalise it.
   first message, with the note that cold messages are rarely answered.
 - **No number, claim or client name** unless the trainer supplied it or it comes from
   current approved Adaptig material. A named client needs that client's written yes.
+- **A client's survey results and call stay with that client.** A score or a comment
+  from a client's survey, and what a client said on a discovery call, go into a message
+  to anyone outside that client only when the trainer says the client agreed, and never
+  with a participant's name. In a message to the client itself, a score has its number
+  of answers and no participant is named or singled out by what they answered, as
+  [next-programme.md](references/next-programme.md) says.
 - **The journey, lightly.** When the conversation is already about training, mention that
   a first workshop is usually the start of a longer path. Do not unload the whole
   catalogue into a first message.

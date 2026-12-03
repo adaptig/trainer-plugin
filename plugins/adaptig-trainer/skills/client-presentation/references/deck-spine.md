@@ -40,8 +40,10 @@ A deck for a first meeting uses slides 1, 2, 4, 5 and 6.
 - The prospect brief of step 2 is enough to build it; call notes are not needed.
 - Slide 2 holds only what the trainer knows, or what the prospect brief found with a
   source. Title it as something to check with them, such as "What I understand so far".
-  What is not known yet is written as a question to ask in the meeting, never as a
-  fact, and nothing the brief marked "not found" is filled in.
+  What is not known yet is written on the slide as a question to the client, for them
+  to answer in the meeting ("Who would take part?"), never as a fact, and nothing the
+  brief marked "not found" is filled in. A note or a question for the trainer stays in
+  the chat.
 - Slide 4 shows how the standard programme runs, from
   [programme-formats.md](../../brand-voice/references/programme-formats.md), and says
   that the plan for this client follows the call.

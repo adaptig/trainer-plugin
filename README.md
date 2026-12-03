@@ -111,10 +111,11 @@ reminds you to ask whether you may record it. Keep the recording and your notes:
 price, the proposal, the agenda and the workshop plan are built from them.
 
 **The recap after the call.** Paste or attach the transcript, or your notes, into step 2.
-You get what the client needs, which programmes came up, any price that was said
-(quoted as it was said, never changed), the open questions, the next steps with who
-does what by when, and a follow-up email in your own voice. You send the email; the
-plugin sends nothing.
+You get the recap, the follow-up email and the notes card in one reply; ask for only the
+card when that is all you want. The recap holds what the client needs, which programmes
+came up, any price that was said (quoted as it was said, never changed), the open
+questions and the next steps with who does what by when. The email is in your own
+voice. You send it; the plugin sends nothing.
 
 **The client deck.** Step 5, `/adaptig-trainer:client-deck`, makes a short deck for one client,
 usually six slides: what you heard from them, what their people will be able to do, how
@@ -124,17 +125,20 @@ with one page for each slide. For PowerPoint, paste the slide text into your own
 or ask for a PowerPoint in an app that can make one. The price stays in the proposal
 unless you ask for a price slide. Before a first meeting, with no call notes or
 proposal yet, the brief on the company from step 2 is enough: that deck shows only
-facts with a source and puts what you do not know yet as questions. For a flyer or a
-handout, ask for a one-pager.
+facts with a source and puts what you do not know yet on the slide as questions for
+the client. For a flyer or a handout, ask for a one-pager.
 
 **The client report.** After a workshop, paste or attach your survey results into
 step 8, `/adaptig-trainer:client-report`, for one workshop or for several with the same client.
 You get a one-page report for the client: how many responses there were, the scores, what
 participants said, what they will do next and one recommendation. Every score has its
 number of answers beside it, a small group is called small, and no participant is
-named. No number is invented: what your results do not show is left out. You also get
-a private note, in the chat only, on the natural next step with this client. Read every
-response yourself before you send the report.
+named. It says "responses", and gives a number of people or a response rate only when
+you give the number of participants and confirm that each person answered once. It
+quotes nobody from a workshop with fewer than five responses unless they agreed. No
+number is invented: what your results do not show is left out. You also get a private
+note, in the chat only, on the natural next step with this client. Read every response
+yourself before you send the report.
 
 **The contract.** `/adaptig-trainer:contract` fills Adaptig's service agreement template
 from your proposal and your call notes and lists what is still missing. It is a template,

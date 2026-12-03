@@ -37,8 +37,8 @@ Only what the trainer gives you in this conversation:
 1. **The results**: the export from the survey tool, a spreadsheet, a PDF of results, or
    pasted answers. For several workshops, one set for each. If the export shows only
    some of the comments, ask for all of them.
-2. **The number of participants** in each workshop, for the response rate. Ask once when
-   it is missing.
+2. **The number of participants** in each workshop, and whether each person could answer
+   only once, for the response rate. Ask once for what is missing.
 3. **The workshop**: the client, the programme, the date and who it was for, from the
    conversation, the proposal or the agenda.
 4. **The trainer's details** for the footer, from
@@ -54,8 +54,9 @@ profile or in any other file.
 
 1. **Take out the columns that identify a person** before anything else: names, email
    addresses, phone numbers, staff numbers. They are not needed for a report.
-2. **Count the responses.** One row or one form is one response. Count them yourself and
-   compare with the total the export gives. When the two differ, say so and ask.
+2. **Count the responses.** One row or one form is one response, not one person: a
+   survey that can be answered twice gives two rows for one person. Count them yourself
+   and compare with the total the export gives. When the two differ, say so and ask.
 3. **Count the answers to each question.** A blank answer is not a zero. It is left out,
    so a question can have fewer answers than the survey has responses.
 4. **Note the scale** of every scored question ("1 to 5", "0 to 10", "yes or no") and
@@ -78,18 +79,24 @@ profile or in any other file.
 - **Scores as the results give them.** An average the export already shows is used as it
   is. An average you calculate has one decimal and its scale. Where a count says it
   better, use the count: "12 of 14 said yes".
-- **A response rate only when** the trainer gave the number of participants: "14 of 16
-  participants answered (88%)", with both numbers. Without it, give the number of
-  responses and no rate.
-- **Responses are not people.** One form is one response. With several workshops for
-  the same group, the same person may have answered after each one, so the forms added
-  together are not a number of people: call the total "responses" ("20 responses
-  across two workshops"). Write "people answered" for one workshop. For several, write
-  it only when the trainer confirms that nobody is counted twice, or the results let
-  you count each person once.
+- **Responses are not people.** One form is one response, and the same person can fill
+  in a survey twice. So the word is "responses" everywhere: in the chat, at the top of
+  the page and in "About these results" ("14 responses"). Write "people answered" or
+  "participants answered" only when the trainer confirms one answer per person. The
+  results alone do not show it. With several workshops for the same group, the same
+  person may have answered after each one, so the forms added together are not a number
+  of people either: call the total "responses" ("20 responses across two workshops"),
+  and write a number of people for all of them only when the trainer confirms that
+  nobody is counted twice.
+- **A response rate only when** the trainer gave the number of participants and
+  confirmed one answer per person: "14 of 16 participants answered (88%)", with both
+  numbers. Without both, give the number of responses and no rate.
+- **Never a rate over 100%.** More responses than participants means that someone
+  answered twice or that a number is wrong. Show no rate, say what you found and ask.
 - **A response rate for each workshop.** With several workshops, each one gets its own
-  rate, from its own responses and its own participants. No rate for all the workshops
-  together: adding them up counts the same people more than once.
+  rate, from its own responses and its own participants, under the same two
+  conditions. No rate for all the workshops together: adding them up counts the same
+  people more than once.
 - **A small group is said to be small.** With fewer than ten answers to a question, give counts
   ("7 of 9 chose 4 or 5") in place of percentages and averages, and write on the page
   that this is a small group, so one answer moves the result a lot. Say the same in the
@@ -123,17 +130,21 @@ profile or in any other file.
 - **A fair choice.** Two or three quotes that show what most people said, and the
   critical one when there is one. A report with only praise is not believed. A comment
   often tells the client more than an average does, so choose with care.
-- **With fewer than five responses, leave the quotes out**, unless the trainer says the
-  participants agreed to be quoted. In a group that small the client can tell who wrote
-  what. Give the themes in your own words.
+- **Fewer than five responses in a workshop: no quotes from it**, unless the trainer
+  says those participants agreed to be quoted. In a group that small the client can
+  tell who wrote what. Give the themes in your own words. Count each workshop on its
+  own, never the report's total: in a report on one workshop with three responses and
+  one with twelve, quote only from the twelve. When the results do not show which
+  workshop a comment came from and one of the workshops had fewer than five responses,
+  leave the quotes out, or ask which workshop each comment came from.
 - **Never write a quote yourself,** join two answers into one or improve what someone
   wrote. With no usable comment, leave the quotes out.
 
 ## What changed, and what they will do next
 
-Use only what the answers say: a before and an after score for the same question, and
-the answers to questions such as "What will you do differently?" or "What will you try
-this week?". Group them into two or three plain points with a count: "Eleven people
+Use only what the answers say: a before and an after score for the same question, and the
+answers to questions such as "What will you do differently?" or "What will you try this
+week?". Group them into two or three plain points with a count: "Eleven of 14 answers
 named a task they will try this week, most often reports." Requests and worries count
 too: more practice time, unclear rules, a tool they cannot use. With no such question in
 the survey, leave this part out and say so in the chat.
@@ -158,7 +169,10 @@ in the text, give it one plain clause, as `explainer-one-pager` does. Use `brand
 for the wording: plain, specific, no praise for the trainer. Open questions, doubts
 about the data and anything else for the trainer go in the chat, never on the page: no
 "draft", no gap marker, no `{{SLOT}}`. The publisher refuses a page that still carries
-one.
+one. It reads a quote as the participant's own words: a quote that holds a word such
+as "TODO" or "draft" is published as it was written, and only a quote that was not
+filled in is refused. Never change a participant's words to get the page past the
+check.
 
 Read [report-spine.md](references/report-spine.md) for the parts of the page, how much
 fits and the slots.
@@ -190,7 +204,7 @@ This skill adds only the report page, [assets/report.html](assets/report.html).
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF of exactly one A4 page. Look at it before you hand it over. |
-   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. |
+   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. When the line names a word you wrote yourself, such as a line ending in "TBD", fill it in or reword it. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check the page: every score has its
@@ -239,22 +253,23 @@ trainer checks it and sends it.
 
 ## Failure and fallback
 
-No results: ask for them. Results as a picture or a scan you cannot read with
-certainty: say which figures you could not read and ask for the export or the numbers;
-never guess a digit. No number of participants: give the number of responses and no
-rate. No browser: hand over the publisher's HTML and its message. No Python, but the app
-can write files: the publisher cannot run, so there is no `FALLBACK` file and no
-`MESSAGE`. Write the report as self-contained HTML with the tools the app has, with the
-styles inside the file and the colours and fonts that `branding-guidelines` names, and
-say what it is: HTML that the publisher did not check, with the logo only if the app
-could put the real file inside it. Never hand over the scratch copy of the template:
-its links to the brand pack lead nowhere outside the plugin. When that cannot be done
-either, give the report text and state that no branded file could be made in this app.
-No file tools at all: the report text in the chat is the deliverable; say that no file
-could be made in this app. A Chinese report on Linux needs the font check in
-[languages.md](../brand-voice/references/languages.md). A request to send the report to
-the client: decline that part and hand over the file. A request to name who gave a low
-score: decline; the report and the note do not single out a participant for the client.
+No results: ask for them. Results as a picture or a scan you cannot read with certainty:
+say which figures you could not read and ask for the export or the numbers; never guess a
+digit. No number of participants, or no word on whether each person answered once: give
+the number of responses and no rate. No browser: hand over the publisher's HTML and its
+message. No Python, but the app can write files: the publisher cannot run, so there is no
+`FALLBACK` file and no `MESSAGE`. Write the report as self-contained HTML with the tools
+the app has, with the styles inside the file and the colours and fonts that
+`branding-guidelines` names, and say what it is: HTML that the publisher did not check,
+with the logo only if the app could put the real file inside it. Never hand over the
+scratch copy of the template: its links to the brand pack lead nowhere outside the
+plugin. When that cannot be done either, give the report text and state that no branded
+file could be made in this app. No file tools at all: the report text in the chat is the
+deliverable; say that no file could be made in this app. A Chinese report on Linux needs
+the font check in [languages.md](../brand-voice/references/languages.md). A request to
+send the report to the client: decline that part and hand over the file. A request to
+name who gave a low score: decline; the report and the note do not single out a
+participant for the client.
 
 ## Language
 

@@ -53,13 +53,14 @@ def run(draft, output):
 
     deck_source = PUBLISHER.parents[2] / "client-presentation/assets/deck.html"
 
-    def deck(path, text, rows=None, foot=None):
+    def deck(path, text, rows=None, foot=None, words=None):
         source = deck_source.read_text(encoding="utf-8")
         if rows is not None:
             source = source.replace("{{PROGRAMME_ROWS}}", rows)
         if foot is not None:
             source = source.replace("{{FOOT}}", foot)
-        source = re.sub(r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else text, source)
+        words = dict(words or {}, LANG="en")
+        source = re.sub(r"\{\{(\w+)\}\}", lambda match: words.get(match[1], text), source)
         path.write_text(source, encoding="utf-8")
         return path
 
@@ -73,7 +74,10 @@ def run(draft, output):
         assert because in result.stdout, result.stdout
         assert not list(output.glob(topic.replace(" ", "-") + "-*")), "a refused file reached the folder"
 
-    good = deck(draft / "Client deck.html", "Check the facts")
+    # A client's name, a title and a quote may hold a word that is also a draft marker.
+    good = deck(draft / "Client deck.html", "Check the facts", words={
+        "CLIENT": "TBD Logistics", "HEARD_TITLE": "From TODO list to done",
+        "HEARD_QUOTE": "It finally cleared my TODO.", "HEARD_QUOTE_WHO": "Head of operations"})
     export("Example client", good, ("--deck",))
     saved = max(output.glob("Example-client-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)
     assert PUB["page_count"](saved) == PUB["slide_count"](good) == 6
@@ -111,12 +115,22 @@ def run(draft, output):
 
     # The client report is the one-pager layout with its own page: one A4 page, or nothing.
     report_source = PUBLISHER.parents[2] / "survey-report/assets/report.html"
-    report = draft / "Client report.html"
-    report.write_text(re.sub(r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else "Check the facts",
-                             report_source.read_text(encoding="utf-8")), encoding="utf-8")
+    def report_page(path, **words):
+        words = dict(words, LANG="en")
+        path.write_text(re.sub(r"\{\{(\w+)\}\}", lambda match: words.get(match[1], "Check the facts"),
+                               report_source.read_text(encoding="utf-8")), encoding="utf-8")
+        return path
+
+    # A participant's own words are published as written, a marker word included.
+    report = report_page(draft / "Client report.html", QUOTE_1="I used AI to write a TODO list",
+                         QUOTE_2="No more lorem ipsum in my mock-ups")
     export("Example client results", report, ("--labels", "report"))
     assert PUB["page_count"](max(output.glob("Example-client-results-Report*.pdf"),
                                  key=lambda p: p.stat().st_mtime_ns)) == 1
+
+    # A quote that was never filled in is still refused, before any browser runs.
+    refused("Empty quote", report_page(draft / "Empty quote.html", QUOTE_1="TBD"),
+            ("--labels", "report"), "still carries TBD")
 
     # A result too long for its cell wraps and the page is refused. It is never held on
     # one line and cut off at the edge of the page.

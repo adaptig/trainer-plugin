@@ -40,6 +40,64 @@ class PublisherTest(unittest.TestCase):
                              "<p>日期（待確認）</p>", encoding="utf-8")
         self.assertEqual(PUB["page_problems"](self.page), ["Unconfirmed", "（待確認）"])
 
+    def problems(self, body):
+        self.page.write_text(body, encoding="utf-8")
+        return PUB["page_problems"](self.page)
+
+    def test_a_marker_word_inside_a_sentence_a_name_or_a_title_is_a_word(self):
+        for body in ("<h1>From TODO list to done</h1>", "<p>TBD Logistics</p>",
+                     '<p class="foot">A Trainer · TBD Logistics</p>',
+                     "<p>A Trainer — TBD Logistics — 3 December 2026</p>",
+                     "<li>Turn your todo list into prompts</li>",
+                     "<li>Replace lorem ipsum with real copy in every mock-up</li>",
+                     "<td>Bring one list (a todo list or a backlog)</td>",
+                     "<h2>Next: TODO lists that write themselves</h2>"):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(body), [])
+
+    def test_a_marker_standing_where_content_should_be_is_still_refused(self):
+        for body, found in (("<td>TBD</td>", "TBD"), ("<p>Venue: TBD</p>", "TBD"),
+                            ("<p>Date: TBD, place: the client's office</p>", "TBD"),
+                            ("<p>Lunch, venue TBD</p>", "TBD"), ("<p>[TODO]</p>", "TODO"),
+                            ("<p>TBD · 3 December 2026</p>", "TBD"),
+                            ("<p><span>A Trainer · TBD · <span></span></span></p>", "TBD"),
+                            ("<p>Their words (TBD)</p>", "TBD"),
+                            ("<p>TODO: confirm the date</p>", "TODO"),
+                            ("<p>TODO add the client's quote</p>", "TODO"),
+                            ("<p>[todo: the date]</p>", "todo"),
+                            ("<p>Lorem ipsum dolor sit amet</p>", "Lorem ipsum"),
+                            ("<p>Draft material</p>", "Draft material"),
+                            ("<p>This page is ready for your review.</p>", "ready for your review"),
+                            ("<p>{{HEADLINE}}</p>", "{{HEADLINE}}")):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(body), [found])
+
+    def test_somebodys_own_words_are_not_read_as_a_draft_marker(self):
+        for words in ("I used AI to write a TODO list", "It finally cleared my TODO.",
+                      "No more lorem ipsum in my mock-ups",
+                      "Our launch date is still TBD, and this helps anyway",
+                      "My favourite prompt: TODO, then the three things that matter",
+                      "The summary was ready for your review in a minute"):
+            for body in (f"<blockquote>{words}</blockquote>", f"<p>She said: <q>{words}</q></p>",
+                         f'<div class="quote"><p>{words}</p><p class="who">Head of operations</p></div>'):
+                with self.subTest(body=body):
+                    self.assertEqual(self.problems(body), [])
+
+    def test_a_quote_that_was_never_filled_in_is_still_refused(self):
+        for words, found in (("{{QUOTE_1}}", "{{QUOTE_1}}"), ("TBD", "TBD"), ("“TODO”", "TODO"),
+                             ("TODO: add a quote", "TODO"), ("TODO add a quote here", "TODO"),
+                             ("[TBD]", "TBD"), ("Lorem ipsum dolor sit amet", "Lorem ipsum"),
+                             ("Draft material", "Draft material"), ("Unconfirmed", "Unconfirmed")):
+            for body in (f"<blockquote>{words}</blockquote>",
+                         f'<div class="quote"><p>{words}</p><p class="who">Head of operations</p></div>'):
+                with self.subTest(body=body):
+                    self.assertEqual(self.problems(body), [found])
+        # Who said it is filled in like any other line.
+        self.assertEqual(self.problems('<div class="quote"><p>Real words</p><p class="who">TBD</p></div>'),
+                         ["TBD"])
+        # Words around a quote are still read as the trainer's own text.
+        self.assertEqual(self.problems("<blockquote>Real words</blockquote><p>Venue: TBD</p>"), ["TBD"])
+
     def test_asset_confinement_and_portable_photo(self):
         private = self.root / "private.css"
         private.write_text("body{color:red} /* PRIVATE */", encoding="utf-8")
@@ -2928,7 +2986,7 @@ class CallResearchAndRecapTest(unittest.TestCase):
                        '"no date agreed"'):
             with self.subTest(page=needed):
                 self.assertIn(needed, recap)
-        self.assertIn("**Call recap.**", self.OUTREACH.read_text(encoding="utf-8"))
+        self.assertIn("**Call recap, the default after a call.**", self.OUTREACH.read_text(encoding="utf-8"))
 
     def test_the_follow_up_email_is_a_draft_in_the_trainers_voice(self):
         command = self.flat(self.COMMAND)
@@ -2961,6 +3019,84 @@ class CallResearchAndRecapTest(unittest.TestCase):
                 self.assertIn(needed, page)
         command = " ".join((PLUGIN / "commands/discovery-call.md").read_text(encoding="utf-8").split())
         self.assertIn("never add, convert, round or correct a price", command)
+
+
+    def test_a_pasted_transcript_has_one_default_route(self):
+        rows = [row for row in self.OUTREACH.read_text(encoding="utf-8").splitlines()
+                if row.startswith("|") and row.count("|") >= 3]
+        asked = {row.split("|")[2].strip(): row.split("|")[1] for row in rows}
+        recap = next(write for write in asked if write.startswith("**Call recap"))
+        card = next(write for write in asked if write.startswith("**Notes card"))
+        self.assertEqual([write for write, says in asked.items() if "transcript" in says], [recap],
+                         "a pasted transcript must lead to one row only")
+        self.assertIn("the default", recap)
+        for part in ("follow-up email draft", "Then the notes card"):
+            with self.subTest(recap=part):
+                self.assertIn(part, recap)
+        self.assertIn("Only when the trainer asks for the card alone", card)
+        self.assertIn("only the notes card", asked[card].lower())
+        call = self.flat(self.CALL)
+        self.assertIn("Give the card alone only when the trainer asks for only the card", call)
+        self.assertIn("without another request", call)
+        self.assertIn("Give the card alone only when the trainer asks for only the card",
+                      self.flat(self.COMMAND))
+
+
+class PublicPostTest(unittest.TestCase):
+    """A survey result reaches a public post or a follow-up under the report's own rules."""
+
+    SKILL = PLUGIN / "skills/linkedin-workshop-post/SKILL.md"
+    SHAPES = PLUGIN / "skills/linkedin-workshop-post/references/post-templates.md"
+    COMMAND = PLUGIN / "commands/share-workshop.md"
+    NEXT = PLUGIN / "skills/warm-outreach/references/next-programme.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def test_the_post_skill_itself_asks_for_the_clients_yes(self):
+        skill = self.flat(self.SKILL)
+        for needed in ("from the workshop's survey", "only when the trainer says the client agreed",
+                       "however the request arrives", "write the post without the result",
+                       "Has the client agreed that this result can be public?",
+                       "with its number of answers", "never carries their name",
+                       "fewer than five responses", "private note"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        shapes = self.flat(self.SHAPES)
+        self.assertIn("needs the client's yes", shapes)
+        self.assertIn("Trainer pastes survey results and asks for a post", shapes)
+        command = self.flat(self.COMMAND)
+        for needed in ("only when the trainer says the client agreed", "write the post without it"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+
+    def test_the_post_skill_names_nobody_without_their_yes(self):
+        self.assertIn("Never name the client or a participant unless the trainer says they agreed",
+                      self.flat(self.SKILL))
+        self.assertIn("never name the client or participants without the trainer saying they agreed",
+                      self.flat(self.COMMAND))
+
+    def test_the_follow_up_uses_survey_results_under_the_reports_rules(self):
+        page = self.flat(self.NEXT)
+        for needed in ("Survey results in the follow-up", "and in a later proposal",
+                       "with its number of answers", "No participant is named or singled out",
+                       "fewer than five responses", "never goes to another client"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, page)
+
+    def test_every_skill_that_can_reuse_a_clients_results_or_call_keeps_them_with_that_client(self):
+        outreach = self.flat(PLUGIN / "skills/warm-outreach/SKILL.md")
+        for needed in ("A client's survey results and call stay with that client",
+                       "only when the trainer says the client agreed",
+                       "never with a participant's name"):
+            with self.subTest(outreach=needed):
+                self.assertIn(needed, outreach)
+        proposal = self.flat(PLUGIN / "skills/workshop-proposal/SKILL.md")
+        self.assertIn("This client's own survey results keep the client report's rules", proposal)
+        self.assertIn("no participant named", proposal)
+        post = self.flat(self.SKILL)
+        self.assertIn("What a client said on a discovery call", post)
 
 
 class OwnCostsTest(unittest.TestCase):
@@ -3067,11 +3203,11 @@ class ClientDeckTest(unittest.TestCase):
     def flat(path):
         return " ".join(path.read_text(encoding="utf-8").split())
 
-    def deck(self, slides):
+    def deck(self, slides, **words):
         """A filled copy of the template, cut down or padded to `slides` slides."""
         import re
         text = re.sub(r"<!--.*?-->", "", self.TEMPLATE.read_text(encoding="utf-8"), flags=re.DOTALL)
-        text = re.sub(r"\{\{\w+\}\}", "Checked text", text)
+        text = re.sub(r"\{\{(\w+)\}\}", lambda slot: words.get(slot[1], "Checked text"), text)
         head, *sections = re.split(r"(?=<section\b)", text)
         tail = sections[-1].split("</section>", 1)[1]
         sections[-1] = sections[-1].split("</section>", 1)[0] + "</section>"
@@ -3289,10 +3425,10 @@ class ClientDeckTest(unittest.TestCase):
         for needed in ("With none of the three, ask for one of them once",
                        "No notes, no proposal and no prospect brief: ask for one of them",
                        "shows only facts that have a source",
-                       "written as a question"):
+                       "written on the slide as a question for the client"):
             with self.subTest(skill=needed):
                 self.assertIn(needed, skill)
-        self.assertIn("written as a question", self.flat(self.SPINE))
+        self.assertIn("written on the slide as a question to the client", self.flat(self.SPINE))
 
     def test_without_python_the_deck_falls_back_to_self_contained_html_or_text(self):
         skill = self.flat(self.SKILL)
@@ -3303,6 +3439,38 @@ class ClientDeckTest(unittest.TestCase):
                        "state that no branded file could be made"):
             with self.subTest(needed=needed):
                 self.assertIn(needed, skill)
+
+
+    def test_a_marker_word_in_a_client_name_a_title_or_a_quote_is_published(self):
+        page = self.deck(6, CLIENT="TBD Logistics", FOOT="A Trainer · TBD Logistics",
+                         HEARD_TITLE="From TODO list to done",
+                         HEARD_QUOTE="It finally cleared my TODO.", HEARD_QUOTE_WHO="Head of operations")
+        self.assertEqual(PUB["page_problems"](page), [])
+        code, report = self.publish(page, pages=6)
+        self.assertEqual(code, 0, report)
+        self.assertIn("SAVED", report)
+        for slot, left in (("HEARD_QUOTE", "{{HEARD_QUOTE}}"), ("HEARD_QUOTE", "TBD"),
+                           ("HEARD_QUOTE_WHO", "TBD"), ("CLIENT", "TBD"), ("NEXT_STEP", "Date: TBD")):
+            with self.subTest(slot=slot, left=left):
+                code, report = self.publish(self.deck(6, **{slot: left}), pages=6)
+                self.assertEqual(code, 3, report)
+                self.assertIn("REJECTED", report)
+        self.assertEqual(len(list(self.out.glob("*.pdf"))), 1, "a refused deck reached the folder")
+
+    def test_a_question_for_the_client_may_stand_on_a_first_meeting_slide(self):
+        skill = self.flat(self.SKILL)
+        self.assertNotIn('No "draft", no open question, no gap marker', skill)
+        for needed in ("no question that is for the trainer", "A question for the client is different",
+                       "goes on the slide as a discovery question", "Write it to the client",
+                       "or, before a first meeting, a sourced fact about them or a question for them"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        spine = self.flat(self.SPINE)
+        self.assertIn("written on the slide as a question to the client", spine)
+        self.assertIn("A note or a question for the trainer stays in the chat", spine)
+        command = self.flat(self.COMMAND)
+        self.assertIn("on the slide as a question for the client", command)
+        self.assertIn("or, before a first meeting, a sourced fact about them or a question for them", command)
 
 
 class ClientReportTest(unittest.TestCase):
@@ -3329,6 +3497,15 @@ class ClientReportTest(unittest.TestCase):
         """A filled copy of the report template."""
         import re
         text = re.sub(r"\{\{\w+\}\}", "Checked text", self.TEMPLATE.read_text(encoding="utf-8"))
+        page = self.root / "report.html"
+        page.write_text(text, encoding="utf-8")
+        return page
+
+    def filled(self, **words):
+        """A copy of the report template with the given slots filled and the rest checked text."""
+        import re
+        text = re.sub(r"\{\{(\w+)\}\}", lambda slot: words.get(slot[1], "Checked text"),
+                      self.TEMPLATE.read_text(encoding="utf-8"))
         page = self.root / "report.html"
         page.write_text(text, encoding="utf-8")
         return page
@@ -3492,7 +3669,6 @@ class ClientReportTest(unittest.TestCase):
                 self.assertIn(needed, skill)
         spine = self.flat(self.SPINE)
         self.assertIn('`{{RESPONSES_LABEL}}` ("responses"', spine)
-        self.assertIn('"people answered" only for one workshop', spine)
         # No example on the page writes a count of people for several workshops.
         several = spine.split("## Several workshops of one client", 1)[1].split("## ", 1)[0]
         self.assertIn('labelled "responses"', several)
@@ -3505,6 +3681,60 @@ class ClientReportTest(unittest.TestCase):
                 self.assertIn(needed, skill)
         spine = self.flat(self.SPINE)
         self.assertIn("no rate for all of them together", spine)
+
+    def test_a_participants_own_words_with_a_marker_word_are_published(self):
+        page = self.filled(QUOTE_1="I used AI to write a TODO list", QUOTE_2="It finally cleared my TODO.")
+        self.assertEqual(PUB["page_problems"](page), [])
+        code, report = self.publish(page)
+        self.assertEqual(code, 0, report)
+        self.assertIn("SAVED", report)
+        for left in ("{{QUOTE_1}}", "TBD", "TODO: add a quote"):
+            with self.subTest(left=left):
+                code, report = self.publish(self.filled(QUOTE_1=left))
+                self.assertEqual(code, 3, report)
+                self.assertIn("REJECTED", report)
+        self.assertEqual(len(list(self.out.glob("*.pdf"))), 1, "a refused report reached the folder")
+        skill = self.flat(self.SKILL)
+        self.assertIn("Never change a participant's words to get the page past the check", skill)
+
+    def test_the_quote_threshold_is_counted_for_each_workshop(self):
+        skill = self.flat(self.SKILL)
+        for needed in ("Fewer than five responses in a workshop: no quotes from it",
+                       "Count each workshop on its own, never the report's total",
+                       "do not show which workshop a comment came from"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        spine = self.flat(self.SPINE)
+        self.assertNotIn("Quotes are not marked with their workshop", spine)
+        for needed in ("applied to each workshop on its own, not to the total",
+                       "Taking its label off does not make its quote safe",
+                       "no quote from a workshop with fewer than five responses"):
+            with self.subTest(spine=needed):
+                self.assertIn(needed, spine)
+        self.assertIn("none from a workshop with fewer than five responses", self.flat(self.COMMAND))
+
+    def test_people_and_a_response_rate_need_one_answer_per_person(self):
+        skill = self.flat(self.SKILL)
+        self.assertNotIn('Write "people answered" for one workshop', skill)
+        for needed in ('the word is "responses" everywhere',
+                       "only when the trainer confirms one answer per person",
+                       "whether each person could answer only once",
+                       "and confirmed one answer per person", "Never a rate over 100%",
+                       "The results alone do not show it"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        spine = self.flat(self.SPINE)
+        self.assertNotIn('"people answered" for one workshop', spine)
+        self.assertNotIn('"people answered" only for one workshop', spine)
+        for needed in ("confirmed one answer per person", '"14 responses"', "never over 100%"):
+            with self.subTest(spine=needed):
+                self.assertIn(needed, spine)
+        command = self.flat(self.COMMAND)
+        for needed in ("confirmed one answer per person", "never a rate over 100%"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+        readme = self.flat(PLUGIN.parents[1] / "README.md")
+        self.assertIn("confirm that each person answered once", readme)
 
     def test_no_cell_of_the_report_can_push_past_the_page(self):
         import re

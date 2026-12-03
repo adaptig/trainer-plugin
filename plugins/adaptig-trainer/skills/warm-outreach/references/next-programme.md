@@ -76,6 +76,14 @@ Keep it short enough to read on a phone: up to about 150 words.
   workshop or from current approved Adaptig material.
 - **People by role, not by name,** unless the trainer says the client already knows who
   they are: "three people from finance", not their names.
+- **Survey results in the follow-up**, and in a later proposal to the same client, keep
+  the rules of the client report (the `survey-report` skill). A score is given with its
+  number of answers. No participant is named or singled out by what they answered, and
+  "the people clearly ahead" come from what the trainer saw in the room, not from who
+  wrote which answer. A comment carries no name, and none comes from a workshop with
+  fewer than five responses unless those participants agreed to be quoted. A client's
+  results go to that client only: one client's score or comment never goes to another
+  client, into a referral message or into a public post without that client's yes.
 - **Never the programme they just finished, already have or declined.** After a Shift
   or a Shape, offer only what the client does not have yet, or the check-in.
 - **Do not push.** A client who is not ready gets the 30-day check-in, not a second ask.

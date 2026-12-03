@@ -48,12 +48,12 @@ The deck needs the notes card, the proposal or the prospect brief. With none of 
 three, ask for one of them once. Do not write a deck about a client from the client's
 name alone.
 
-A deck for a first meeting is built from the prospect brief alone, or from the notes
-when the call has happened and there is no proposal yet. It shows only facts that have
-a source, and nothing the brief marked "not found". What the trainer does not know
-yet, such as the problem, who takes part and who decides, is written as a question to
-ask in the meeting, never as a fact about the client. It describes the workshop in the
-standard format from
+A deck for a first meeting is built from the prospect brief alone, or from the notes when
+the call has happened and there is no proposal yet. It shows only facts that have a
+source, and nothing the brief marked "not found". What the trainer does not know yet,
+such as the problem, who takes part and who decides, is written on the slide as a
+question for the client to answer in the meeting, never as a fact about the client. It
+describes the workshop in the standard format from
 [programme-formats.md](../brand-voice/references/programme-formats.md). Say in the chat
 that it holds no agreed programme yet.
 
@@ -62,8 +62,9 @@ where it comes from.
 
 ## What goes on a slide, and what never does
 
-- **Tailored to this client.** Every slide carries something this client said or agreed.
-  A slide that could be shown to any client unchanged is rewritten or cut.
+- **Tailored to this client.** Every slide carries something this client said or agreed,
+  or, before a first meeting, a sourced fact about them or a question for them. A slide
+  that could be shown to any client unchanged is rewritten or cut.
 - **Never invent** a fact, a number, a quote, a result, a client name or a logo. A quote
   is the client's own words from the notes or the transcript, shown with the speaker's
   role, in this client's own deck only. With no usable quote, leave the quote box out.
@@ -89,9 +90,16 @@ where it comes from.
 - **No claims about other organisations**, no other client's name or logo, and no
   statistic unless it comes from this client's own material or from current approved
   Adaptig material.
-- **Nothing for the trainer on a slide.** No "draft", no open question, no gap marker.
+- **Nothing for the trainer on a slide.** No "draft", no gap marker, no review note and
+  no question that is for the trainer ("check the date with them", "which programme?").
   Those go in the chat reply. The publisher refuses a slide that still carries a
   `{{SLOT}}` or review wording.
+- **A question for the client is different.** In a deck for a first meeting, what the
+  trainer does not know yet goes on the slide as a discovery question the client reads
+  and answers in the meeting ("Who would take part?"), as
+  [deck-spine.md](references/deck-spine.md) describes. Write it to the client, in plain
+  words, with no label such as "unknown", "not found" or "to be confirmed". Once the
+  call has happened and there is a proposal, the slides hold answers, not questions.
 - **One idea a slide, few words.** Use `brand-voice` for the wording. Too much on a
   slide: cut words or split the slide. Never shrink the type, and never hold text on
   one line with a style of your own: everything wraps inside its slide.
@@ -125,7 +133,7 @@ shapes of its own.
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF with exactly one 16:9 page for each slide. Look at every slide before you hand it over. |
-   | `REJECTED` | Nothing was delivered. A slide held too much and ran onto a second page, something on a slide was wider than the slide or its footer was too long (the last page of the rejected file then names the slide), a slot or review wording was left in, or the deck is not three to eight slides. Cut words or slides, never the type, and render again. |
+   | `REJECTED` | Nothing was delivered. A slide held too much and ran onto a second page, something on a slide was wider than the slide or its footer was too long (the last page of the rejected file then names the slide), a slot or review wording was left in, or the deck is not three to eight slides. Cut words or slides, never the type, and render again. A word such as "TBD" passes inside a client's name, a title or a quote; when the line names one you wrote yourself, such as a line ending in "TBD", fill it in or reword it. Never change the client's own words in a quote for this. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check every slide: no clipped or

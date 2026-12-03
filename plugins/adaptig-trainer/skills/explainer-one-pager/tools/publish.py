@@ -43,7 +43,14 @@ spills onto a second page, and a slide with something wider than itself gets a p
 added by the width check, see DECK_GUARD) are all REJECTED and kept beside the source
 HTML for inspection; the exit code is 3 and the user's folder is untouched. A page that still carries a template slot ({{HEADLINE}}) or
 review wording ("ready for your review", "draft material", "unconfirmed") is REJECTED
-before any rendering: that belongs in the chat reply, never on the page.
+before any rendering: that belongs in the chat reply, never on the page. A marker word
+("TBD", "TODO", "lorem ipsum") is refused where it stands in place of content: alone in
+a cell, a line or one part of a byline ("TBD · 3 December"), in brackets, as a label
+("TODO: the date", "Venue: TBD") or ending a line or a clause. With another word straight
+after it ("TODO list", "TBD Logistics") it is part of a name or a phrase and it passes.
+A quotation (<blockquote>, <q>, class="quote") is somebody's own words and is never
+rewritten for this check: it is refused only when it was not filled in. See
+page_problems.
 
 Rendering fails fast. Each browser launch gets ATTEMPT_SECONDS and the whole run
 TOTAL_SECONDS; a browser that hangs is skipped, the next one found is tried, and when
@@ -180,13 +187,49 @@ _SLOT = re.compile(r"\{\{\s*[A-Za-z0-9_]+\s*\}\}")
 _REVIEW_WORDING = re.compile(
     r"ready for your review|review before use|\bdraft material\b|"
     r"\b(?:priced|scope|unpriced) draft\b|not approved (?:adaptig )?curriculum|"
-    r"lorem ipsum|\b(?:TBD|TODO)\b|"
     r"供審閱|草稿版|供审阅", re.IGNORECASE)
 _STATUS = r"unconfirmed|not supplied|not confirmed|to be confirmed|待確認|未確認|待定|待确认|未确认"
 _STATUS_LINE = re.compile(
     rf"^\s*(?:{_STATUS})[.。\s]*$|[—–(:（：]\s*(?:{_STATUS})\s*[)）]?[.。\s]*$",
     re.IGNORECASE,
 )
+_STATUS_WORD = re.compile(_STATUS, re.IGNORECASE)
+
+# "TBD", "TODO" and "lorem ipsum" are also ordinary words: a participant writes "I used AI
+# for my TODO list", a client is called "TBD Logistics". So they count as a placeholder
+# only where they stand in place of content. Each pattern has one group: the marker.
+_WORD = r"(?:TBD|TODO)"
+_LETTER = r"[^\W\d_]"
+_ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|find|decide|remove|fix)"
+_LATER = r"(?:by|after|once|when|pending|later|until|closer)"
+# A quotation that was never filled in: the marker and nothing else, a marker as a label
+# ("TODO: add a quote", "[TBD]"), an order to whoever fills the page in ("TODO add a
+# quote"), or filler text. These hold everywhere.
+_MARKER_ALONE = [re.compile(pattern, re.IGNORECASE) for pattern in (
+    rf"^\W*({_WORD})\W*$",
+    rf"^\W*({_WORD})\s*[:：]",
+    rf"[\[(（【]\s*({_WORD})\s*(?:[:：][^\])）】]*)?[\])）】]",
+    rf"^\W*(TODO)\s+{_ORDER}\b",
+    r"^\W*(lorem ipsum)\W*$",
+    r"(lorem ipsum) dolor",
+)]
+# In the page's own text a marker is a word only when another word follows it directly
+# ("TODO list", "TBD Logistics"). Anywhere else it stands in place of content: alone in
+# a cell, ending a line or a clause ("Venue: TBD", "Date: TBD, place: …"), or as one part
+# of a byline ("TBD · 3 December"). "TODO add …" and "TBD by …" are notes to self.
+_MARKER_IN_TEXT = [re.compile(pattern, re.IGNORECASE) for pattern in (
+    rf"\b({_WORD})\b(?!\s+{_LETTER}|-\w)",
+    rf"\b(TODO)\s+{_ORDER}\b",
+    rf"\b(TBD)\s+{_LATER}\b",
+    rf"(lorem ipsum)(?!\s+{_LETTER})",
+)]
+# Somebody's own words: left as written, and read only for a quotation never filled in.
+_QUOTE = re.compile(
+    r"<(blockquote|q)\b[^>]*>(.*?)</\1\s*>"
+    r"""|<(\w+)\b[^>]*\bclass\s*=\s*["'][^"']*(?<![\w-])quote(?![\w-])[^"']*["'][^>]*>(.*?)</\3\s*>""",
+    re.DOTALL | re.IGNORECASE)
+_WHO = re.compile(r"""<(\w+)\b[^>]*\bclass\s*=\s*["'][^"']*(?<![\w-])who(?![\w-])[^"']*["'][^>]*>.*?</\1\s*>""",
+                  re.DOTALL | re.IGNORECASE)
 _BLOCK_TAG = re.compile(r"</?(?:address|article|div|h[1-6]|li|p|td|th|dt|dd|section|br)\b[^>]*>",
                         re.IGNORECASE)
 _LANG = re.compile(r"""<html\b[^>]*\blang\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
@@ -311,8 +354,33 @@ def find_browser() -> str | None:
     return browsers[0] if browsers else None
 
 
+def _lines(markup: str) -> list[str]:
+    """The visible text of some markup, one string for each block of it."""
+    return [html_parser.unescape(_TAG.sub("", block)) for block in _BLOCK_TAG.split(markup)]
+
+
+def _markers(line: str, patterns: list[re.Pattern]) -> list[str]:
+    return [m.group(1) for pattern in patterns for m in pattern.finditer(line)]
+
+
+def _only_wording(line: str) -> list[str]:
+    """Review wording that is all a line holds: a quotation that is only "Draft material"."""
+    wording = [m.group(0).strip() for pattern in (_REVIEW_WORDING, _STATUS_WORD)
+               for m in pattern.finditer(line)]
+    rest = _STATUS_WORD.sub("", _REVIEW_WORDING.sub("", line))
+    return wording if wording and not re.search(r"\w", rest) else []
+
+
 def page_problems(html: Path) -> list[str]:
-    """Template slots or review wording left in the page's visible text."""
+    """Template slots, review wording or placeholders left in the page's visible text.
+
+    A slot is refused wherever it is. Review wording is refused anywhere in the page's
+    own text. A marker word is refused where it stands in place of content (_MARKER_ALONE,
+    _MARKER_IN_TEXT) and passes where another word follows it: in a name or a phrase. A quotation is
+    somebody's own words: it is refused only when it was never filled in, that is when
+    it is a slot, a marker and nothing else, or review wording and nothing else. The
+    line that says who spoke (class="who") is the page's own text.
+    """
     try:
         text = html.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -320,10 +388,24 @@ def page_problems(html: Path) -> list[str]:
     text = _COMMENT.sub(" ", text)
     found = [m.group(0) for m in _SLOT.finditer(text)]
     visible = _NON_TEXT.sub(" ", text)
-    for block in _BLOCK_TAG.split(visible):
-        line = html_parser.unescape(_TAG.sub("", block))
+    quotes: list[str] = []
+    credits: list[str] = []
+
+    def lift(match: re.Match) -> str:
+        said = match.group(2) if match.group(1) else match.group(4)
+        credits.extend(m.group(0) for m in _WHO.finditer(said))
+        quotes.append(_WHO.sub(" ", said))
+        return "<br>"
+
+    visible = _QUOTE.sub(lift, visible)
+    for line in _lines(visible) + [line for credit in credits for line in _lines(credit)]:
         found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))
+        found.extend(_markers(line, _MARKER_ALONE + _MARKER_IN_TEXT))
+    for quote in quotes:
+        for line in _lines(quote):
+            found.extend(_markers(line, _MARKER_ALONE))
+            found.extend(_only_wording(line))
     return sorted(set(found))
 
 
