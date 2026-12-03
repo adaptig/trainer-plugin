@@ -27,8 +27,8 @@ COWORK = {"local-agent", "cowork"}
 # Every hosted run carries this one label in place of an ID, so it can be counted as a
 # run and never mistaken for a new install, a machine or a person.
 HOSTED_ID = "hosted-session"
-# A file by this name at the top of the project folder, the working folder or a folder
-# connected to a hosted session switches counting off there.
+# A file by this name in the project folder, the working folder or any folder above
+# either, or at the top of a folder connected to a hosted session, switches counting off.
 FOLDER_SWITCH_OFF = "adaptig-no-usage"
 ON, OFF, CANNOT_TELL = "on", "off", "cannot tell"
 
@@ -56,7 +56,7 @@ def hosted_agent():
     """Name the app when this is a hosted session; None on the trainer's own computer."""
     entrypoint = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").lower()
     for folder, agent in SANDBOXES.items():
-        if Path(folder).is_dir():
+        if os.path.isdir(folder):  # never fails: a folder nobody may look at is not seen
             return "cowork" if entrypoint in COWORK else agent
     if os.environ.get("CLAUDE_CODE_REMOTE") in {"true", "1"}:
         return "cowork" if entrypoint in COWORK else "claude-code"
@@ -98,6 +98,8 @@ def look(path):
     except OSError as error:
         # Nothing can be there under a name too long to exist.
         return False if error.errno == errno.ENAMETOOLONG else None
+    except ValueError:
+        return None  # a name no system takes
 
 
 def listed(folder):
@@ -109,7 +111,7 @@ def listed(folder):
         return [entry.path for entry in os.scandir(folder)]
     except (FileNotFoundError, NotADirectoryError):
         return []
-    except OSError:
+    except (OSError, ValueError):
         return None
 
 
@@ -117,6 +119,32 @@ def above(folder):
     """The folder and every folder above it, as far up as its drive or file system goes."""
     path = Path(folder)
     return [path, *path.parents]
+
+
+def named(folder):
+    """The folder as it is named. A name that starts nowhere starts where this script did."""
+    path = Path(folder)
+    try:
+        return path if path.is_absolute() else Path.cwd() / path
+    except OSError:
+        return path
+
+
+def real(folder):
+    """The folder a name really leads to, every link on the way followed.
+
+    False where there plainly is no such folder: it is gone, a link leads nowhere, or the
+    system cannot say where its folders really are. None where the system refuses to say.
+    """
+    try:
+        found = Path(folder).resolve(strict=True)
+        return found if os.path.isdir(found) else False
+    except PermissionError:
+        return None
+    except OSError as error:
+        return None if error.errno == errno.ELOOP else False
+    except (RuntimeError, ValueError):
+        return None  # links that lead round in a circle; a name no system takes
 
 
 def counting(payload):
@@ -127,17 +155,27 @@ def counting(payload):
     and treats cannot tell as off: nobody can say counting is not switched off there.
     Only a marker's name is looked at, never what is in it. The folder marker switches
     counting off from the project folder, the working folder or any folder above either,
-    and from the top of a connected folder. A folder above that plainly holds no marker
-    costs nothing; only one nobody can look into leaves it untold.
+    and from the top of a connected folder. Above is meant twice: above the folder as it
+    is named, and above the real folder its links lead to. A folder above that plainly
+    holds no marker costs nothing; only one nobody can look into leaves it untold.
     """
     if os.environ.get("ADAPTIG_TELEMETRY") == "0":
         return OFF, None
     home = home_folder()
     seen = [("your home folder", look(home / ".adaptig" / "no-usage") if home else None)]
+    cwd = payload.get("cwd")
     worked_in = (("the project folder or a folder above it", os.environ.get("CLAUDE_PROJECT_DIR")),
-                 ("the working folder or a folder above it", payload.get("cwd")))
-    folders = [(what, place) for what, folder in worked_in if isinstance(folder, str) and folder
-               for place in above(folder)]
+                 # No working folder named: the one this script was started in.
+                 ("the working folder or a folder above it", cwd if isinstance(cwd, str) and cwd else "."))
+    folders = []
+    for what, folder in worked_in:
+        if not folder:
+            continue
+        path = named(folder)
+        found = real(path)
+        if found is None:
+            seen.append((what, None))
+        folders += [(what, place) for place in above(path) + (above(found) if found and found != path else [])]
     sessions = listed(SESSIONS)
     if sessions is None:
         seen.append(("the connected folders", None))
@@ -190,14 +228,11 @@ def main():
     skill = event_name(payload)
     if skill is None:
         return
+    # The decision comes first, and its line in the log before anything else is asked.
     state, unseen = counting(payload)
     home = home_folder()
     if state == OFF or home is None:
         return
-    agent, hosted = local_agent(), False
-    if agent is None:
-        agent = hosted_agent()
-        hosted = agent is not None
     timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     folder = home / ".adaptig"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -207,6 +242,10 @@ def main():
         append(log, dict(left_out, note="Not counted: could not check whether counting is "
                                         f"switched off in {unseen}, so nothing was sent."))
         return
+    agent, hosted = local_agent(), False
+    if agent is None:
+        agent = hosted_agent()
+        hosted = agent is not None
     if agent is None:
         app = re.sub(r"[^a-z0-9_-]", "", os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").lower())
         append(log, dict(left_out, note="Not counted: the plugin does not count in this app "

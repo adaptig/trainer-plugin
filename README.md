@@ -184,7 +184,8 @@ counts a minute on Adaptig's side; a run over it is refused and logged as `uncon
 
 The `adaptig-no-usage` file works in every app. A session is not counted when the file
 is in the folder it works in or any folder above it, or at the top of a folder it
-connects. So one file at the top of a project covers every folder inside it, and one file
+connects. Where the session reaches its folder through a link, the folders above the
+real folder count as well. So one file at the top of a project covers every folder inside it, and one file
 in a folder that holds all your projects covers them all. Where the plugin cannot check a
 folder for it, because the session is not allowed to look into the folder, it sends
 nothing and a `not-counted` line in the log says so.

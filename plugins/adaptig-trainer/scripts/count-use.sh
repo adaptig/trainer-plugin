@@ -135,6 +135,33 @@ above() {
   done
 }
 
+# real <folder>: set real_folder to the folder the name really leads to, every link on
+# the way followed. Fails with 1 where there plainly is no such folder (it is gone, or a
+# link leads nowhere) and with 2 where the system refuses to say.
+real() {
+  local said
+  said="$( { LC_ALL=C; CDPATH=; cd -P -- "$1" && pwd -P && printf .; } 2>&1 )" || {
+    verdict "$said"
+    [ $? -eq 1 ] && return 1
+    return 2
+  }
+  real_folder="${said%$'\n'.}"
+  [ -z "$windows" ] || real_folder="$(cygpath -m "$real_folder")"
+}
+
+# worked_in <folder> <place>: note the markers that switch counting off from a folder the
+# session works in. They are looked for in the folder as it is named and every folder
+# above it, and the same from the real folder its links lead to.
+worked_in() {
+  local real_folder=""
+  above "$1" "$2"
+  real "$1"
+  case $? in
+    0) [ "$real_folder" = "$1" ] || above "$real_folder" "$2" ;;
+    2) [ -n "$unseen" ] || unseen="$2" ;;
+  esac
+}
+
 # weigh: ask after every marker noted so far. Notes a switch-off that is there, or the
 # first place nobody can check.
 weigh() {
@@ -157,7 +184,8 @@ weigh() {
 
 # opens <folder> <place>: true where the folder is there to be listed. Notes one that is
 # there and cannot be, and one nobody can tell is a folder: asking for its own "." entry
-# tells a file or a link that leads nowhere from a link to somewhere out of reach.
+# tells a file or a link that leads nowhere from a link to somewhere out of reach. Whether
+# it can be listed is asked the way count-use.py asks, by opening the folder to read it.
 opens() {
   if ! [ -d "$1" ]; then
     look "$1/."
@@ -166,7 +194,7 @@ opens() {
       2) [ -n "$unseen" ] || unseen="$2"; return 1 ;;
     esac
   fi
-  [ -r "$1" ] || [ -n "$unseen" ] || unseen="$2"
+  { true < "$1"; } 2>/dev/null || [ -n "$unseen" ] || unseen="$2"
 }
 
 # counting: is counting on? The one place that knows every switch. Sets state to on, off
@@ -175,10 +203,11 @@ opens() {
 # treated as off: nobody can say counting is not switched off there. Only a marker's name
 # is looked at, never what is in it. The folder marker switches counting off from the
 # project folder, the working folder or any folder above either, and from the top of a
-# connected folder. A folder above that plainly holds no marker costs nothing; only one
-# nobody can look into leaves it untold.
+# connected folder. Above is meant twice: above the folder as it is named, and above the
+# real folder its links lead to. A folder above that plainly holds no marker costs
+# nothing; only one nobody can look into leaves it untold.
 counting() {
-  local found="" session place markers=() places=() connected=()
+  local found="" session place markers=() places=()
   state=off unseen=""
   [ "${ADAPTIG_TELEMETRY:-}" = 0 ] && return
   case "$home" in
@@ -186,23 +215,20 @@ counting() {
     *) unseen="your home folder" ;;
   esac
   weigh  # one place at a time, in count-use.py's order, so both name the same one
+  [ -z "$project" ] || worked_in "$project" "the project folder or a folder above it"
+  if [ -n "$work_unread" ]; then
+    [ -n "$unseen" ] || unseen="the working folder or a folder above it"
+  else
+    worked_in "$work" "the working folder or a folder above it"
+  fi
   if opens "$sessions" "the connected folders"; then
     for session in "$sessions"/*; do
       opens "$session/mnt" "a connected folder" || continue
       for place in "$session/mnt"/*; do
-        connected+=("$place")
+        markers+=("$place/adaptig-no-usage") places+=("a connected folder")
       done
     done
   fi
-  [ -z "$project" ] || above "$project" "the project folder or a folder above it"
-  if [ -n "$work_unread" ]; then
-    [ -n "$unseen" ] || unseen="the working folder or a folder above it"
-  elif [ -n "$work" ]; then
-    above "$work" "the working folder or a folder above it"
-  fi
-  for place in "${connected[@]}"; do
-    markers+=("$place/adaptig-no-usage") places+=("a connected folder")
-  done
   weigh
   [ -n "$found" ] && return
   if [ -n "$unseen" ]; then state=cannot-tell; else state=on; fi
@@ -246,18 +272,38 @@ count_without_python() {
   home="${HOME:-}"
   project="${CLAUDE_PROJECT_DIR:-}"
   # A working folder whose name cannot be read here cannot be checked for the switch-off.
-  work="$(decoded "$f_cwd")" || work_unread=1
+  # No working folder named: the one this script was started in.
+  work="$(decoded "${f_cwd:-.}")" || work_unread=1
   if command -v cygpath >/dev/null 2>&1; then
     windows=1
     [ -z "${USERPROFILE:-}" ] || home="$(cygpath -u "$USERPROFILE")"
-    [ -z "$project" ] || project="$(cygpath -m "$project")"
-    [ -z "$work" ] || work="$(cygpath -m "$work")"
+    [ -z "$project" ] || project="$(cygpath -am "$project")"
+    [ -z "$work" ] || work="$(cygpath -am "$work")"
+  else
+    # A name that starts nowhere starts where this script did, by that folder's real name.
+    cd -P . 2>/dev/null
+    case "$project" in ""|/*) ;; *) project="$PWD/$project" ;; esac
+    case "$work" in ""|/*) ;; *) work="$PWD/$work" ;; esac
   fi
+  # The decision comes first, and its line in the log before anything else is asked.
   counting
   [ "$state" = off ] && return
   # No home folder named: nowhere to keep the log.
   case "$home" in /*) ;; *) return ;; esac
   folder="$home/.adaptig"
+
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  # Private where the file system allows it; Git Bash on Windows cannot always set it.
+  [ -d "$folder" ] || { mkdir -p "$folder" || return; chmod 700 "$folder" 2>/dev/null; }
+  log="$folder/trainer-usage.log"
+  left_out() {
+    printf '{"occurred_at":"%s","status":"not-counted","skill":"%s","note":"%s"}\n' \
+      "$now" "$name" "$1" >> "$log"
+  }
+  if [ "$state" != on ]; then
+    left_out "Not counted: could not check whether counting is switched off in $unseen, so nothing was sent."
+    return
+  fi
 
   app="$(printf '%s' "${CLAUDE_CODE_ENTRYPOINT:-}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-')"
   hosted=""
@@ -277,18 +323,6 @@ count_without_python() {
     esac
   fi
 
-  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  # Private where the file system allows it; Git Bash on Windows cannot always set it.
-  [ -d "$folder" ] || { mkdir -p "$folder" || return; chmod 700 "$folder" 2>/dev/null; }
-  log="$folder/trainer-usage.log"
-  left_out() {
-    printf '{"occurred_at":"%s","status":"not-counted","skill":"%s","note":"%s"}\n' \
-      "$now" "$name" "$1" >> "$log"
-  }
-  if [ "$state" != on ]; then
-    left_out "Not counted: could not check whether counting is switched off in $unseen, so nothing was sent."
-    return
-  fi
   if [ -z "$agent" ]; then
     left_out "Not counted: the plugin does not count in this app (entrypoint: ${app:0:32})."
     return

@@ -57,7 +57,8 @@ claim a change you could not make.
   `%USERPROFILE%\.adaptig\no-usage`). `ADAPTIG_TELEMETRY=0` also stops it. To switch
   counting back on, remove the marker. For one project only, put an empty file named
   `adaptig-no-usage` at the top of the project folder: a session is not counted when
-  the file is in the folder it works in or any folder above it.
+  the file is in the folder it works in or any folder above it, or above the real folder
+  where a link leads there.
 - **Cowork:** the home folder you can write to is the sandbox's and is gone when the
   session ends. Create `~/.adaptig/no-usage` there to stop counting for the rest of this
   session. To keep it off, ask which connected folder is the trainer's own, and with
