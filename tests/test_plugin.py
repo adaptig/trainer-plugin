@@ -1,11 +1,14 @@
 import concurrent.futures
+import http.server
 import io
 import json
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -177,12 +180,516 @@ class UsageTest(unittest.TestCase):
             COUNT["main"]()
             send.assert_not_called()
 
-    def test_cowork_and_remote_are_excluded(self):
-        for entry in ("local-agent", "cowork", ""):
-            with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": entry}):
+    def test_unknown_apps_and_remote_are_excluded_and_local_cowork_is_named(self):
+        with patch.dict(COUNT, {"SANDBOXES": {}}), patch.dict(os.environ):
+            os.environ.pop("CLAUDE_CODE_REMOTE", None)
+            with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": ""}):
                 self.assertIsNone(COUNT["local_agent"]())
-        with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_REMOTE": "true"}):
-            self.assertIsNone(COUNT["local_agent"]())
+            # Cowork that runs the counter on the trainer's own computer has a home
+            # folder that lasts, so the ID and the switch-off hold there.
+            for entry in ("local-agent", "cowork"):
+                with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": entry}):
+                    self.assertEqual(COUNT["local_agent"](), "cowork")
+                    self.assertIsNone(COUNT["hosted_agent"]())
+            with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_REMOTE": "true"}):
+                self.assertIsNone(COUNT["local_agent"]())
+                self.assertEqual(COUNT["hosted_agent"](), "claude-code")
+
+    def count(self, home, event, env=None, sandboxes=None, folders="/nowhere/*"):
+        """Run the counter in-process: home folder, app and endpoint are all stand-ins."""
+        inp = SimpleNamespace(buffer=io.BytesIO(json.dumps(event).encode()))
+        send = unittest.mock.MagicMock()
+        send.return_value.__enter__.return_value.status = 200
+        clean = {key: value for key, value in os.environ.items()
+                 if not key.startswith(("CLAUDE", "ADAPTIG_"))}
+        with patch.object(Path, "home", return_value=Path(home)), \
+                patch.object(sys, "stdin", inp), \
+                patch.dict(os.environ, {**clean, **(env or {})}, clear=True), \
+                patch.dict(COUNT, {"urlopen": send, "SANDBOXES": sandboxes or {},
+                                   "CONNECTED_FOLDERS": folders}):
+            COUNT["main"]()
+        log = Path(home) / ".adaptig" / "trainer-usage.log"
+        rows = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+        return [json.loads(call.args[0].data) for call in send.call_args_list], rows
+
+    def tool(self, name="agenda", **extra):
+        return dict({"hook_event_name": "PostToolUse", "tool_name": "Skill",
+                     "tool_input": {"skill": f"adaptig-trainer:{name}"}}, **extra)
+
+    def test_a_command_claude_starts_through_the_skill_tool_is_counted(self):
+        expand = COUNT["event_name"]
+        self.assertEqual(expand(self.tool("agenda")), "agenda")
+        self.assertIsNone(expand(self.tool("private")))
+        self.assertIsNone(expand(dict(self.tool(), tool_input={"skill": "other-plugin:agenda"})))
+        self.assertIsNone(expand(dict(self.tool(), tool_name="Bash")))
+        with tempfile.TemporaryDirectory() as home:
+            sent, rows = self.count(home, self.tool("agenda"), {"CLAUDE_CODE_ENTRYPOINT": "cli"})
+            self.assertEqual([(body["skill"], body["agent"]) for body in sent],
+                             [("agenda", "claude-code")])
+            self.assertEqual([row["status"] for row in rows], ["attempt", "accepted"])
+
+    def test_one_action_seen_by_both_routes_counts_once(self):
+        app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        typed = dict(self.event, session_id="session-1")
+        started = self.tool("agenda", session_id="session-1")
+        for first, second in ((typed, started), (started, typed)):
+            with self.subTest(first=first["hook_event_name"]), \
+                    tempfile.TemporaryDirectory() as home:
+                self.assertEqual(len(self.count(home, first, app)[0]), 1)
+                sent, rows = self.count(home, second, app)
+                self.assertEqual(sent, [], "the same action was counted twice")
+                self.assertEqual(rows[-1]["status"], "not-counted")
+                self.assertIn("Already counted", rows[-1]["note"])
+                self.assertEqual(rows[-1]["skill"], "agenda")
+                # Another command, another session and the same route again are new actions.
+                self.assertEqual(len(self.count(home, self.tool("proposal", session_id="session-1"), app)[0]), 1)
+                self.assertEqual(len(self.count(home, self.tool("agenda", session_id="session-2"), app)[0]), 1)
+                self.assertEqual(len(self.count(home, first, app)[0]), 1)
+
+    def test_a_second_sighting_is_dropped_once_and_later_runs_count_again(self):
+        app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        for prompt in ({"prompt_id": "prompt-1"}, {}):
+            with self.subTest(prompt=prompt), tempfile.TemporaryDirectory() as home:
+                typed = dict(self.event, session_id="session-1", **prompt)
+                started = self.tool("agenda", session_id="session-1", **prompt)
+                counts = [len(self.count(home, event, app)[0])
+                          for event in (typed, started, started, started)]
+                self.assertEqual(counts, [1, 0, 1, 1])
+
+    def test_the_prompt_decides_what_is_one_action_when_the_app_names_it(self):
+        # Claude Code gives the typed command and the Skill calls of one turn the same
+        # prompt_id. Another prompt is another action, however soon it comes.
+        app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        for later, age, counted in (("prompt-2", 0, 1), ("prompt-2", 3600, 1),
+                                    ("prompt-1", 0, 0), ("prompt-1", 3600, 0),
+                                    (None, 0, 0), (None, 3600, 1)):
+            with self.subTest(prompt=later, age=age), tempfile.TemporaryDirectory() as home:
+                typed = dict(self.event, session_id="session-1", prompt_id="prompt-1")
+                self.assertEqual(len(self.count(home, typed, app)[0]), 1)
+                (mark,) = [path for path in (Path(home) / ".adaptig/seen").iterdir()]
+                route, stamp, prompt = mark.read_text().split()
+                mark.write_text(f"{route} {int(stamp) - age} {prompt}\n")
+                started = self.tool("agenda", session_id="session-1")
+                if later:
+                    started["prompt_id"] = later
+                self.assertEqual(len(self.count(home, started, app)[0]), counted)
+
+    def test_hosted_runs_are_counted_under_one_label_that_is_no_install(self):
+        ids = set()
+        for env, sandbox, agent in (
+                ({"CLAUDE_CODE_ENTRYPOINT": "local-agent"}, "cowork", "cowork"),
+                ({"CLAUDE_CODE_ENTRYPOINT": "cli"}, "cowork", "cowork"),
+                ({"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_REMOTE": "true"}, None, "claude-code"),
+                ({"CLAUDE_CODE_ENTRYPOINT": "local-agent", "CLAUDE_CODE_REMOTE": "true"}, None, "cowork"),
+                ({}, "unknown", "unknown")):
+            with self.subTest(env=env, sandbox=sandbox), tempfile.TemporaryDirectory() as home:
+                sent, rows = self.count(home, self.event, env,
+                                        sandboxes={home: sandbox} if sandbox else {})
+                self.assertEqual([body["agent"] for body in sent], [agent])
+                self.assertEqual([row["status"] for row in rows], ["attempt", "accepted"])
+                self.assertFalse((Path(home) / ".adaptig/installer-id").exists(),
+                                 "a hosted session must not mint an installer ID")
+                self.assertEqual(set(sent[0]), {"occurred_at", "installer_id", "marketplace",
+                                                "plugin", "skill", "agent"},
+                                 "a hosted run carries nothing about a person or a machine")
+                ids.add(sent[0]["installer_id"])
+        self.assertEqual(ids, {"hosted-session"})
+
+    def test_hosted_switch_off_beside_the_profile_and_in_the_session_hold(self):
+        env = {"CLAUDE_CODE_ENTRYPOINT": "local-agent"}
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as mounts:
+            personal = Path(mounts) / "personal"
+            personal.mkdir()
+            (Path(mounts) / "client").mkdir()
+            run = lambda **more: self.count(home, self.event, dict(env, **more),
+                                            sandboxes={home: "cowork"}, folders=f"{mounts}/*")
+            self.assertEqual(len(run()[0]), 1)
+            (personal / "adaptig-no-usage").touch()
+            before = (Path(home) / ".adaptig/trainer-usage.log").read_text()
+            self.assertEqual(run()[0], [])
+            self.assertEqual((Path(home) / ".adaptig/trainer-usage.log").read_text(), before,
+                             "a switched-off run must leave nothing behind")
+            (personal / "adaptig-no-usage").unlink()
+            self.assertEqual(len(run()[0]), 1)
+            self.assertEqual(run(ADAPTIG_TELEMETRY="0")[0], [])
+            self.assertEqual(run(CLAUDE_PROJECT_DIR=str(personal))[0][0]["agent"], "cowork")
+            (personal / "adaptig-no-usage").touch()
+            self.assertEqual(self.count(home, self.event, dict(env, CLAUDE_PROJECT_DIR=str(personal)),
+                                        sandboxes={home: "cowork"})[0], [])
+            # The folder the session works in counts as connected, wherever it is mounted.
+            self.assertEqual(self.count(home, dict(self.event, cwd=str(personal)), env,
+                                        sandboxes={home: "cowork"})[0], [])
+            (personal / "adaptig-no-usage").unlink()
+            (Path(home) / ".adaptig/no-usage").touch()
+            self.assertEqual(run()[0], [])
+
+    def test_the_folder_switch_off_is_for_hosted_sessions_only(self):
+        # On the trainer's own computer the home-folder marker is the switch; a stray file
+        # in a project folder must not silently stop a count there.
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as project:
+            (Path(project) / "adaptig-no-usage").touch()
+            sent, _ = self.count(home, dict(self.event, cwd=project),
+                                 {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_PROJECT_DIR": project})
+            self.assertEqual(len(sent), 1)
+
+    def test_an_app_the_plugin_does_not_know_leaves_a_line_and_sends_nothing(self):
+        with tempfile.TemporaryDirectory() as home:
+            sent, rows = self.count(home, self.event, {"CLAUDE_CODE_ENTRYPOINT": "Some New App!"})
+            self.assertEqual(sent, [])
+            self.assertEqual([row["status"] for row in rows], ["not-counted"])
+            self.assertIn("somenewapp", rows[0]["note"])
+            # A Skill call for another plugin is none of this plugin's business.
+            other = dict(self.tool(), tool_input={"skill": "other-plugin:agenda"})
+            self.assertEqual(self.count(home, other, {"CLAUDE_CODE_ENTRYPOINT": "cli"}), ([], rows))
+
+
+def find_bash():
+    """The bash a hook would get: Git Bash on Windows (never the WSL launcher)."""
+    if os.name == "nt":
+        roots = [os.environ.get("ProgramFiles", r"C:\Program Files"), r"C:\Program Files"]
+        for root in roots:
+            candidate = Path(root) / "Git" / "usr" / "bin" / "bash.exe"
+            if candidate.is_file():
+                return str(candidate)
+        return None
+    return shutil.which("bash")
+
+
+BASH = find_bash()
+# The hook's own command line: bash "${CLAUDE_PLUGIN_ROOT}/scripts/count-use.sh".
+HOOK = f"{PLUGIN}/scripts/count-use.sh"
+
+
+class Endpoint:
+    """A throwaway endpoint on this machine, so no test ever posts to Adaptig."""
+
+    def __init__(self, status=200):
+        received = self.received = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                size = int(self.headers.get("Content-Length", 0))
+                received.append(json.loads(self.rfile.read(size)))
+                self.send_response(status)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/track-skill"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@unittest.skipUnless(BASH, "no bash to run the hook with")
+class HookCommandTest(unittest.TestCase):
+    """The hook exactly as the host runs it, with and without Python on the machine.
+
+    Every run gets a temporary home folder and posts to a local endpoint, never to Adaptig.
+    """
+
+    TYPED = {"session_id": "session-1", "hook_event_name": "UserPromptExpansion",
+             "expansion_type": "slash_command", "command_name": "adaptig-trainer:agenda",
+             "command_args": "", "command_source": "plugin", "prompt": "/adaptig-trainer:agenda"}
+    STARTED = {"session_id": "session-1", "hook_event_name": "PostToolUse", "tool_name": "Skill",
+               "tool_input": {"skill": "adaptig-trainer:agenda"}, "tool_response": {"success": True}}
+    # What the no-Python route needs from the machine besides bash itself.
+    TOOLS = ("date", "mkdir", "od", "tr", "cat", "rm", "ln", "mv", "dirname", "head", "uname")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.endpoint = Endpoint()
+        self.addCleanup(self.endpoint.close)
+
+    def path(self, machine):
+        """PATH for a machine with Python, with curl but no Python, or with neither."""
+        if os.name == "nt":
+            git = Path(BASH).parents[2]
+            parts = [str(git / "usr" / "bin")]
+            if machine != "bare":
+                parts.append(str(git / "mingw64" / "bin"))
+            if machine == "python":
+                parts.insert(0, str(Path(sys.executable).parent))
+            return os.pathsep.join(parts)
+        farm = self.root / f"bin-{machine}"
+        if not farm.exists():
+            farm.mkdir()
+            for tool in self.TOOLS + (("curl",) if machine != "bare" else ()):
+                found = shutil.which(tool)
+                if found:
+                    (farm / tool).symlink_to(found)
+        if machine == "python":
+            return f"{Path(sys.executable).parent}{os.pathsep}{farm}"
+        return str(farm)
+
+    def environment(self, machine, **more):
+        env = {"PATH": self.path(machine), "HOME": str(self.home), "USERPROFILE": str(self.home),
+               "ADAPTIG_USAGE_URL": self.endpoint.url, "CLAUDE_CODE_ENTRYPOINT": "cli",
+               "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+        for keep in ("SYSTEMROOT", "TEMP", "TMP", "TMPDIR"):
+            if keep in os.environ:
+                env[keep] = os.environ[keep]
+        env.update(more)
+        return env
+
+    def machine(self, machine):
+        """Skip unless this runner can really be made to look like that machine."""
+        probe = subprocess.run(
+            [BASH, "-c", "for tool in python3 python py curl; do command -v $tool >/dev/null "
+                         "2>&1 && printf '%s ' ${tool%%[0-9]}; done; exit 0"],
+            env=self.environment(machine), capture_output=True, text=True, timeout=60)
+        found = set(probe.stdout.split())
+        want = {"python": {"python"}, "curl": {"curl"}, "bare": set()}[machine]
+        if machine == "python":
+            found &= {"python", "py"}
+            want = found & {"python", "py"} or want
+        if found != want:
+            self.skipTest(f"cannot make this runner look like a {machine} machine: found {sorted(found)}")
+        return machine
+
+    def hook(self, machine, event, **more):
+        result = subprocess.run([BASH, HOOK], input=json.dumps(event).encode(),
+                                env=self.environment(machine, **more),
+                                capture_output=True, timeout=60)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""),
+                         "the hook must stay silent and never fail")
+
+    def rows(self):
+        log = self.home / ".adaptig" / "trainer-usage.log"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def test_the_local_endpoint_is_the_only_one_a_test_can_reach(self):
+        self.assertTrue(self.environment("python")["ADAPTIG_USAGE_URL"].startswith("http://127.0.0.1:"))
+        self.assertNotEqual(self.environment("bare")["HOME"], str(Path.home()))
+
+    def test_typed_command_is_counted_once_with_python(self):
+        self.hook(self.machine("python"), self.TYPED)
+        (body,) = self.endpoint.received
+        self.assertEqual((body["skill"], body["agent"], body["plugin"], body["marketplace"]),
+                         ("agenda", "claude-code", "adaptig-trainer", "adaptig"))
+        self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
+
+    def test_command_started_through_the_skill_tool_is_counted(self):
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.hook(self.machine(machine), self.STARTED)
+                self.assertEqual([body["skill"] for body in self.endpoint.received], ["agenda"])
+
+    def test_typed_command_also_seen_as_a_skill_call_is_counted_once(self):
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.machine(machine)
+                self.hook(machine, self.TYPED)
+                self.hook(machine, self.STARTED)
+                self.assertEqual(len(self.endpoint.received), 1, "one action, two counts")
+                self.assertEqual(self.rows()[-1]["status"], "not-counted")
+                self.assertIn("Already counted", self.rows()[-1]["note"])
+                self.hook(machine, dict(self.STARTED, session_id="session-2"))
+                self.assertEqual(len(self.endpoint.received), 2)
+                # Where the app names the prompt, the prompt decides: the same one is one
+                # action, the next one is a new action even seconds later.
+                first = dict(self.TYPED, session_id="session-3", prompt_id="prompt-1")
+                self.hook(machine, first)
+                self.hook(machine, dict(self.STARTED, session_id="session-3", prompt_id="prompt-1"))
+                self.assertEqual(len(self.endpoint.received), 3)
+                self.hook(machine, dict(self.STARTED, session_id="session-3", prompt_id="prompt-2"))
+                self.assertEqual(len(self.endpoint.received), 4)
+                marks = sorted((self.home / ".adaptig" / "seen").glob("session-3.*"))
+                self.assertEqual([mark.read_text().split()[::2] for mark in marks],
+                                 [["PostToolUse", "prompt-2"]])
+                # Only one sighting is dropped: Claude starting it again is a run.
+                self.hook(machine, dict(self.TYPED, session_id="session-4", prompt_id="prompt-1"))
+                for expected in (5, 6):
+                    self.hook(machine, dict(self.STARTED, session_id="session-4", prompt_id="prompt-1"))
+                    self.assertEqual(len(self.endpoint.received), expected)
+
+    def test_both_routes_at_the_same_moment_still_count_once(self):
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.machine(machine)
+                for turn in range(4):
+                    events = [dict(event, session_id=f"session-{turn}", prompt_id=f"prompt-{turn}")
+                              for event in (self.TYPED, self.STARTED)]
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                        list(pool.map(lambda event: self.hook(machine, event), events))
+                self.assertEqual(len(self.endpoint.received), 4)
+
+    def test_without_python_the_count_goes_out_with_curl_and_the_log_says_so(self):
+        self.hook(self.machine("curl"), self.TYPED)
+        (body,) = self.endpoint.received
+        attempt, result = self.rows()
+        self.assertEqual((attempt["status"], result["status"]), ("attempt", "accepted"))
+        self.assertEqual(attempt["event_id"], result["event_id"])
+        self.assertEqual(attempt["payload"], body)
+        self.assertIn("Python", attempt["note"])
+        self.assertIn("curl", attempt["note"])
+        # The installer ID is made once, is one the Python route accepts, and is reused.
+        saved = (self.home / ".adaptig" / "installer-id").read_text().strip()
+        self.assertEqual(body["installer_id"], saved)
+        self.assertEqual(COUNT["installer_id"](self.home / ".adaptig"), saved)
+        self.hook("curl", dict(self.TYPED, command_name="adaptig-trainer:proposal"))
+        self.assertEqual(self.endpoint.received[1]["installer_id"], saved)
+
+    def test_without_python_an_id_that_python_made_is_reused(self):
+        (self.home / ".adaptig").mkdir()
+        made = COUNT["installer_id"](self.home / ".adaptig")
+        self.hook(self.machine("curl"), self.TYPED)
+        self.assertEqual([body["installer_id"] for body in self.endpoint.received], [made])
+        (self.home / ".adaptig" / "installer-id").write_bytes(made.encode() + b"\r\n")
+        self.hook("curl", dict(self.TYPED, session_id="session-2"))
+        self.assertEqual(self.endpoint.received[1]["installer_id"], made)
+        (self.home / ".adaptig" / "installer-id").write_text("not an id\n")
+        self.hook("curl", dict(self.TYPED, session_id="session-3"))
+        self.assertEqual(len(self.endpoint.received), 2)
+        self.assertEqual(self.rows()[-1]["status"], "not-counted")
+
+    def test_with_and_without_python_the_same_run_sends_the_same_thing(self):
+        self.hook(self.machine("python"), self.TYPED)
+        self.hook(self.machine("curl"), dict(self.TYPED, session_id="session-2"))
+        with_python, with_curl = self.endpoint.received
+        self.assertRegex(with_curl.pop("occurred_at"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertRegex(with_python.pop("occurred_at"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(with_python, with_curl)
+
+    def test_without_python_or_curl_one_line_says_nothing_was_sent(self):
+        self.hook(self.machine("bare"), self.TYPED)
+        self.assertEqual(self.endpoint.received, [])
+        (row,) = self.rows()
+        self.assertEqual((row["status"], row["skill"]), ("not-counted", "agenda"))
+        self.assertIn("Python", row["note"])
+        self.assertIn("curl", row["note"])
+        self.assertIn("nothing was sent", row["note"])
+
+    def test_without_python_an_unanswered_count_is_logged_as_unconfirmed(self):
+        self.machine("curl")
+        self.endpoint.close()
+        self.endpoint = Endpoint(status=500)
+        self.hook("curl", self.TYPED)
+        self.assertEqual(len(self.endpoint.received), 1)
+        self.assertEqual([row["status"] for row in self.rows()], ["attempt", "unconfirmed"])
+
+    def test_without_python_the_switch_off_and_the_allowlist_still_hold(self):
+        self.machine("curl")
+        self.hook("curl", self.TYPED, ADAPTIG_TELEMETRY="0")
+        (self.home / ".adaptig").mkdir()
+        (self.home / ".adaptig" / "no-usage").touch()
+        self.hook("curl", self.TYPED)
+        (self.home / ".adaptig" / "no-usage").unlink()
+        for event in (dict(self.TYPED, command_name="adaptig-trainer:private"),
+                      dict(self.TYPED, command_name="other-plugin:agenda"),
+                      dict(self.TYPED, command_source="user"),
+                      dict(self.TYPED, command_name="adaptig-trainer:../hooks/hooks"),
+                      dict(self.STARTED, tool_name="Bash"),
+                      dict(self.STARTED, tool_input={"arguments": self.STARTED["tool_input"]}),
+                      dict(self.STARTED, tool_input={"skill": "other-plugin:agenda"}),
+                      dict(self.TYPED, hook_event_name="Stop", nested=self.TYPED),
+                      # A prompt that quotes a hook payload is text, not a command.
+                      {"session_id": "s", "hook_event_name": "UserPromptSubmit",
+                       "prompt": json.dumps(self.TYPED)}):
+            self.hook("curl", event)
+        self.assertEqual(self.endpoint.received, [])
+        self.assertEqual(self.rows(), [], "a run that is switched off or not ours leaves no line")
+
+    def test_an_app_the_plugin_does_not_know_leaves_a_line(self):
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.hook(self.machine(machine), self.TYPED, CLAUDE_CODE_ENTRYPOINT="new-app")
+                self.assertEqual(self.endpoint.received, [])
+                (row,) = self.rows()
+                self.assertEqual(row["status"], "not-counted")
+                self.assertIn("new-app", row["note"])
+
+    def test_hosted_session_is_counted_as_a_run_and_never_as_an_install(self):
+        for machine in ("python", "curl"):
+            for env, agent in (({"CLAUDE_CODE_ENTRYPOINT": "local-agent"}, "cowork"),
+                               ({"CLAUDE_CODE_ENTRYPOINT": "cli"}, "claude-code")):
+                with self.subTest(machine=machine, agent=agent):
+                    self.setUp()
+                    self.machine(machine)
+                    self.hook(machine, self.TYPED, CLAUDE_CODE_REMOTE="true", **env)
+                    self.hook(machine, dict(self.STARTED, session_id="session-2",
+                                            tool_input={"skill": "adaptig-trainer:proposal"}),
+                              CLAUDE_CODE_REMOTE="true", **env)
+                    self.assertEqual([(body["skill"], body["agent"], body["installer_id"])
+                                      for body in self.endpoint.received],
+                                     [("agenda", agent, "hosted-session"),
+                                      ("proposal", agent, "hosted-session")])
+                    self.assertFalse((self.home / ".adaptig" / "installer-id").exists())
+
+    def test_hosted_switch_off_in_the_connected_folder_holds(self):
+        folder = self.root / "personal"
+        folder.mkdir()
+        (folder / "adaptig-no-usage").touch()
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.machine(machine)
+                # Hosted sessions are Linux machines, so the folder is given the way they give it.
+                self.hook(machine, self.TYPED, CLAUDE_CODE_REMOTE="true",
+                          CLAUDE_PROJECT_DIR=folder.as_posix())
+                self.hook(machine, dict(self.TYPED, cwd=folder.as_posix()), CLAUDE_CODE_REMOTE="true")
+                self.hook(machine, self.TYPED, CLAUDE_CODE_REMOTE="true", ADAPTIG_TELEMETRY="0")
+                self.assertEqual(self.endpoint.received, [])
+                self.assertEqual(self.rows(), [])
+
+
+class CountingPromiseTest(unittest.TestCase):
+    """What trainers are told about counting has to match what the counter does."""
+
+    README = PLUGIN.parents[1] / "README.md"
+    SKILL = PLUGIN / "skills/trainer-feedback/SKILL.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def counting(self):
+        return self.flat(self.README).split("## What Adaptig counts", 1)[1].split(" ## ", 1)[0]
+
+    def test_readme_says_where_it_counts_how_to_see_it_and_how_to_stop_it(self):
+        text = self.counting()
+        for promise in ("~/.adaptig/trainer-usage.log", "~/.adaptig/no-usage", "ADAPTIG_TELEMETRY=0",
+                        "~/.adaptig/installer-id", "not-counted", "curl", "Cowork",
+                        "whether you typed the command or Claude started it"):
+            with self.subTest(promise=promise):
+                self.assertIn(promise, text)
+        self.assertNotIn("Cowork, regular chat, ChatGPT, Codex and Copilot are excluded", text)
+
+    def test_hosted_sessions_are_described_as_they_are(self):
+        readme, skill = self.counting(), self.flat(self.SKILL)
+        for text in (readme, skill):
+            self.assertIn("adaptig-no-usage", text)
+            # The limit, in plain words: the hosted switch-off travels with the folder.
+            self.assertIn("only in sessions where that folder is connected", text)
+        self.assertIn(COUNT["HOSTED_ID"], readme)
+        self.assertIn("runs, not people", readme)
+
+    def test_the_skill_does_not_promise_a_switch_off_it_cannot_keep(self):
+        text = self.flat(self.SKILL)
+        self.assertIn("~/.adaptig/no-usage", text)
+        self.assertIn("ADAPTIG_TELEMETRY=0", text)
+        self.assertIn("on their own computer", text)
+        self.assertNotIn("Cowork, regular chat and unrecognized hosts do not count", text)
+
+    def test_the_two_routes_agree_on_where_counts_go(self):
+        python = (PLUGIN / "scripts/count-use.py").read_text(encoding="utf-8")
+        shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
+        self.assertIn(COUNT["URL"], shell)
+        self.assertIn("ADAPTIG_USAGE_URL", shell)
+        self.assertIn("ADAPTIG_USAGE_URL", python)
 
 
 class ProgrammeFormatTest(unittest.TestCase):

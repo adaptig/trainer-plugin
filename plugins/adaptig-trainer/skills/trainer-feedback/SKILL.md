@@ -48,12 +48,32 @@ Say plainly that it reaches Adaptig only once they send it.
 
 ## Switching off usage counting
 
-On a supported local Code host, create `~/.adaptig/no-usage` in the trainer's real OS
-home (on Windows, `%USERPROFILE%\.adaptig\no-usage`). To switch counting back on, remove
-that marker. `ADAPTIG_TELEMETRY=0` also stops it. If you cannot write to the real home,
-give those instructions and avoid claiming to have changed the setting. Cowork,
-regular chat and unrecognized hosts do not count. Use the saved installer ID when
-requesting deletion of earlier counts.
+Adaptig counts runs, not people: the command or skill name, the app and the time. Where
+the switch lives depends on where the plugin runs. Say which of these you did, and never
+claim a change you could not make.
+
+- **On their own computer** (Claude Code, the Code tab in Claude Desktop): create
+  `~/.adaptig/no-usage` in the trainer's real OS home (on Windows,
+  `%USERPROFILE%\.adaptig\no-usage`). `ADAPTIG_TELEMETRY=0` also stops it. To switch
+  counting back on, remove the marker.
+- **Cowork:** the home folder you can write to is the sandbox's and is gone when the
+  session ends. Create `~/.adaptig/no-usage` there to stop counting for the rest of this
+  session. To keep it off, ask which connected folder is the trainer's own, and with
+  their yes put an empty file named `adaptig-no-usage` at the top of it, beside
+  `adaptig-trainer-profile.md` if they keep one. Never put it in a client or shared
+  folder without asking. Tell them plainly: it holds only in sessions where that folder
+  is connected, and a session without it is counted. Also give them the line above to do
+  on their own computer themselves, because Claude Desktop can run the counter there.
+- **Claude Code on the web:** `ADAPTIG_TELEMETRY=0` in the environment's settings, or
+  `adaptig-no-usage` at the top of the repository.
+- **ChatGPT, Codex and Copilot** do not count; there is nothing to switch off. Claude's
+  regular chat normally does not run the counter either. Where it does, it is a hosted
+  session like Cowork's sandbox, with no folder to keep the switch in.
+
+Runs from the trainer's own computer carry the installer ID saved in
+`~/.adaptig/installer-id`; use it when requesting deletion of earlier counts. Hosted
+runs (Cowork's sandbox, Claude Code on the web) carry no ID, so Adaptig cannot pick out
+one trainer's runs to delete them.
 
 ## Language
 

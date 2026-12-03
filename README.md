@@ -131,17 +131,46 @@ Linux need a suitable font. Portable HTML is available if that font is missing.
 
 ## What Adaptig counts
 
-On recognized local Claude Code and Desktop Code hosts with Bash and Python,
-the plugin can send the command or skill name, app, time and random installer
-ID to Adaptig. Cowork, regular chat, ChatGPT, Codex and Copilot are excluded. No prompts, client details,
-files or generated content are counted.
+Adaptig counts runs, not people. Each time one of the plugin's commands or skills runs
+in Claude Code, Claude Desktop or Cowork, the plugin sends Adaptig its name, the app and
+the time. A run counts once, whether you typed the command or Claude started it for
+you. No prompts, client details, files or generated content are sent. ChatGPT, Codex
+and both Copilots are never counted: the counter does not run there.
 
-Attempts and delivery status are recorded in `~/.adaptig/trainer-usage.log`.
-An accepted attempt received an HTTP success response. An unconfirmed attempt
-has no confirmation. The marker `~/.adaptig/no-usage` or the environment setting
-`ADAPTIG_TELEMETRY=0` turns counting off. On Windows, `~` is your user home.
-For deletion requests, use `/adaptig-trainer:feedback` with the ID from
-`~/.adaptig/installer-id`.
+**On your own computer** the count also carries a random installer ID, kept in
+`~/.adaptig/installer-id`. This covers Claude Code, the Code tab in Claude Desktop, and
+Cowork when Claude Desktop runs the plugin on your computer.
+
+**In a hosted session** nothing is kept from one session to the next, so there is no ID.
+This covers Claude Code on the web, Cowork when it runs the plugin in its own sandbox,
+and Claude's regular chat in the cases where it runs the counter at all. Every hosted
+run carries the same fixed label, `hosted-session`, in place of an ID. Adaptig sees that
+a command ran, and cannot tell who ran it, on which computer, or which other runs were
+yours.
+
+**What you can see.** Each run leaves lines in `~/.adaptig/trainer-usage.log`: an
+`attempt` line with exactly what was sent, then `accepted` when Adaptig answered or
+`unconfirmed` when it did not. A `not-counted` line says why a run was left out. In a
+hosted session that log sits in the session's own home folder and goes when the session
+ends. Counting needs Bash and Python 3.9+. Without Python the plugin sends the count
+with curl and the log says so; without both, the log says nothing was sent.
+
+**Switching it off.** While counting is off, nothing is sent and nothing is logged.
+
+- **On your own computer:** create an empty file `~/.adaptig/no-usage`, or set
+  `ADAPTIG_TELEMETRY=0`. It stays off until you remove the file. On Windows, `~` is your
+  user home.
+- **Cowork:** do that, and also put an empty file named `adaptig-no-usage` at the top
+  of the folder you connect, beside `adaptig-trainer-profile.md` if you keep your
+  details there. The second file is for Cowork's sandbox, and it holds only in sessions
+  where that folder is connected. A hosted session with no connected folder, or with a
+  folder that does not have the file, is counted.
+- **Claude Code on the web:** set `ADAPTIG_TELEMETRY=0` in the environment's settings,
+  or keep `adaptig-no-usage` at the top of the repository.
+
+**Deleting earlier counts.** Use `/adaptig-trainer:feedback` with the ID from
+`~/.adaptig/installer-id`. Hosted runs carry no ID, so Adaptig cannot pick yours out
+to delete them.
 
 ## Updates
 
@@ -154,7 +183,7 @@ claude plugin update adaptig-trainer@adaptig
 ```
 
 Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
-from **Plugins**, check that **adaptig-trainer** is at **1.5.0** or later, and open a
+from **Plugins**, check that **adaptig-trainer** is at **1.5.1** or later, and open a
 new conversation. Run `/adaptig-trainer:start` for the in-Claude walkthrough.
 [Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
 

@@ -15,4 +15,10 @@ Copilot reads the Claude layout (`.claude-plugin/plugin.json`, `skills/`,
 `commands/`) as it is, so do not add a root, `.plugin/` or `.github/plugin/`
 `plugin.json` to the plugin.
 
+Usage counting runs from `hooks/hooks.json` through `scripts/count-use.sh`, which hands
+over to `scripts/count-use.py` and sends the same count with curl where Python is
+missing. Change both together, and keep the README's "What Adaptig counts" and the
+`trainer-feedback` skill true to them. Tests post to a local endpoint with a temporary
+home folder; never send a test count to the real endpoint.
+
 gstack:verify: python3 -B -m unittest discover -s tests -v
