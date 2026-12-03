@@ -1062,11 +1062,14 @@ class HookCommandTest(unittest.TestCase):
                  "1": (PureWindowsPath, ["C:/Users/x/proj", "C:/Users/x/", "C:/", "d:/a//b",
                                          "//server/share/a/b", "//server/share/"])}
         for windows, (flavour, folders) in asked.items():
+            # The names go in as lines: Git Bash rewrites arguments it is started with.
             result = subprocess.run(
-                [BASH, "-c", above + 'windows="$1"; shift; for folder; do markers=() places=(); '
-                 'above "$folder" x; printf "%s\\n" "${markers[@]}" --; done', "above", windows, *folders],
-                capture_output=True, text=True, encoding="utf-8", timeout=60)
-            found = [block.split("\n") for block in result.stdout.strip("\n").removesuffix("\n--").split("\n--\n")]
+                [BASH, "-c", above + 'windows="$1"; while IFS= read -r folder; do markers=() places=(); '
+                 'above "$folder" x; printf "%s\\n" "${markers[@]}" --; done', "above", windows],
+                input="".join(folder + "\n" for folder in folders).encode("utf-8"),
+                capture_output=True, timeout=60)
+            lines = result.stdout.decode("utf-8").replace("\r\n", "\n").strip("\n")
+            found = [block.split("\n") for block in lines.removesuffix("\n--").split("\n--\n")]
             self.assertEqual(len(found), len(folders), result.stderr)
             for folder, markers in zip(folders, found):
                 with self.subTest(folder=folder, windows=windows):
