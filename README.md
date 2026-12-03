@@ -86,7 +86,7 @@ folder explicitly if it cannot be identified from the source file.
 | | `/adaptig-trainer:start` | The eight steps explained, a practice run through all of them, or help with your real client |
 | 1 | `/adaptig-trainer:win-client` | The message that gets you a meeting, or a follow-up when a client goes quiet |
 | 2 | `/adaptig-trainer:discovery-call` | Before the first call, a short brief on the company, the questions to ask and a reminder to record it; afterwards a recap of the call, a follow-up email to check and send, and a notes card the later steps work from |
-| 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table |
+| 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table. Give your own costs (co-facilitators, travel, venue, materials, your hours) and it shows what is left after them, and per hour |
 | 4 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
 | 5 | `/adaptig-trainer:agenda` | A one-page agenda the client reads before the workshop |

@@ -2878,5 +2878,76 @@ class CallResearchAndRecapTest(unittest.TestCase):
         self.assertIn("notes card", self.flat(PLUGIN / "commands/price-workshop.md"))
 
 
+class OwnCostsTest(unittest.TestCase):
+    """Step 3 counts the trainer's own costs without turning them into Adaptig fees."""
+
+    SKILL = PLUGIN / "skills/pricing-explainer/SKILL.md"
+    FEES = PLUGIN / "skills/pricing-explainer/references/fees.md"
+    COMMAND = PLUGIN / "commands/price-workshop.md"
+
+    def section(self, path, heading):
+        text = path.read_text(encoding="utf-8")
+        marker = f"\n## {heading}\n"
+        self.assertIn(marker, text, f"{path.name} has no section {heading!r}")
+        return text.split(marker, 1)[1].split("\n## ", 1)[0]
+
+    def test_the_margin_counts_facilitators_in_person_costs_and_hours(self):
+        costs = self.section(self.SKILL, "Your own costs")
+        flat = " ".join(costs.split())
+        for needed in ("**After your own costs**", "| Co-facilitators |", "what you pay each",
+                       "| In-person costs |", "travel", "venue", "materials",
+                       "| Hours |", "preparation", "| **Per hour** |",
+                       "**Left after your own costs**"):
+            with self.subTest(row=needed):
+                self.assertIn(needed, flat)
+
+    def test_no_rate_is_suggested_and_no_figure_is_added(self):
+        costs = self.section(self.SKILL, "Your own costs")
+        flat = " ".join(costs.split())
+        for needed in ("Every figure in this table comes from the trainer",
+                       "Never suggest what a co-facilitator is paid",
+                       "not as an example either", "needs your figure",
+                       "never in anything a client reads"):
+            with self.subTest(rule=needed):
+                self.assertIn(needed, flat)
+        # The section carries no money figure of its own: the only figures a trainer
+        # sees there are the ones they typed.
+        self.assertNotRegex(costs, r"(?:\$|USD|EUR|€|£)\s?\d")
+
+    def test_adaptigs_fee_does_not_change_with_these_inputs(self):
+        costs = " ".join(self.section(self.SKILL, "Your own costs").split())
+        for needed in ("records no extra fee and no discount", "second facilitator",
+                       "online or in person", "longer or shorter session",
+                       "the agreement is right", "Ask Adaptig"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, costs)
+        fees = " ".join(self.section(self.FEES, "What does not change Adaptig's fee").split())
+        for needed in ("by the seat", "by the session", "records no extra fee and no discount",
+                       "second facilitator", "online or in person", "longer or shorter session",
+                       "ask Adaptig"):
+            with self.subTest(fees=needed):
+                self.assertIn(needed, fees)
+        self.assertNotRegex(fees, r"\d")
+
+    def test_the_fee_page_keeps_exactly_the_figures_it_had(self):
+        # No price, fee or figure may be added to the public fee page by this change.
+        import re
+        figures = sorted(set(re.findall(r"(?:[$€]|USD )\d+(?:,\d{3})*",
+                                        self.FEES.read_text(encoding="utf-8"))))
+        self.assertEqual(figures, ["$1,120", "$1,300", "$1,500", "$10", "$10,000", "$100",
+                                   "$150", "$180", "$20", "$30", "$30,000", "$375", "$4,500",
+                                   "$40", "$5,000", "$50", "$60", "$699", "$750", "$999",
+                                   "USD 0", "USD 60", "€125", "€849"])
+
+    def test_the_command_asks_for_them_and_keeps_the_price_rules(self):
+        command = " ".join(self.COMMAND.read_text(encoding="utf-8").split())
+        for needed in ("co-facilitators", "travel, venue and materials",
+                       "hours of delivery and preparation", "never suggest one",
+                       "does not change", "The price is the trainer's own",
+                       "never goes into anything a client reads"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+
+
 if __name__ == "__main__":
     unittest.main()

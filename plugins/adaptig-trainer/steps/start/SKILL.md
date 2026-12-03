@@ -62,7 +62,7 @@ their name. Give any needed instructions in the conversation.
 |---|---|---|
 | 1 | “Help me win a client” | A message to get a meeting or follow up |
 | 2 | “Prepare my discovery call” | A brief on the company, a plan for the first call, a reminder to record it, and a recap and a notes card afterwards |
-| 3 | “Price this workshop” | What you pay Adaptig and what you keep |
+| 3 | “Price this workshop” | What you pay Adaptig and what you keep, with your own costs counted when you give them |
 | 4 | “Write the proposal” | A client proposal at your price |
 | | “Write the contract” | When the client says yes: a service agreement from your proposal, to check and send |
 | 5 | “Make the agenda” | A one-page agenda before the workshop |

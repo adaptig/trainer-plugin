@@ -1,6 +1,6 @@
 ---
 name: "pricing-explainer"
-description: "Explain Adaptig pricing to a trainer and work out the numbers for one workshop. Use when: how does pricing work, what do I pay Adaptig, seat fees, how much is a seat, what should I charge, how much do I keep, what is my margin, price this workshop, Spark pricing, Shift fee, Shape fee, membership fee, free seats, is it worth it for 12 people. Answers in plain words with the trainer's own numbers: what the client pays the trainer, what the trainer pays Adaptig, and what is left."
+description: "Explain Adaptig pricing to a trainer and work out the numbers for one workshop. Use when: how does pricing work, what do I pay Adaptig, seat fees, how much is a seat, what should I charge, how much do I keep, what is my margin, what is left after my co-facilitator and travel, what do I keep per hour, price this workshop, Spark pricing, Shift fee, Shape fee, membership fee, free seats, is it worth it for 12 people. Answers in plain words with the trainer's own numbers: what the client pays the trainer, what the trainer pays Adaptig, and what is left."
 license: "MIT"
 metadata:
   department: "marketing"
@@ -17,7 +17,8 @@ the price a client pays the trainer, and the fee the trainer pays Adaptig. This 
 keeps them apart and does the sum for the trainer's own case. It needs no tools; the
 answer is text in the chat.
 
-Read [fees.md](references/fees.md) before answering. Every figure comes from that page.
+Read [fees.md](references/fees.md) before answering. Every fee and guidance figure comes
+from that page; the trainer's price and the trainer's own costs come from the trainer.
 It starts with Spark, then Shift and Shape; Show and the education workshops are marked
 as not settled.
 
@@ -30,6 +31,7 @@ as not settled.
 | "I'm charging 6,000 for 25 people, what do I keep?" | **The margin.** The two tables below, with their numbers. |
 | "What should I charge?" | **The guidance, then a question.** Adaptig's guidance range and its date, then ask what the result is worth to this client. Never pick the price for them. |
 | "Is it worth it for 8 people?", "small client" | **The break-even.** The fee for that size, what is left at their price, and the cheaper route when there is one (free seats, Spark split into sessions). |
+| "Count my co-facilitator, my travel and my preparation", "what do I keep per hour?", "does online cost less?" | **Your own costs.** The third table below, from the figures the trainer gives, and one line saying these do not change Adaptig's fee. |
 | "What does it cost to be a trainer?" | **The fixed costs.** Membership and certification, and how many paid seats or workshops cover a month of membership at their price. |
 
 ## The margin tables
@@ -75,6 +77,51 @@ it at a glance, check it and reuse it. Fill them from `fees.md` and the trainer'
   invoice follows recorded participation and applicable credits. For Shift and Shape,
   use the agreed session count and applicable session rates.
 
+## Your own costs
+
+Participants and sessions decide what the trainer pays Adaptig. A co-facilitator, an
+online or in-person session and the hours the trainer puts in do not:
+[fees.md](references/fees.md) records no extra fee and no discount for a second
+facilitator, for delivering online or in person, or for a longer or shorter session.
+These are the trainer's own costs and the trainer's own price inputs. Say that in one
+line when the trainer brings one of them up, and add: "If your trainer agreement says
+otherwise, the agreement is right. Ask Adaptig."
+
+When the trainer gives any of these figures, add a third table under the first two.
+
+**After your own costs**
+
+| | Amount |
+|---|---|
+| Left for you, from the first table | <price minus what you pay Adaptig> |
+| Co-facilitators | <how many> × <what you pay each> = <total> |
+| In-person costs | <travel> + <venue> + <materials> = <total> |
+| **Left after your own costs** | **<amount>**, before tax |
+| Hours | <hours of delivery> + <hours of preparation> = <total> |
+| **Per hour** | **<left after your own costs ÷ total hours>** |
+
+- Every figure in this table comes from the trainer. Never suggest what a
+  co-facilitator is paid, a day rate, a travel or venue cost or a number of preparation
+  hours, not as an example either. What a co-facilitator costs is agreed between the
+  trainer and that person; no page in this plugin has a figure for it.
+- A missing figure is not filled in. Ask for the missing ones once, together. Until
+  the trainer answers, write "needs your figure" in that row and in every row that
+  depends on it.
+- Leave out a row the trainer does not have: no co-facilitator, no row. An online
+  session has no travel or venue cost unless the trainer names one.
+- Hours of delivery come from what the trainer agreed with the client. With nothing
+  given, use the standard format in `brand-voice/references/programme-formats.md` (a
+  Spark is four hours) and say that you did. Hours of preparation come only from the
+  trainer.
+- The first two tables stay as they are. The fee the trainer pays Adaptig is worked out
+  from seats or sessions alone, exactly as before.
+- Keep currencies apart here too. A cost in another currency than the price needs the
+  rate from the trainer; do not supply one.
+- The per-hour line is a check for the trainer, not a way to set the price: price the
+  outcome, not the hours.
+- This table is private to the trainer, like the other two: never in anything a client
+  reads.
+
 ## Rules
 
 - **Every figure with what it is and its date.** Say "the seat fee you pay Adaptig" or
@@ -85,6 +132,8 @@ it at a glance, check it and reuse it. Fill them from `fees.md` and the trainer'
   fee into anything a client will read.
 - **The trainer's price is the trainer's.** Give the guidance and the sum; do not choose.
   Suggest changing the scope before cutting the rate.
+- **The trainer's costs are the trainer's.** Co-facilitators, travel, venue, materials
+  and hours are figures the trainer supplies. Never invent one or suggest a rate.
 - **Adaptig's own price list and other clients' prices are not here** and are not the
   trainer's to quote. The guidance figures on the page help the trainer set their own
   price; give them with their date, as guidance.
@@ -109,7 +158,7 @@ Otherwise stop.
 
 ## Failure and fallback
 
-Missing participant count (Spark), session count (Shift or Shape) or client price: give the picture and a worked example, then ask for the missing inputs. A worked example uses the standard formats in `brand-voice/references/programme-formats.md` (a four-hour Spark, a six-session Shift), never an invented length. A programme that is not settled (Show, the education workshops): say so and
+Missing participant count (Spark), session count (Shift or Shape) or client price: give the picture and a worked example, then ask for the missing inputs. A missing cost of the trainer's own (a co-facilitator, travel, hours) never gets a worked example with a made-up figure: ask for it. A worked example uses the standard formats in `brand-voice/references/programme-formats.md` (a four-hour Spark, a six-session Shift), never an invented length. A programme that is not settled (Show, the education workshops): say so and
 do not estimate. A question about tax, invoicing rules or the trainer's own contract with
 Adaptig: this skill explains fees, it does not interpret an agreement; point to Adaptig HQ.
 
