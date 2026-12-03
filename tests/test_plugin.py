@@ -400,7 +400,7 @@ class HookCommandTest(unittest.TestCase):
     STARTED = {"session_id": "session-1", "hook_event_name": "PostToolUse", "tool_name": "Skill",
                "tool_input": {"skill": "adaptig-trainer:agenda"}, "tool_response": {"success": True}}
     # What the no-Python route needs from the machine besides bash itself.
-    TOOLS = ("date", "mkdir", "od", "tr", "cat", "rm", "ln", "mv", "dirname", "head", "uname")
+    TOOLS = ("date", "mkdir", "chmod", "od", "tr", "rm", "ln", "mv", "dirname")
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -417,7 +417,9 @@ class HookCommandTest(unittest.TestCase):
             git = Path(BASH).parents[2]
             parts = [str(git / "usr" / "bin")]
             if machine != "bare":
-                parts.append(str(git / "mingw64" / "bin"))
+                # Git for Windows keeps curl beside its compiler runtime, whichever it uses.
+                parts += [str(git / runtime / "bin") for runtime in ("mingw64", "ucrt64", "clangarm64")
+                          if (git / runtime / "bin" / "curl.exe").is_file()]
             if machine == "python":
                 parts.insert(0, str(Path(sys.executable).parent))
             return os.pathsep.join(parts)

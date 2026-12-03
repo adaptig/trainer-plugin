@@ -84,7 +84,8 @@ count_without_python() {
   fi
 
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  mkdir -p -m 700 "$folder" || return
+  # Private where the file system allows it; Git Bash on Windows cannot always set it.
+  [ -d "$folder" ] || { mkdir -p "$folder" || return; chmod 700 "$folder" 2>/dev/null; }
   log="$folder/trainer-usage.log"
   left_out() {
     printf '{"occurred_at":"%s","status":"not-counted","skill":"%s","note":"%s"}\n' \
@@ -109,7 +110,7 @@ count_without_python() {
   prompt="${prompt:0:64}"
   [ -n "$prompt" ] || prompt=-
   if [ -n "$session" ]; then
-    mkdir -p -m 700 "$folder/seen" || return
+    [ -d "$folder/seen" ] || { mkdir -p "$folder/seen" || return; chmod 700 "$folder/seen" 2>/dev/null; }
     mark="$folder/seen/$session.$name"
     stamp="$(date +%s)"
     # Publish a complete marker once, so two routes at the same moment agree.
