@@ -2674,7 +2674,8 @@ class CopilotPackagingTest(unittest.TestCase):
 
     def test_package_has_every_skill_and_step_within_microsofts_limits(self):
         skills = sorted(path.parent.name for path in (PLUGIN / "skills").glob("*/SKILL.md"))
-        steps = sorted(path.parent.name for path in (PLUGIN / "steps").glob("*/SKILL.md"))
+        steps = sorted(path.parent.name for path in (PLUGIN / "steps").glob("*/SKILL.md")
+                       if path.parent.name not in self.build["FOLD"])
         folders = [entry["folder"] for entry in self.manifest["agentSkills"]]
         self.assertEqual(sorted(folders), sorted(f"./skills/{name}" for name in skills + steps))
         self.assertLessEqual(len(folders), 20)
@@ -2693,6 +2694,36 @@ class CopilotPackagingTest(unittest.TestCase):
                 self.assertTrue(text.startswith(f"---\nname: {name}\n")
                                 or text.startswith(f'---\nname: "{name}"\n'))
                 self.assertNotIn("$ARGUMENTS", text)
+
+    def test_a_folded_step_travels_inside_the_skill_it_starts(self):
+        # Microsoft takes at most 20 skills, so a step that only starts one skill is
+        # carried inside that skill, with nothing of the step left out.
+        fold = self.build["FOLD"]
+        say = runpy.run_path(str(self.ROOT / "tools/build_steps.py"))["SAY"]
+        self.assertTrue(fold, "nothing is folded")
+        for step, skill in fold.items():
+            with self.subTest(step=step):
+                self.assertTrue((PLUGIN / "steps" / step / "SKILL.md").is_file())
+                self.assertTrue((PLUGIN / "skills" / skill / "SKILL.md").is_file())
+                self.assertFalse(any(path.startswith(f"skills/{step}/") for path in self.files))
+                packed = self.files[f"skills/{skill}/SKILL.md"].decode("utf-8")
+                source = (PLUGIN / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn(source.split("---\n", 2)[2].strip(), packed)
+                step_text = (PLUGIN / "steps" / step / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn(step_text.split("---\n", 2)[2].split("-->", 1)[1].strip(), packed)
+                self.assertIn(f"## Started as the step `{step}`", packed)
+                front = self.build["frontmatter"](packed)
+                self.assertEqual(front["name"], skill)
+                self.assertIn(f"“{say[step]}”", front["description"])
+                self.assertLessEqual(len(front["description"]), 1024)
+        self.assertEqual(len(set(fold.values())), len(fold), "one step for each skill")
+        kept = sorted(path.parent.name for path in (PLUGIN / "steps").glob("*/SKILL.md")
+                      if path.parent.name not in fold)
+        for step in kept:
+            with self.subTest(kept=step):
+                packed = self.files[f"skills/{step}/SKILL.md"].decode("utf-8")
+                for folded, skill in fold.items():
+                    self.assertIn(f"`{folded}` is in the skill `{skill}`", packed)
 
     def test_manifest_matches_the_plugin_and_microsofts_schema_rules(self):
         claude = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))

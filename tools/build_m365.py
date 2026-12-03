@@ -3,8 +3,13 @@
 
 Microsoft 365 Copilot (Cowork) takes a plugin as one ZIP that a trainer uploads:
 `manifest.json`, two icons and a `skills/` folder in the Agent Skills format. It runs
-skills but not slash commands, so the package carries the ten skills from `skills/`
-and the ten step skills from `steps/` (written by `tools/build_steps.py`).
+skills but not slash commands, so the package carries the skills from `skills/` and
+the step skills from `steps/` (written by `tools/build_steps.py`).
+
+Microsoft takes at most 20 skills in one plugin. A step that only starts one skill is
+therefore folded into that skill for this package (see `FOLD`): the step's
+instructions are added to the end of the skill's page, and the other steps are told
+where it went. Nothing is folded in the plugin itself.
 
 Edit the skills or commands, run `python3 tools/build_steps.py`, then
 `python3 tools/build_m365.py`. With `--check` it writes nothing and exits 1 when
@@ -13,6 +18,7 @@ Edit the skills or commands, run `python3 tools/build_steps.py`, then
 import io
 import json
 import re
+import runpy
 import sys
 import zipfile
 from pathlib import Path
@@ -39,6 +45,14 @@ LEAVE_OUT = {
     # The font files for trainers' own design tools (6 files). The one-pager and the
     # workshop pack keep their own copies.
     "branding-guidelines": ("assets/fonts/",),
+}
+
+# Steps that are carried inside the one skill they start, so that the package stays
+# within 20 skills. Step name: skill name. A step belongs here only when its command
+# does nothing but start that skill; each skill takes one step at most.
+FOLD = {
+    "contract": "workshop-contract",
+    "feedback": "trainer-feedback",
 }
 
 TEXT = {".md", ".json", ".html", ".css", ".js", ".py", ".txt", ".svg"}
@@ -89,6 +103,51 @@ def frontmatter(text):
     return fields
 
 
+def say():
+    """Return what a trainer says to start each step, from tools/build_steps.py."""
+    return runpy.run_path(str(Path(__file__).resolve().parent / "build_steps.py"))["SAY"]
+
+
+def fold(skill_text, step, step_text, phrase):
+    """Return the skill's page with one step's instructions added to the end.
+
+    The description also gets the words a trainer says for the step, so that Copilot
+    still finds the skill when they say them.
+    """
+    _, front, body = skill_text.split("---\n", 2)
+    lines = front.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("description: "):
+            value = line[len("description: "):].strip()
+            quoted = len(value) > 1 and value.startswith('"') and value.endswith('"')
+            value = value[1:-1] if quoted else value
+            value = f"{value} Also the step “{phrase}”."
+            lines[index] = f'description: "{value}"' if quoted else f"description: {value}"
+            break
+    else:
+        raise SystemExit(f"{step}: the skill it folds into has no description")
+    step_body = step_text.split("---\n", 2)[2].split("-->", 1)[1].strip()
+    return (
+        "---\n" + "\n".join(lines) + "\n---\n" + body.rstrip("\n") + "\n\n"
+        f"## Started as the step `{step}`\n\n"
+        f"In Microsoft 365 Copilot this skill is also the step `{step}`. Microsoft takes at\n"
+        "most 20 skills in one plugin, so the step's instructions are here and not in a\n"
+        f"skill of their own. When the trainer says “{phrase}”, or another step sends\n"
+        "them to this step, follow them. Where they name this skill, they mean the page\n"
+        "above.\n\n"
+        f"{step_body}\n"
+    )
+
+
+def folded_note():
+    """Return the lines that tell a step where the folded steps went."""
+    places = "; ".join(f"`{step}` is in the skill `{skill}`" for step, skill in sorted(FOLD.items()))
+    return (
+        "\n**In Microsoft 365 Copilot, some steps are inside the skill they start.** "
+        f"{places}. For one of those steps, open that skill.\n"
+    )
+
+
 def skill_files(folder, leave_out):
     """Yield (path inside the skill, bytes) for one skill, in a stable order."""
     for path in sorted(folder.rglob("*")):
@@ -105,7 +164,18 @@ def skill_files(folder, leave_out):
 
 def entries():
     """Return {path in the ZIP: bytes} for the whole package, checked against the limits."""
-    folders = sorted((PLUGIN / "skills").glob("*/SKILL.md")) + sorted((PLUGIN / "steps").glob("*/SKILL.md"))
+    skills = sorted((PLUGIN / "skills").glob("*/SKILL.md"))
+    steps = sorted((PLUGIN / "steps").glob("*/SKILL.md"))
+    step_names = {step.parent.name for step in steps}
+    skill_names = {skill.parent.name for skill in skills}
+    for step, skill in FOLD.items():
+        if step not in step_names or skill not in skill_names:
+            raise SystemExit(f"FOLD names a step or a skill that is gone: {step} in {skill}")
+    if len(set(FOLD.values())) != len(FOLD):
+        raise SystemExit("FOLD puts two steps in one skill")
+    carried = {skill: step for step, skill in FOLD.items()}
+    phrases = say()
+    folders = skills + [step for step in steps if step.parent.name not in FOLD]
     names = [skill.parent.name for skill in folders]
     if len(names) > MAX_SKILLS:
         raise SystemExit(f"{len(names)} skills; Microsoft 365 takes at most {MAX_SKILLS}")
@@ -118,7 +188,14 @@ def entries():
     files = {}
     for skill in folders:
         name = skill.parent.name
-        fields = frontmatter(skill.read_text(encoding="utf-8"))
+        text = skill.read_text(encoding="utf-8").replace("\r\n", "\n")
+        if skill in skills and name in carried:
+            step = carried[name]
+            step_text = (PLUGIN / "steps" / step / "SKILL.md").read_text(encoding="utf-8")
+            text = fold(text, step, step_text.replace("\r\n", "\n"), phrases[step])
+        elif skill in steps and FOLD:
+            text = text.rstrip("\n") + "\n" + folded_note()
+        fields = frontmatter(text)
         if fields.get("name") != name or not NAME.match(name) or len(name) > 64:
             raise SystemExit(f"{name}: the name must be lowercase-with-hyphens and match its folder")
         if not 0 < len(fields.get("description", "")) <= MAX_DESCRIPTION:
@@ -128,6 +205,7 @@ def entries():
             if not (skill.parent / prefix).exists():
                 raise SystemExit(f"{name}: LEAVE_OUT names a path that is gone: {prefix}")
         own = dict(skill_files(skill.parent, leave_out))
+        own["SKILL.md"] = text.encode("utf-8")
         companions = [path for path in own if path != "SKILL.md"]
         if len(companions) > MAX_COMPANIONS:
             raise SystemExit(f"{name}: {len(companions)} files beside SKILL.md; the limit is {MAX_COMPANIONS}")
