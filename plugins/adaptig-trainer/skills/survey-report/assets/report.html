@@ -9,6 +9,10 @@
     - every score has its number of answers beside it; a score with no count is
       deleted, never shown alone
     - quotes carry no name and nothing that shows who wrote them
+    - a quote keeps its data-quote mark: the publisher reads it as the participant's
+      own words, so a word such as "TODO" in a sentence they wrote is not refused
+    - the client's name gets <span data-confirmed-name>…</span> only when the name
+      itself holds such a word and the trainer has confirmed it
     - exactly ONE A4 page: cut rows, quotes or words when it overflows, never shrink
       the type
     - nothing is held on one line: every cell and every long word wraps, so a long
@@ -122,9 +126,9 @@
   <div class="cols cols-2" style="margin-top:var(--s4)">
     <div class="said">
       <h2>{{QUOTES_TITLE}}</h2>
-      <blockquote>{{QUOTE_1}}</blockquote>
-      <blockquote>{{QUOTE_2}}</blockquote>
-      <blockquote>{{QUOTE_3}}</blockquote>
+      <blockquote data-quote>{{QUOTE_1}}</blockquote>
+      <blockquote data-quote>{{QUOTE_2}}</blockquote>
+      <blockquote data-quote>{{QUOTE_3}}</blockquote>
     </div>
     <div class="next">
       <h2>{{NEXT_TITLE}}</h2>

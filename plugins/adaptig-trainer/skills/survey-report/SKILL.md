@@ -52,8 +52,10 @@ profile or in any other file.
 
 ## Count before you write
 
-1. **Take out the columns that identify a person** before anything else: names, email
-   addresses, phone numbers, staff numbers. They are not needed for a report.
+1. **Take out the columns that identify a person**: names, email addresses, phone
+   numbers, staff numbers. They are not needed for a report. Before you take them out,
+   note how many different people the rows show and whether anyone appears more than
+   once. That is the number of distinct respondents, and the quote rule needs it.
 2. **Count the responses.** One row or one form is one response, not one person: a
    survey that can be answered twice gives two rows for one person. Count them yourself
    and compare with the total the export gives. When the two differ, say so and ask.
@@ -70,20 +72,22 @@ profile or in any other file.
   or calculated from them. A figure you cannot trace is left out. No estimate, no
   "about", no rounding up.
 - **The number of answers beside every score.** It is the number of answers to that
-  question, not the number of responses to the survey: people skip questions. Write
-  "4.4 of 5, 14 answers", never "4.4" alone. Use the survey's total as the count only
-  when the results show that every respondent answered that question: the question
-  was required, or the export shows no blank for it. Otherwise ask once for the count.
-  A score without one is left out of the report until the trainer gives the count for
-  that question. Say in the chat which scores were left out and why.
+  question, not the number of responses to the survey: people skip questions, and a
+  survey can show a question to some people only. Write "4.4 of 5, 14 answers", never
+  "4.4" alone. The count must be one the results themselves show: a count the export
+  gives for that question, or rows in which you can count the answers to it. A question
+  marked "required" proves nothing, and neither does the survey's total: never use the
+  total as a question's count. With no such count, ask once for the count the survey
+  tool shows for that question, or for the rows. A score without one is left out of the
+  report. Say in the chat which scores were left out and why.
 - **Scores as the results give them.** An average the export already shows is used as it
   is. An average you calculate has one decimal and its scale. Where a count says it
   better, use the count: "12 of 14 said yes".
 - **Responses are not people.** One form is one response, and the same person can fill
   in a survey twice. So the word is "responses" everywhere: in the chat, at the top of
   the page and in "About these results" ("14 responses"). Write "people answered" or
-  "participants answered" only when the trainer confirms one answer per person. The
-  results alone do not show it. With several workshops for the same group, the same
+  "participants answered" only when the trainer confirms one answer per person. A count
+  of forms does not show it. With several workshops for the same group, the same
   person may have answered after each one, so the forms added together are not a number
   of people either: call the total "responses" ("20 responses across two workshops"),
   and write a number of people for all of them only when the trainer confirms that
@@ -123,20 +127,33 @@ profile or in any other file.
   score, not in "what they will do next", not in the file name. This holds when the
   results carry names and when the trainer knows who wrote what.
 - **Take a name inside a quote out.** When a participant names a colleague, a manager or
-  a customer, replace the name with "[a colleague]" or "[a customer]".
+  a customer, replace the name with "[a colleague]" or "[a customer]". Do this only when
+  what is left identifies neither the writer nor the person named. Otherwise leave the
+  quote out.
+- **Screen the words themselves.** Taking the name off a quote is not enough. Before a
+  quote goes in, read it for anything that would let the client work out who wrote it:
+  a role, a shift, a team of one, a location, a project, an event, or any other detail
+  that only one or a few people share ("I was the only one on the night shift"). Leave
+  that quote out and summarise its theme in your own words. Do not cut the detail out to
+  save the quote.
 - **Their own words.** A quote is written as the participant wrote it. Shorten it only
   with "…". Correct nothing but an obvious typing error. A translated quote is marked as
   translated in "About these results".
 - **A fair choice.** Two or three quotes that show what most people said, and the
   critical one when there is one. A report with only praise is not believed. A comment
   often tells the client more than an average does, so choose with care.
-- **Fewer than five responses in a workshop: no quotes from it**, unless the trainer
-  says those participants agreed to be quoted. In a group that small the client can
-  tell who wrote what. Give the themes in your own words. Count each workshop on its
-  own, never the report's total: in a report on one workshop with three responses and
-  one with twelve, quote only from the twelve. When the results do not show which
-  workshop a comment came from and one of the workshops had fewer than five responses,
-  leave the quotes out, or ask which workshop each comment came from.
+- **Five distinct respondents, or no quotes.** A quote is used only from a workshop
+  with at least five distinct respondents: five different people who answered. Five
+  responses are not enough: three people who each answer twice give six. The number of different people is known when
+  the results show it (each row carries an identifier and none repeats, noted before
+  the identifying columns were taken out) or when the trainer confirms one answer per
+  person. When it cannot be verified, or it is under five, use no quote from that
+  workshop and give the themes in your own words. The one exception: the trainer says
+  those participants agreed to be quoted. Count each workshop on its own, never the
+  report's total: in a report on one workshop with three people and one with twelve,
+  quote only from the twelve. When the results do not show which workshop a comment
+  came from and one of the workshops is under five or cannot be verified, leave the
+  quotes out, or ask which workshop each comment came from.
 - **Never write a quote yourself,** join two answers into one or improve what someone
   wrote. With no usable comment, leave the quotes out.
 
@@ -169,10 +186,22 @@ in the text, give it one plain clause, as `explainer-one-pager` does. Use `brand
 for the wording: plain, specific, no praise for the trainer. Open questions, doubts
 about the data and anything else for the trainer go in the chat, never on the page: no
 "draft", no gap marker, no `{{SLOT}}`. The publisher refuses a page that still carries
-one. It reads a quote as the participant's own words: a quote that holds a word such
-as "TODO" or "draft" is published as it was written, and only a quote that was not
-filled in is refused. Never change a participant's words to get the page past the
-check.
+one. It also refuses "TBD", "TODO" and "lorem ipsum" wherever they stand in your own
+text: a title, a table cell, a footer. When a line of your own needs such a word,
+reword it ("task list", "not set yet").
+
+Two things on the page are read differently, and only because they are marked:
+
+- **A quote.** Each quote in the template carries the mark `data-quote`. Keep it. The
+  publisher reads what is inside as the participant's own words: a quote that holds
+  "TODO" or "draft" in a sentence is published as it was written, and only a quote that
+  was not filled in is refused. Never change a participant's words to get the page past
+  the check.
+- **The client's name.** Only when the name itself holds such a word (a company called
+  "TBD Logistics"), and only when the trainer has confirmed that this is the name:
+  write it as `<span data-confirmed-name>TBD Logistics</span>` each time it stands on
+  the page. Ask the trainer first. Never set that mark to get a page through, and never
+  on anything but the client's name.
 
 Read [report-spine.md](references/report-spine.md) for the parts of the page, how much
 fits and the slots.
@@ -204,7 +233,7 @@ This skill adds only the report page, [assets/report.html](assets/report.html).
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF of exactly one A4 page. Look at it before you hand it over. |
-   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. When the line names a word you wrote yourself, such as a line ending in "TBD", fill it in or reword it. |
+   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check the page: every score has its

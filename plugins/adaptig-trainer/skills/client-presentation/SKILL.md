@@ -94,6 +94,17 @@ where it comes from.
   no question that is for the trainer ("check the date with them", "which programme?").
   Those go in the chat reply. The publisher refuses a slide that still carries a
   `{{SLOT}}` or review wording.
+- **"TBD", "TODO" and "lorem ipsum" are refused wherever they stand** in the deck's own
+  text: a title, a byline, a schedule cell, a footer. When a line of your own needs
+  such a word, reword it ("task list", "not set yet"). Two things are read differently,
+  and only because they are marked. The client's own words in the quote box keep the
+  template's `data-quote` mark: a word such as "TODO" inside their sentence stays.
+  Never change the client's own words in the quote to get the file through. The
+  client's name, when the name itself holds such a word (a company called "TBD
+  Logistics"), is written as `<span data-confirmed-name>TBD Logistics</span>` each time
+  it stands in the file, and only when the trainer has confirmed that this is the name:
+  ask first. Never set that mark to get a file through, and never on anything but the
+  client's name.
 - **A question for the client is different.** In a deck for a first meeting, what the
   trainer does not know yet goes on the slide as a discovery question the client reads
   and answers in the meeting ("Who would take part?"), as
@@ -115,7 +126,8 @@ shapes of its own.
 
 1. **Copy** `assets/deck.html` into a scratch folder outside the plugin.
 2. **Fill it.** Keep the slides this deck needs, fill every slot and delete what is left
-   over, unused list rows included. Put the client document's language tag in `{{LANG}}`
+   over, unused list rows included. Delete a slide the deck does not need; never hide it.
+   A hidden slide is refused. Put the client document's language tag in `{{LANG}}`
    (`en`, `zh-Hant-HK`…). Leave the `../adaptig-brand/...` links as they are: the
    publisher resolves them.
 3. **Render it** with the publisher:
@@ -133,7 +145,7 @@ shapes of its own.
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF with exactly one 16:9 page for each slide. Look at every slide before you hand it over. |
-   | `REJECTED` | Nothing was delivered. A slide held too much and ran onto a second page, something on a slide was wider than the slide or its footer was too long (the last page of the rejected file then names the slide), a slot or review wording was left in, or the deck is not three to eight slides. Cut words or slides, never the type, and render again. A word such as "TBD" passes inside a client's name, a title or a quote; when the line names one you wrote yourself, such as a line ending in "TBD", fill it in or reword it. Never change the client's own words in a quote for this. |
+   | `REJECTED` | Nothing was delivered. Every slide must be exactly one page, and each slide is checked on its own: a slide was hidden, held too much and was taller than one page, or had something wider than the slide or a footer that was too long. The page after the slides in the rejected file names each one. Or a slot or review wording was left in, or the deck is not three to eight slides. Delete a hidden slide, cut words or slides, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check every slide: no clipped or

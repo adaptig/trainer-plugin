@@ -131,11 +131,14 @@ the client. For a flyer or a handout, ask for a one-pager.
 **The client report.** After a workshop, paste or attach your survey results into
 step 8, `/adaptig-trainer:client-report`, for one workshop or for several with the same client.
 You get a one-page report for the client: how many responses there were, the scores, what
-participants said, what they will do next and one recommendation. Every score has its
-number of answers beside it, a small group is called small, and no participant is
-named. It says "responses", and gives a number of people or a response rate only when
+participants said, what they will do next and one recommendation. Every score has
+beside it the number of answers to that question, as the results themselves show it; a
+score without that count is left out. A small group is called small, and no participant
+is named. It says "responses", and gives a number of people or a response rate only when
 you give the number of participants and confirm that each person answered once. It
-quotes nobody from a workshop with fewer than five responses unless they agreed. No
+quotes only from a workshop in which at least five distinct respondents answered, or
+whose participants agreed, and never a comment whose own words would let the client
+work out who wrote it. No
 number is invented: what your results do not show is left out. You also get a private
 note, in the chat only, on the natural next step with this client. Read every response
 yourself before you send the report.

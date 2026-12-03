@@ -18,10 +18,14 @@ skill reads this page. It holds no prices, no client names and no real results.
 | 9 | Footer | The trainer's name, role and contact, and the client and the workshop | The trainer's details |
 
 - Parts 2 to 4 always carry the number of answers. Beside a score it is the answers to
-  that question, not the responses to the survey. A box or a row without one is deleted.
+  that question, not the responses to the survey, and it is a count the results
+  themselves show for that question: a question being "required" does not give one. A
+  box or a row without one is deleted.
 - Part 6 is left out when the survey asked nothing about it. Part 5 is left out with no
-  usable comment. It holds no quote from a workshop with fewer than five responses,
-  unless the trainer says those participants agreed to be quoted.
+  usable comment. It holds a quote only from a workshop in which at least five distinct
+  respondents answered, verified from the results or confirmed by the trainer, unless
+  the trainer says those participants agreed to be quoted. A comment whose own words
+  would let the client work out who wrote it is left out and its theme summarised.
 - The page says nothing about a price, a fee or a contract.
 
 ## How much fits on the page
@@ -51,12 +55,13 @@ Cut rows, quotes or words. Give what was cut in the chat.
   rate for all of them together.
 - A total across workshops is its own row, labelled "All workshops", and only for a
   question asked the same way in each. It is made from all the answers together.
-- The five-response rule for quotes is applied to each workshop on its own, not to the
-  total. A workshop with fewer than five responses gives no quote, unless the trainer
-  says its participants agreed to be quoted. Taking its label off does not make its
-  quote safe: the client may still know who wrote it. When the results do not show
-  which workshop a comment came from and one workshop had fewer than five responses,
-  leave the quotes out or ask.
+- The rule of five distinct respondents for quotes is applied to each workshop on its
+  own, not to the total. A workshop with under five, or one where the number of
+  different people cannot be verified, gives no quote, unless the trainer says its
+  participants agreed to be quoted. Taking its label off does not make its quote safe:
+  the client may still know who wrote it. When the results do not show which workshop
+  a comment came from and one workshop is under five or cannot be verified, leave the
+  quotes out or ask.
 
 ## Wording for the figures
 
@@ -73,6 +78,7 @@ The figures in this table are invented, to show the wording.
 | "7 of 9 chose 4 or 5. This is a small group, so one answer moves the result a lot." | "78% were satisfied" |
 | "Confidence: 2.6 of 5 before (14 answers), 3.9 of 5 after (13 answers)" | "Confidence rose by 50%" |
 | "A participant" | A name, initials or a job title only one person has |
+| "Several people asked for more time to practise" (the theme, in your words) | "I was the only one on the night shift", a quote that shows who wrote it |
 
 ## The private note
 
@@ -95,7 +101,7 @@ For the trainer, in the chat only. Never in the report or in any file.
 | Responses | `{{RESPONSES}}` (the number), `{{RESPONSES_LABEL}}` ("responses"; "people answered" only when the trainer confirms one answer per person, and for several workshops also that nobody is counted twice), `{{RESPONSE_RATE}}` ("14 of 16 participants (88%)" for one workshop, only when the trainer gave the participants and confirmed one answer per person, and never over 100%; for several, the number for each workshop and each one's own rate; delete the line when there is nothing to say) |
 | Two scores at the top | `{{SCORE_1}}`, `{{SCORE_1_LABEL}}` (the question), `{{SCORE_1_N}}` (the number of answers), and the same for `SCORE_2` |
 | Scores | `{{SCORES_TITLE}}`, `{{COL_1}}` to `{{COL_3}}` ("Question", "Result", "Answers"), `{{SCORE_ROWS}}` (one `<tr>` for each row: the question, `<td class="result">` with the result, `<td class="answers">` with the number of answers) |
-| What participants said | `{{QUOTES_TITLE}}`, `{{QUOTE_1}}` to `{{QUOTE_3}}` |
+| What participants said | `{{QUOTES_TITLE}}`, `{{QUOTE_1}}` to `{{QUOTE_3}}` (keep the `data-quote` mark on each quote) |
 | What they will do next | `{{NEXT_TITLE}}`, `{{NEXT_1}}` to `{{NEXT_3}}` |
 | Recommendation | `{{RECOMMENDATION_TITLE}}`, `{{RECOMMENDATION}}` |
 | About these results | `{{ABOUT_RESULTS}}` |

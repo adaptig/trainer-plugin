@@ -5,7 +5,12 @@
 
   How it works:
     - each slide is one section element with the class "slide"; the publisher prints
-      one 16:9 page for each and refuses a deck where a slide ran onto a second page
+      one 16:9 page for each and refuses a deck where a slide is hidden or is not
+      exactly one page: delete a slide the deck does not need, never hide it
+    - the quote keeps its data-quote mark: the publisher reads it as the client's own
+      words, so a word such as "TODO" in a sentence they said is not refused
+    - the client's name gets <span data-confirmed-name>…</span> only when the name
+      itself holds such a word and the trainer has confirmed it
     - the fonts, colours, logo and shapes are the bundled brand kit: leave the
       ../adaptig-brand/ links as they are, the publisher resolves them
     - real logo and shape PNGs, never redrawn, stretched or recoloured; one shape a
@@ -188,7 +193,7 @@ p { margin: 0 0 16px; max-width: 46ch; }
       <li>{{HEARD_3}}</li>
     </ul>
     <div class="quote">
-      <p>{{HEARD_QUOTE}}</p>
+      <p data-quote>{{HEARD_QUOTE}}</p>
       <p class="who">{{HEARD_QUOTE_WHO}}</p>
     </div>
   </div>

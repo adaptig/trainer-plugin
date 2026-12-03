@@ -38,19 +38,18 @@ without hunting for a folder of assets — but it is still source, still ungated
 
 Every shape is GATED, and a page that fails its gate reaches nobody. A PDF that is not
 exactly one page, a social page whose headline ran past the type floor, and a deck
-whose PDF does not have exactly one page for each slide (a slide with too much on it
-spills onto a second page, and a slide with something wider than itself gets a page
-added by the width check, see DECK_GUARD) are all REJECTED and kept beside the source
-HTML for inspection; the exit code is 3 and the user's folder is untouched. A page that still carries a template slot ({{HEADLINE}}) or
-review wording ("ready for your review", "draft material", "unconfirmed") is REJECTED
-before any rendering: that belongs in the chat reply, never on the page. A marker word
-("TBD", "TODO", "lorem ipsum") is refused where it stands in place of content: alone in
-a cell, a line or one part of a byline ("TBD · 3 December"), in brackets, as a label
-("TODO: the date", "Venue: TBD") or ending a line or a clause. With another word straight
-after it ("TODO list", "TBD Logistics") it is part of a name or a phrase and it passes.
-A quotation (<blockquote>, <q>, class="quote") is somebody's own words and is never
-rewritten for this check: it is refused only when it was not filled in. See
-page_problems.
+whose slides are not each exactly one page (a hidden slide, a slide taller than its
+page, a slide with something wider than itself: the slide check finds each one by
+itself, see DECK_GUARD) are all REJECTED and kept beside the source HTML for inspection;
+the exit code is 3 and the user's folder is untouched. A page that still carries a
+template slot ({{HEADLINE}}) or review wording ("ready for your review", "draft
+material", "unconfirmed", "TBD", "TODO", "lorem ipsum") is REJECTED before any
+rendering: that belongs in the chat reply, never on the page. The words are refused
+wherever they stand in the page's own text, a title, a byline and a schedule cell
+included; nothing is guessed from the words around them. Two elements are read
+differently, and only when they are marked: a quotation (data-quote) is somebody's own
+words and is refused only when it was never filled in, and a client's name that the
+trainer has confirmed (data-confirmed-name) may hold such a word. See page_problems.
 
 Rendering fails fast. Each browser launch gets ATTEMPT_SECONDS and the whole run
 TOTAL_SECONDS; a browser that hangs is skipped, the next one found is tried, and when
@@ -90,28 +89,49 @@ SIZES = {"4x5": (1080, 1350), "1x1": (1080, 1080)}
 # presentation nobody asked for. Each slide is one <section class="slide"> in the HTML.
 DECK_SLIDES = (3, 8)
 
-# The page count catches a slide that grew downwards. It cannot see a slide with
-# something wider than itself: the browser shrinks the whole deck to fit the width and
-# prints the rest on white, still one page a slide. So the deck is printed with this
-# check added to the copy that goes to the browser, never to a file that is handed
-# over. It fails closed: the copy carries one page too many until the script has run
-# and found every slide inside its own box, and that page names the slides that are
-# not. The same check covers the footer, a fixed strip that a long line overfills.
+# A deck is saved only when every slide is exactly one page, and that is decided slide by
+# slide, not by adding pages up: a total hides a slide that spilled onto a second page
+# beside a slide that was hidden. So the deck is printed with this check added to the
+# copy that goes to the browser, never to a file that is handed over. For each
+# <section class="slide"> it asks: is it shown, is its box exactly one page, and is
+# everything on it inside that box (the footer, a fixed strip, included)? It fails
+# closed. Until the script has run and found every slide in order, the copy carries
+# DECK_FAIL_PAGES more pages, which is more than a deck can have slides, so no missing
+# page elsewhere can bring the total back to the number of slides. The first of those
+# pages names each slide and what is wrong with it.
+DECK_PAGE = (1280, 720)
+DECK_FAIL_PAGES = DECK_SLIDES[1] + 2
 DECK_GUARD = """
 <style>
-body::after { content: "The width check did not run, so this deck cannot be saved.";
-  display: block; break-before: page; page-break-before: always;
-  padding: 40px; font: 24px/1.4 sans-serif; }
+body::after { content: "The slide check did not run, so this deck cannot be saved.";
+  display: block; box-sizing: border-box; break-before: page; page-break-before: always;
+  height: %(fail)dpx; padding: 40px; white-space: pre-line; font: 24px/1.4 sans-serif; }
 body[data-width="ok"]::after { content: none; display: none; }
 body[data-width="wide"]::after { content: attr(data-wide); }
 </style>
 <script>
 (function () {
+  var PAGE_W = %(width)d, PAGE_H = %(height)d;
   function check() {
-    var wide = [];
+    var bad = [];
     var slides = document.querySelectorAll("section.slide");
     for (var i = 0; i < slides.length; i++) {
+      var name = "Slide " + (i + 1);
+      var style = window.getComputedStyle(slides[i]);
       var box = slides[i].getBoundingClientRect();
+      if (style.display === "none" || style.visibility !== "visible" ||
+          parseFloat(style.opacity) === 0 || (!box.width && !box.height)) {
+        bad.push(name + " is hidden: delete a slide the deck does not need.");
+        continue;
+      }
+      if (box.height > PAGE_H + 1) {
+        bad.push(name + " holds too much: it is taller than one page.");
+        continue;
+      }
+      if (box.height < PAGE_H - 1 || Math.abs(box.width - PAGE_W) > 1) {
+        bad.push(name + " is not the size of one page.");
+        continue;
+      }
       var parts = slides[i].querySelectorAll("*");
       for (var j = 0; j < parts.length; j++) {
         var part = parts[j];
@@ -123,12 +143,14 @@ body[data-width="wide"]::after { content: attr(data-wide); }
         var spills = part.clientWidth > 0 && part.scrollWidth > part.clientWidth + 1;
         var overfull = part.classList.contains("foot") &&
                        part.scrollHeight > part.clientHeight + 1;
-        if (outside || spills || overfull) { wide.push(i + 1); break; }
+        if (outside || spills || overfull) {
+          bad.push(name + ": something is wider than the slide, or the footer holds too much.");
+          break;
+        }
       }
     }
-    if (wide.length) {
-      document.body.setAttribute("data-wide", "Slide " + wide.join(", ") +
-        ": something is wider than the slide, or the footer holds too much.");
+    if (bad.length) {
+      document.body.setAttribute("data-wide", bad.join("\\n"));
       document.body.setAttribute("data-width", "wide");
     } else {
       document.body.setAttribute("data-width", "ok");
@@ -140,7 +162,7 @@ body[data-width="wide"]::after { content: attr(data-wide); }
   });
 })();
 </script>
-"""
+""" % {"fail": DECK_FAIL_PAGES * DECK_PAGE[1], "width": DECK_PAGE[0], "height": DECK_PAGE[1]}
 # Long enough for the embedded fonts to load and the check to measure again.
 DECK_SETTLE = "--virtual-time-budget=3000"
 
@@ -184,10 +206,15 @@ MIN_ATTEMPT_SECONDS = 4
 # Left in a page, these reach the client. Slots and review status belong in the chat
 # reply to the trainer.
 _SLOT = re.compile(r"\{\{\s*[A-Za-z0-9_]+\s*\}\}")
-_REVIEW_WORDING = re.compile(
-    r"ready for your review|review before use|\bdraft material\b|"
-    r"\b(?:priced|scope|unpriced) draft\b|not approved (?:adaptig )?curriculum|"
-    r"供審閱|草稿版|供审阅", re.IGNORECASE)
+_PHRASES = (r"ready for your review|review before use|\bdraft material\b|"
+            r"\b(?:priced|scope|unpriced) draft\b|not approved (?:adaptig )?curriculum|"
+            r"供審閱|草稿版|供审阅")
+# In the page's own text these are refused wherever they stand. "TBD", "TODO" and "lorem
+# ipsum" are ordinary words too, but nothing here guesses from the words around them
+# whether one is a placeholder: "Venue: TBD with the client" reads like a sentence and
+# is an unfilled venue. A trainer whose own line needs such a word rewords it.
+_REVIEW_WORDING = re.compile(rf"{_PHRASES}|lorem ipsum|\b(?:TBD|TODO)\b", re.IGNORECASE)
+_PHRASE = re.compile(_PHRASES, re.IGNORECASE)
 _STATUS = r"unconfirmed|not supplied|not confirmed|to be confirmed|待確認|未確認|待定|待确认|未确认"
 _STATUS_LINE = re.compile(
     rf"^\s*(?:{_STATUS})[.。\s]*$|[—–(:（：]\s*(?:{_STATUS})\s*[)）]?[.。\s]*$",
@@ -195,17 +222,22 @@ _STATUS_LINE = re.compile(
 )
 _STATUS_WORD = re.compile(_STATUS, re.IGNORECASE)
 
-# "TBD", "TODO" and "lorem ipsum" are also ordinary words: a participant writes "I used AI
-# for my TODO list", a client is called "TBD Logistics". So they count as a placeholder
-# only where they stand in place of content. Each pattern has one group: the marker.
+# Two elements are read differently, and only when the page marks them.
+#   data-quote            somebody's own words, as the template marks them. A participant
+#                         writes "I used AI for my TODO list", and a quote is never
+#                         reworded for this check. It is refused only when it was never
+#                         filled in: see _QUOTE_EMPTY.
+#   data-confirmed-name   the client's name, set by the skill only when the trainer has
+#                         confirmed a name that holds such a word ("TBD Logistics").
+QUOTE_MARK = "data-quote"
+NAME_MARK = "data-confirmed-name"
+NAME_LENGTH = 60
 _WORD = r"(?:TBD|TODO)"
-_LETTER = r"[^\W\d_]"
 _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|find|decide|remove|fix)"
-_LATER = r"(?:by|after|once|when|pending|later|until|closer)"
-# A quotation that was never filled in: the marker and nothing else, a marker as a label
-# ("TODO: add a quote", "[TBD]"), an order to whoever fills the page in ("TODO add a
-# quote"), or filler text. These hold everywhere.
-_MARKER_ALONE = [re.compile(pattern, re.IGNORECASE) for pattern in (
+# A marker that is not part of a longer sentence somebody said: the marker and nothing
+# else, a marker as a label ("TODO: add a quote", "[TBD]"), an order to whoever fills the
+# page in ("TODO add a quote"), or filler text. Each pattern has one group: the marker.
+_QUOTE_EMPTY = [re.compile(pattern, re.IGNORECASE) for pattern in (
     rf"^\W*({_WORD})\W*$",
     rf"^\W*({_WORD})\s*[:：]",
     rf"[\[(（【]\s*({_WORD})\s*(?:[:：][^\])）】]*)?[\])）】]",
@@ -213,23 +245,8 @@ _MARKER_ALONE = [re.compile(pattern, re.IGNORECASE) for pattern in (
     r"^\W*(lorem ipsum)\W*$",
     r"(lorem ipsum) dolor",
 )]
-# In the page's own text a marker is a word only when another word follows it directly
-# ("TODO list", "TBD Logistics"). Anywhere else it stands in place of content: alone in
-# a cell, ending a line or a clause ("Venue: TBD", "Date: TBD, place: …"), or as one part
-# of a byline ("TBD · 3 December"). "TODO add …" and "TBD by …" are notes to self.
-_MARKER_IN_TEXT = [re.compile(pattern, re.IGNORECASE) for pattern in (
-    rf"\b({_WORD})\b(?!\s+{_LETTER}|-\w)",
-    rf"\b(TODO)\s+{_ORDER}\b",
-    rf"\b(TBD)\s+{_LATER}\b",
-    rf"(lorem ipsum)(?!\s+{_LETTER})",
-)]
-# Somebody's own words: left as written, and read only for a quotation never filled in.
-_QUOTE = re.compile(
-    r"<(blockquote|q)\b[^>]*>(.*?)</\1\s*>"
-    r"""|<(\w+)\b[^>]*\bclass\s*=\s*["'][^"']*(?<![\w-])quote(?![\w-])[^"']*["'][^>]*>(.*?)</\3\s*>""",
-    re.DOTALL | re.IGNORECASE)
-_WHO = re.compile(r"""<(\w+)\b[^>]*\bclass\s*=\s*["'][^"']*(?<![\w-])who(?![\w-])[^"']*["'][^>]*>.*?</\1\s*>""",
-                  re.DOTALL | re.IGNORECASE)
+_OPEN_TAG = re.compile(r"""<(\w+)((?:\s+[\w:.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*/?>""")
+_ATTRIBUTE = re.compile(r"""([\w:.-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?""")
 _BLOCK_TAG = re.compile(r"</?(?:address|article|div|h[1-6]|li|p|td|th|dt|dd|section|br)\b[^>]*>",
                         re.IGNORECASE)
 _LANG = re.compile(r"""<html\b[^>]*\blang\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
@@ -354,6 +371,32 @@ def find_browser() -> str | None:
     return browsers[0] if browsers else None
 
 
+def _attributes(tag: re.Match) -> dict[str, str]:
+    """The attributes of an opening tag, names in lower case."""
+    return {m.group(1).lower(): m.group(2) or m.group(3) or m.group(4) or ""
+            for m in _ATTRIBUTE.finditer(tag.group(2))}
+
+
+def _lift(markup: str, mark: str, into: list[str]) -> str:
+    """Take every element that carries the attribute `mark` out of the markup.
+
+    What each one holds is added to `into`, and a line break is left in its place. The
+    attribute has to be on the tag itself: the same letters in a class or in the text
+    mark nothing.
+    """
+    out, position = [], 0
+    for tag in _OPEN_TAG.finditer(markup):
+        if tag.start() < position or mark not in _attributes(tag):
+            continue
+        close = re.compile(rf"</{re.escape(tag.group(1))}\s*>", re.IGNORECASE).search(markup, tag.end())
+        if close is None:
+            continue
+        into.append(markup[tag.end():close.start()])
+        out.append(markup[position:tag.start()] + "<br>")
+        position = close.end()
+    return "".join(out) + markup[position:]
+
+
 def _lines(markup: str) -> list[str]:
     """The visible text of some markup, one string for each block of it."""
     return [html_parser.unescape(_TAG.sub("", block)) for block in _BLOCK_TAG.split(markup)]
@@ -365,21 +408,25 @@ def _markers(line: str, patterns: list[re.Pattern]) -> list[str]:
 
 def _only_wording(line: str) -> list[str]:
     """Review wording that is all a line holds: a quotation that is only "Draft material"."""
-    wording = [m.group(0).strip() for pattern in (_REVIEW_WORDING, _STATUS_WORD)
+    wording = [m.group(0).strip() for pattern in (_PHRASE, _STATUS_WORD)
                for m in pattern.finditer(line)]
-    rest = _STATUS_WORD.sub("", _REVIEW_WORDING.sub("", line))
+    rest = _STATUS_WORD.sub("", _PHRASE.sub("", line))
     return wording if wording and not re.search(r"\w", rest) else []
 
 
 def page_problems(html: Path) -> list[str]:
     """Template slots, review wording or placeholders left in the page's visible text.
 
-    A slot is refused wherever it is. Review wording is refused anywhere in the page's
-    own text. A marker word is refused where it stands in place of content (_MARKER_ALONE,
-    _MARKER_IN_TEXT) and passes where another word follows it: in a name or a phrase. A quotation is
-    somebody's own words: it is refused only when it was never filled in, that is when
-    it is a slot, a marker and nothing else, or review wording and nothing else. The
-    line that says who spoke (class="who") is the page's own text.
+    A slot is refused wherever it is. In the page's own text, review wording and the
+    marker words are refused wherever they stand (_REVIEW_WORDING): a title, a byline
+    and a schedule cell included. Two marked elements are read differently:
+
+    - a quotation (QUOTE_MARK) is somebody's own words. A marker word inside a longer
+      sentence stays. The quote is refused when it was never filled in: a slot, a
+      marker and nothing else, a marker as a label or an order, filler text, or review
+      wording and nothing else.
+    - a confirmed client name (NAME_MARK) may hold a marker word. It is one short name,
+      the same wherever it stands, and never a label, a note or a sentence.
     """
     try:
         text = html.read_text(encoding="utf-8", errors="replace")
@@ -388,25 +435,49 @@ def page_problems(html: Path) -> list[str]:
     text = _COMMENT.sub(" ", text)
     found = [m.group(0) for m in _SLOT.finditer(text)]
     visible = _NON_TEXT.sub(" ", text)
+    names: list[str] = []
     quotes: list[str] = []
-    credits: list[str] = []
-
-    def lift(match: re.Match) -> str:
-        said = match.group(2) if match.group(1) else match.group(4)
-        credits.extend(m.group(0) for m in _WHO.finditer(said))
-        quotes.append(_WHO.sub(" ", said))
-        return "<br>"
-
-    visible = _QUOTE.sub(lift, visible)
-    for line in _lines(visible) + [line for credit in credits for line in _lines(credit)]:
+    visible = _lift(_lift(visible, NAME_MARK, names), QUOTE_MARK, quotes)
+    for line in _lines(visible):
         found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))
-        found.extend(_markers(line, _MARKER_ALONE + _MARKER_IN_TEXT))
     for quote in quotes:
         for line in _lines(quote):
-            found.extend(_markers(line, _MARKER_ALONE))
+            found.extend(_markers(line, _QUOTE_EMPTY))
             found.extend(_only_wording(line))
+    plain = [" ".join(html_parser.unescape(_TAG.sub("", name)).split()) for name in names]
+    for name, written in zip(names, plain):
+        found.extend(m.group(0).strip() for m in _PHRASE.finditer(written))
+        found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(written))
+        found.extend(_markers(written, _QUOTE_EMPTY[1:]))
+        if _BLOCK_TAG.search(name) or len(written) > NAME_LENGTH or re.search(r"[:：]", written):
+            found.append(f"{NAME_MARK} on more than a name")
+    if len({written.casefold() for written in plain}) > 1:
+        found.append(f"{NAME_MARK} on more than one name")
     return sorted(set(found))
+
+
+_SECTION = re.compile(r"<section\b[^>]*>", re.IGNORECASE)
+
+
+def hidden_slides(html: Path) -> list[int]:
+    """The numbers of the slides the source itself hides: `hidden`, or a style that does.
+
+    A slide the deck does not need is deleted. A hidden one would still be counted, and
+    the check in the browser refuses any way of hiding it; this one names it at once.
+    """
+    text = _COMMENT.sub(" ", html.read_text(encoding="utf-8", errors="replace"))
+    hidden, number = [], 0
+    for section in _SECTION.finditer(text):
+        tag = _OPEN_TAG.fullmatch(section.group(0))
+        attributes = _attributes(tag) if tag else {}
+        if "slide" not in attributes.get("class", "").split():
+            continue
+        number += 1
+        style = attributes.get("style", "").lower()
+        if "hidden" in attributes or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", style):
+            hidden.append(number)
+    return hidden
 
 
 def slide_count(html: Path) -> int:
@@ -1079,6 +1150,7 @@ def main() -> int:
             if found:
                 print(f"REJECTED {html}  (still carries {', '.join(found)} — fill or remove "
                       f"every slot, and keep review status and gaps for the chat reply; "
+                      f"reword a line of your own that holds TBD, TODO or lorem ipsum; "
                       f"nothing was delivered)")
         return 3
 
@@ -1088,6 +1160,14 @@ def main() -> int:
               f"{DECK_SLIDES[0]} to {DECK_SLIDES[1]} slides, each one "
               f'<section class="slide"> — cut or merge slides; nothing was delivered)')
         return 3
+
+    if args.deck:
+        hidden = hidden_slides(Path(args.html[0]))
+        if hidden:
+            which = ", ".join(f"slide {number}" for number in hidden)
+            print(f"REJECTED {args.html[0]}  ({which} is hidden — delete a slide the deck "
+                  f"does not need, never hide it; nothing was delivered)")
+            return 3
 
     sources = [Path(path) for path in args.html]
     languages = []
@@ -1128,8 +1208,8 @@ def main() -> int:
     # Render to a scratch file and GATE on the page count before anything reaches the
     # user's folder. A two-page "one-pager" must never land in Downloads, and the agent
     # must never have to delete a failed attempt out of the user's own files. A deck is
-    # gated the same way on one page for each slide: a slide that holds too much spills
-    # onto a second page, and the count gives it away.
+    # gated on one page for each slide, with the verdict made slide by slide in the
+    # browser (DECK_GUARD): a failed slide adds more pages than a deck has slides.
     expected = slides if args.deck else 1
     bad = 0
     deadline = time.monotonic() + TOTAL_SECONDS
@@ -1156,12 +1236,13 @@ def main() -> int:
                                            suffix=".rejected.pdf")
                         shutil.copy2(tmp_pdf, kept)
                         if args.deck:
-                            print(f"REJECTED {kept}  ({pages}pp for {slides} slides — a slide "
-                                  f"holds too much: it ran onto a second page, or something "
-                                  f"on it is wider than the slide (the last page of this "
-                                  f"file then names the slide); nothing was delivered; cut "
-                                  f"or shorten what is on that slide, do not shrink the "
-                                  f"type, then run again)")
+                            print(f"REJECTED {kept}  ({pages}pp for {slides} slides — every "
+                                  f"slide must be exactly one page: a slide is hidden, holds "
+                                  f"too much (it is taller than one page), or has something "
+                                  f"on it wider than the slide; the page after the slides in "
+                                  f"this file names each one; nothing was delivered; delete "
+                                  f"a hidden slide, cut or shorten what is on a full one, do "
+                                  f"not shrink the type, then run again)")
                         else:
                             print(f"REJECTED {kept}  ({pages}pp, expected 1 — nothing was "
                                   f"delivered; cut content, do not shrink the type, then run again)")

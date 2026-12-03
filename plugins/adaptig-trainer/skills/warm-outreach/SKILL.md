@@ -66,8 +66,9 @@ broadcast; say so and personalise it.
   from a client's survey, and what a client said on a discovery call, go into a message
   to anyone outside that client only when the trainer says the client agreed, and never
   with a participant's name. In a message to the client itself, a score has its number
-  of answers and no participant is named or singled out by what they answered, as
-  [next-programme.md](references/next-programme.md) says.
+  of answers, no participant is named or singled out by what they answered, and a
+  comment is quoted only under the quote rules that
+  [next-programme.md](references/next-programme.md) gives.
 - **The journey, lightly.** When the conversation is already about training, mention that
   a first workshop is usually the start of a longer path. Do not unload the whole
   catalogue into a first message.

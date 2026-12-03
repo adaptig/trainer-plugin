@@ -74,15 +74,24 @@ def run(draft, output):
         assert because in result.stdout, result.stdout
         assert not list(output.glob(topic.replace(" ", "-") + "-*")), "a refused file reached the folder"
 
-    # A client's name, a title and a quote may hold a word that is also a draft marker.
+    # A word that is also a draft marker passes in two marked places only: the client's
+    # own words in the quote, and a client name the trainer has confirmed.
     good = deck(draft / "Client deck.html", "Check the facts", words={
-        "CLIENT": "TBD Logistics", "HEARD_TITLE": "From TODO list to done",
+        "CLIENT": "<span data-confirmed-name>TBD Logistics</span>",
         "HEARD_QUOTE": "It finally cleared my TODO.", "HEARD_QUOTE_WHO": "Head of operations"})
     export("Example client", good, ("--deck",))
     saved = max(output.glob("Example-client-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)
     assert PUB["page_count"](saved) == PUB["slide_count"](good) == 6
 
-    # A slide that holds too much runs onto a second page, and the deck reaches nobody.
+    # Anywhere else the word is refused, before any browser runs: a title is reworded.
+    refused("Marker title", deck(draft / "Marker title.html", "Check the facts",
+                                 words={"HEARD_TITLE": "From TODO list to done"}),
+            ("--deck",), "still carries TODO")
+    refused("Unresolved venue", deck(draft / "Unresolved venue.html", "Check the facts",
+                                     words={"NEXT_STEP": "Workshop venue: TBD with the client"}),
+            ("--deck",), "still carries TBD")
+
+    # A slide that holds too much is taller than one page, and the deck reaches nobody.
     full = deck(draft / "Full deck.html", "Too many words for one slide. " * 40)
     result = subprocess.run(
         [sys.executable, str(PUBLISHER), "--deck", "--topic", "Full deck", "--out", str(output),
@@ -108,6 +117,25 @@ def run(draft, output):
             + "</td><td>Block</td><td>What happens in it</td></tr>")
     refused("Wide deck", deck(draft / "Wide deck.html", "Check the facts", rows=held), ("--deck",),
             "wider than the slide")
+    # Every slide is checked on its own. Here one slide is hidden by a class and the
+    # schedule runs onto a second page: five slides shown, six pages, six slide tags.
+    # The totals agree and the deck is still refused.
+    nine = "".join(f"<tr><td>{9 + hour}:00</td><td>Guided practice on a real task</td>"
+                   "<td>Everyone works through one task from their own week</td></tr>" for hour in range(9))
+    spill = deck(draft / "Hidden spill.html", "Check the facts", rows=nine)
+    parts = re.split(r"(?=<section\b)", spill.read_text(encoding="utf-8"))
+    parts[5] = parts[5].replace('<section class="slide', '<section class="off slide', 1)
+    spill.write_text("".join(parts).replace("</head>", "<style>.off{display:none}</style></head>", 1),
+                     encoding="utf-8")
+    refused("Hidden spill", spill, ("--deck",), "every slide must be exactly one page")
+    # A slide hidden in its own tag is named at once, before any browser runs.
+    plain = deck(draft / "Hidden slide.html", "Check the facts").read_text(encoding="utf-8")
+    parts = re.split(r"(?=<section\b)", plain)
+    parts[5] = parts[5].replace("<section ", "<section hidden ", 1)
+    hidden = draft / "Hidden slide.html"
+    hidden.write_text("".join(parts), encoding="utf-8")
+    refused("Hidden slide", hidden, ("--deck",), "slide 5 is hidden")
+
     # The footer is a fixed strip: one that holds too much is refused too.
     long_foot = deck(draft / "Long footer.html", "Check the facts",
                      foot="A footer with far too many words in it for one line. " * 8)

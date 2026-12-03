@@ -38,7 +38,7 @@ usage rights or set the name in text. A mark identifies a tool, not an endorseme
 Social images use `layout/social/` (see its README) and `tools/publish.py --png`.
 A client deck uses the slide layout in the `client-presentation` skill and
 `tools/publish.py --deck`: one 16:9 page for each slide, three to eight slides, and a
-slide that holds too much, or has something wider than itself, is refused. The same colours, type, logo and shape rules
+slide that is hidden, holds too much, or has something wider than itself, is refused. The same colours, type, logo and shape rules
 apply, with one shape a slide at most. A client report from survey results uses the
 page in the `survey-report` skill with `layout/one-pager-a4.css` and the one-page check.
 

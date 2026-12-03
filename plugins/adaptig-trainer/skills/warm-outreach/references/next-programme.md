@@ -77,11 +77,14 @@ Keep it short enough to read on a phone: up to about 150 words.
 - **People by role, not by name,** unless the trainer says the client already knows who
   they are: "three people from finance", not their names.
 - **Survey results in the follow-up**, and in a later proposal to the same client, keep
-  the rules of the client report (the `survey-report` skill). A score is given with its
-  number of answers. No participant is named or singled out by what they answered, and
+  the rules of the client report (the `survey-report` skill). A score is given as the
+  report gives it, with its number of answers. No participant is named or singled out by what they answered, and
   "the people clearly ahead" come from what the trainer saw in the room, not from who
-  wrote which answer. A comment carries no name, and none comes from a workshop with
-  fewer than five responses unless those participants agreed to be quoted. A client's
+  wrote which answer. A comment is quoted only under the report's three rules:
+  no name; at least five distinct respondents in the workshop it came from, verified
+  from the results or confirmed by the trainer, unless those participants agreed to be
+  quoted; and nothing in its own words that would let the client work out who wrote it.
+  Otherwise give the theme in your own words. A client's
   results go to that client only: one client's score or comment never goes to another
   client, into a referral message or into a public post without that client's yes.
 - **Never the programme they just finished, already have or declined.** After a Shift

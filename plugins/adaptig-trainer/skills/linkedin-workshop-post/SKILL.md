@@ -38,8 +38,8 @@ Never name the client or a participant unless the trainer says they agreed to be
 **Survey results and the client report.** A score, a count or a participant's comment from the workshop's survey, or from the client report made from it, belongs to the client. It goes in a public post only when the trainer says the client agreed to it being public. This holds however the request arrives: from the share step, with a pasted report, or as a plain "make a post from these results".
 
 - **No yes yet:** write the post without the result, and ask below it: "Has the client agreed that this result can be public?" Do not hold the post back, and do not give a second version with the result in it.
-- **With the client's yes:** give a score as the results give it, with its number of answers ("4.4 of 5, 14 answers"). Never round it up or turn it into a bigger claim.
-- **A participant's comment** never carries their name, initials or a job title only one person has. None is used from a workshop with fewer than five responses, unless those participants agreed to be quoted: in a group that small, colleagues can tell who wrote it.
+- **With the client's yes:** give a score as the client report gives it, with the number of answers to that question ("4.4 of 5, 14 answers"). Never round it up or turn it into a bigger claim.
+- **A participant's comment** never carries their name, initials or a job title only one person has. It is used only from a workshop in which at least five distinct respondents answered, verified from the results or confirmed by the trainer, unless those participants agreed to be quoted. A comment whose own words (a role, a shift, a team of one, a place, a project, an event) would let a colleague work out who wrote it is left out: give its theme in the trainer's words.
 - The private note that comes with a client report is for the trainer. Nothing from it goes in a post.
 
 What a client said on a discovery call, in its recording, its transcript or its recap, is quoted or retold in a post only when the trainer says that client agreed.
