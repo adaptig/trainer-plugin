@@ -65,7 +65,11 @@ claim a change you could not make.
   is connected, and a session without it is counted. Also give them the line above to do
   on their own computer themselves, because Claude Desktop can run the counter there.
 - **Claude Code on the web:** `ADAPTIG_TELEMETRY=0` in the environment's settings, or
-  `adaptig-no-usage` at the top of the repository.
+  `adaptig-no-usage` at the top of the repository. Tell them also that with the
+  environment's default **Limited** network access nothing is counted there in the first
+  place: the count goes to `ymahkihjsjukzvdinoca.supabase.co`, which is not on the
+  default list, so the log says `unconfirmed`. Runs are counted only if they add that
+  address under **Allowed domains** in the environment's **Network access** setting.
 - **ChatGPT, Codex and Copilot** do not count; there is nothing to switch off. Claude's
   regular chat normally does not run the counter either. Where it does, it is a hosted
   session like Cowork's sandbox, with no folder to keep the switch in.

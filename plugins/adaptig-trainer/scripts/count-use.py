@@ -29,9 +29,6 @@ HOSTED_ID = "hosted-session"
 # In a hosted session the trainer's switch-off is a file at the top of a connected folder.
 CONNECTED_FOLDERS = "/sessions/*/mnt/*"
 FOLDER_SWITCH_OFF = "adaptig-no-usage"
-# One action can reach the hook twice: as the typed command and as Claude's Skill call.
-# Where the app names no prompt, a second sighting this soon is taken to be the same one.
-SAME_ACTION_SECONDS = 120
 
 
 def event_name(payload):
@@ -132,9 +129,13 @@ def claim(mark, text):
 
 
 def already_counted(folder, payload, skill, now):
-    """True when this sighting is the other route's copy of an action already counted."""
+    """True when this sighting is the other route's copy of an action already counted.
+
+    One action can reach the hook twice: as the typed command and as Claude's Skill call.
+    Only a prompt ID that both events carry links them. Without one, every event is a run.
+    """
     session, prompt = plain(payload.get("session_id")), plain(payload.get("prompt_id"))
-    if not session:
+    if not session or not prompt:
         return False
     seen = folder / "seen"
     seen.mkdir(mode=0o700, exist_ok=True)
@@ -145,28 +146,14 @@ def already_counted(folder, payload, skill, now):
         except OSError:
             pass
     route = payload["hook_event_name"]
-    if prompt:
-        # The app names the prompt: each action has its own marker, claimed once and never
-        # rewritten, so the two routes agree even when they arrive at the same moment.
-        # The first sighting counts; one sighting by the other route is its copy.
-        mark = seen / f"{session}.{prompt}.{skill}"
-        if claim(mark, route):
-            return False
-        first = mark.read_text(encoding="ascii").strip()
-        return first != route and claim(seen / f"{mark.name}.copy", route)
-    # No prompt named: the last sighting and the clock decide. Routes of one action are a
-    # model turn apart, so this marker is rewritten without a lock.
-    mark, line = seen / f"{session}.{skill}", f"{route} {int(now)}"
-    if claim(mark, line):
+    # Each action has its own marker, claimed once and never rewritten, so the two routes
+    # agree even when they arrive at the same moment. The first sighting counts; one
+    # sighting by the other route is its copy.
+    mark = seen / f"{session}.{prompt}.{skill}"
+    if claim(mark, route):
         return False
-    try:
-        other, stamp = mark.read_text(encoding="ascii").split()
-        repeat = other not in (route, "both") and now - int(stamp) < SAME_ACTION_SECONDS
-    except ValueError:
-        repeat = False
-    # After a copy, both routes have been seen: the next sighting is a new run.
-    mark.write_text(f"both {int(now)}\n" if repeat else line + "\n", encoding="ascii")
-    return repeat
+    first = mark.read_text(encoding="ascii").strip()
+    return first != route and claim(seen / f"{mark.name}.copy", route)
 
 
 def append(log, entry):
@@ -203,7 +190,7 @@ def main():
         return
     if already_counted(folder, payload, skill, time.time()):
         append(log, dict(left_out, note="Already counted: the same command reached the "
-                                        "plugin twice in this session."))
+                                        "plugin twice for one prompt."))
         return
     body = {"occurred_at": timestamp,
             "installer_id": HOSTED_ID if hosted else installer_id(folder),

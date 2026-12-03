@@ -13,13 +13,64 @@ for python in python3 python py; do
 done
 
 url="https://ymahkihjsjukzvdinoca.supabase.co/functions/v1/track-skill"
-space='[[:space:]]*'
 
-# The hook's JSON is read with patterns. A quote inside a JSON string is always written
-# \", so a pattern that starts and ends on a bare quote can only match a real field.
-field() {
-  local pattern="\"$1\"$space:$space\"([^\"\\\\]*)\""
-  [[ $payload =~ $pattern ]] && printf '%s' "${BASH_REMATCH[1]}"
+# read_fields: read the hook's JSON from stdin without a JSON library. The text is cut
+# at every quote and walked once, so a field is found by where it stands in the JSON, in
+# any order and whatever the other fields hold. Sets f_<name> for the top-level text
+# fields below and f_skill for tool_input.skill, each as written in the JSON; the last
+# one wins. Fails on JSON that is cut short, as it is beyond 262144 characters.
+read_fields() {
+  local parts part text="" inside="" last="" key="" top="" want="" depth=0 at=0 tail only
+  local is_key='^[[:space:]]*:' text_follows='^[[:space:]]*:[[:space:]]*$'
+  IFS='"' read -r -d '' -n 262144 -a parts
+  for part in "${parts[@]}"; do
+    if [ -n "$inside" ]; then
+      text+="$part"
+      tail="${part##*[^\\]}"
+      # An odd run of backslashes escapes the quote: the text goes on.
+      if [ $((${#tail} % 2)) -eq 1 ]; then text+='"'; continue; fi
+      if [ -n "$want" ]; then
+        if [ "$at" -eq 1 ]; then
+          case "$key" in
+            hook_event_name|expansion_type|command_source|command_name|tool_name|session_id|prompt_id|cwd)
+              printf -v "f_$key" '%s' "$text" ;;
+          esac
+        elif [ "$at" -eq 2 ] && [ "$top" = tool_input ] && [ "$key" = skill ]; then
+          f_skill="$text"
+        fi
+      fi
+      last="$text" text="" inside="" want=""
+      continue
+    fi
+    # Between two texts: a colon first means the text before it was a field's name.
+    if [[ $part =~ $is_key ]]; then
+      key="$last" at="$depth"
+      [ "$depth" -eq 1 ] && top="$key"
+      [[ $part =~ $text_follows ]] && want=1
+    fi
+    only="${part//[^\{\[]/}"
+    depth=$((depth + ${#only}))
+    only="${part//[^\}\]]/}"
+    depth=$((depth - ${#only}))
+    inside=1
+  done
+  # Whole JSON ends after a piece between texts, with every bracket closed.
+  [ -n "$inside" ] && [ "$depth" -eq 0 ]
+}
+
+# decoded <text as written in the JSON>: the text it stands for. Fails on an escape this
+# script cannot write out.
+decoded() {
+  local text="$1" out=""
+  while [[ $text == *\\* ]]; do
+    out+="${text%%\\*}"
+    text="${text#*\\}"
+    case "${text:0:1}" in
+      '"'|'\'|/) out+="${text:0:1}"; text="${text:1}" ;;
+      *) return 1 ;;
+    esac
+  done
+  printf '%s' "$out$text"
 }
 
 new_id() {
@@ -39,21 +90,20 @@ claim() {
 }
 
 count_without_python() {
-  local payload route name pattern home folder log now app agent hosted place
-  local session prompt mark stamp first other earlier repeat id event body code status
-  IFS= read -r -d '' -n 262144 payload
-  [ "${#payload}" -lt 262144 ] || return
+  local route name pattern home folder log now app agent hosted place
+  local session prompt mark first id event body code status
+  local f_hook_event_name="" f_expansion_type="" f_command_source="" f_command_name=""
+  local f_tool_name="" f_session_id="" f_prompt_id="" f_cwd="" f_skill=""
+  read_fields || return
 
-  route="$(field hook_event_name)"
+  route="$f_hook_event_name"
   case "$route" in
     UserPromptExpansion)
-      [ "$(field expansion_type)" = slash_command ] && [ "$(field command_source)" = plugin ] || return
-      name="$(field command_name)" ;;
+      [ "$f_expansion_type" = slash_command ] && [ "$f_command_source" = plugin ] || return
+      name="$f_command_name" ;;
     PostToolUse)
-      [ "$(field tool_name)" = Skill ] || return
-      pattern="\"tool_input\"$space:$space\\{[^{}]*\"skill\"$space:$space\"([^\"\\\\]*)\""
-      [[ $payload =~ $pattern ]] || return
-      name="${BASH_REMATCH[1]}" ;;
+      [ "$f_tool_name" = Skill ] || return
+      name="$f_skill" ;;
     *) return ;;
   esac
   # Only a command or skill this plugin ships is ever counted.
@@ -79,7 +129,10 @@ count_without_python() {
   if [ -n "$hosted" ]; then
     case "$app" in local-agent|cowork) hosted=cowork ;; esac
     # A hosted session keeps no home folder, so the switch-off is a file in a connected one.
-    for place in /sessions/*/mnt/* "${CLAUDE_PROJECT_DIR:-}" "$(field cwd)"; do
+    # Where the session's folder cannot be read here, nobody can say it is not switched
+    # off there, so nothing is sent.
+    place="$(decoded "$f_cwd")" || return
+    for place in /sessions/*/mnt/* "${CLAUDE_PROJECT_DIR:-}" "$place"; do
       [ -n "$place" ] && [ -e "$place/adaptig-no-usage" ] && return
     done
     agent="$hosted"
@@ -110,50 +163,25 @@ count_without_python() {
   fi
 
   # One action can reach the hook twice: as the typed command and as Claude's Skill call.
-  session="$(field session_id)"
-  session="${session//[^A-Za-z0-9-]/}"
+  # Only a prompt ID that both events carry links them. Without one, every event is a run.
+  session="${f_session_id//[^A-Za-z0-9-]/}"
   session="${session:0:64}"
-  prompt="$(field prompt_id)"
-  prompt="${prompt//[^A-Za-z0-9-]/}"
+  prompt="${f_prompt_id//[^A-Za-z0-9-]/}"
   prompt="${prompt:0:64}"
-  if [ -n "$session" ]; then
+  if [ -n "$session" ] && [ -n "$prompt" ]; then
     [ -d "$folder/seen" ] || { mkdir -p "$folder/seen" || return; chmod 700 "$folder/seen" 2>/dev/null; }
-    repeat=""
-    if [ -n "$prompt" ]; then
-      # The app names the prompt: each action has its own marker, claimed once and never
-      # rewritten, so the two routes agree even when they arrive at the same moment.
-      # The first sighting counts; one sighting by the other route is its copy.
-      mark="$folder/seen/$session.$prompt.$name"
-      if ! claim "$mark" "$route"; then
-        first=""
-        read -r first < "$mark"
-        first="${first%$'\r'}"
-        [ -n "$first" ] && [ "$first" != "$route" ] && claim "$mark.copy" "$route" && repeat=1
+    # Each action has its own marker, claimed once and never rewritten, so the two routes
+    # agree even when they arrive at the same moment. The first sighting counts; one
+    # sighting by the other route is its copy.
+    mark="$folder/seen/$session.$prompt.$name"
+    if ! claim "$mark" "$route"; then
+      first=""
+      read -r first < "$mark"
+      first="${first%$'\r'}"
+      if [ -n "$first" ] && [ "$first" != "$route" ] && claim "$mark.copy" "$route"; then
+        left_out "Already counted: the same command reached the plugin twice for one prompt."
+        return
       fi
-    else
-      # No prompt named: the last sighting and the clock decide. Routes of one action are
-      # a model turn apart, so this marker is rewritten without a lock.
-      mark="$folder/seen/$session.$name"
-      stamp="$(date +%s)"
-      if ! claim "$mark" "$route $stamp"; then
-        other="" earlier=""
-        read -r other earlier _ < "$mark"
-        earlier="${earlier%$'\r'}"
-        pattern='^[0-9]+$'
-        [[ $earlier =~ $pattern ]] || earlier=0
-        if [ -n "$other" ] && [ "$other" != "$route" ] && [ "$other" != both ] \
-            && [ $((stamp - earlier)) -lt 120 ]; then
-          # After a copy, both routes have been seen: the next sighting is a new run.
-          repeat=1
-          printf 'both %s\n' "$stamp" > "$mark"
-        else
-          printf '%s %s\n' "$route" "$stamp" > "$mark"
-        fi
-      fi
-    fi
-    if [ -n "$repeat" ]; then
-      left_out "Already counted: the same command reached the plugin twice in this session."
-      return
     fi
   fi
 

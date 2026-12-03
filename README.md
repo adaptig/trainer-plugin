@@ -155,6 +155,16 @@ hosted session that log sits in the session's own home folder and goes when the 
 ends. Counting needs Bash and Python 3.9+. Without Python the plugin sends the count
 with curl and the log says so; without both, the log says nothing was sent.
 
+**When a count does not arrive.** The count goes to
+`ymahkihjsjukzvdinoca.supabase.co`. Where the app's network settings do not let the
+session reach that address, nothing is counted and the log says `unconfirmed`. In Claude
+Code on the web that is the normal case: a new environment starts with **Limited**
+network access, and the address is not on Anthropic's
+[default list](https://code.claude.com/docs/en/cloud-environments). Runs there are
+counted only after you add the address under **Allowed domains** in the environment's
+**Network access** setting. All hosted runs also share one allowance of 120 counts a
+minute on Adaptig's side; a run over it is refused and logged as `unconfirmed`.
+
 **Switching it off.** While counting is off, nothing is sent and nothing is logged.
 
 - **On your own computer:** create an empty file `~/.adaptig/no-usage`, or set

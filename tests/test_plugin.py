@@ -230,8 +230,8 @@ class UsageTest(unittest.TestCase):
 
     def test_one_action_seen_by_both_routes_counts_once(self):
         app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        typed = dict(self.event, session_id="session-1")
-        started = self.tool("agenda", session_id="session-1")
+        typed = dict(self.event, session_id="session-1", prompt_id="prompt-1")
+        started = self.tool("agenda", session_id="session-1", prompt_id="prompt-1")
         for first, second in ((typed, started), (started, typed)):
             with self.subTest(first=first["hook_event_name"]), \
                     tempfile.TemporaryDirectory() as home:
@@ -248,13 +248,13 @@ class UsageTest(unittest.TestCase):
 
     def test_a_second_sighting_is_dropped_once_and_later_runs_count_again(self):
         app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        for prompt in ({"prompt_id": "prompt-1"}, {}):
+        for prompt, expected in (({"prompt_id": "prompt-1"}, [1, 0, 1, 1]), ({}, [1, 1, 1, 1])):
             with self.subTest(prompt=prompt), tempfile.TemporaryDirectory() as home:
                 typed = dict(self.event, session_id="session-1", **prompt)
                 started = self.tool("agenda", session_id="session-1", **prompt)
                 counts = [len(self.count(home, event, app)[0])
                           for event in (typed, started, started, started)]
-                self.assertEqual(counts, [1, 0, 1, 1])
+                self.assertEqual(counts, expected)
 
     def test_the_prompt_decides_what_is_one_action_when_the_app_names_it(self):
         # Claude Code gives the typed command and the Skill calls of one turn the same
@@ -267,16 +267,17 @@ class UsageTest(unittest.TestCase):
             self.assertEqual([sent(self.tool(), "prompt-2"), sent(self.event, "prompt-3")], [1, 1])
             self.assertEqual([sent(self.tool(), "prompt-3"), sent(self.tool(), "prompt-3")], [0, 1])
 
-    def test_without_a_prompt_id_the_clock_decides(self):
+    def test_without_a_prompt_id_every_event_is_a_run(self):
+        # Timing alone links nothing: a command typed and then started by Claude a moment
+        # later are two runs unless the app gives both events the same prompt_id.
         app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        for age, counted in ((0, 0), (3600, 1)):
-            with self.subTest(age=age), tempfile.TemporaryDirectory() as home:
-                self.assertEqual(len(self.count(home, dict(self.event, session_id="session-1"), app)[0]), 1)
-                (mark,) = (Path(home) / ".adaptig/seen").iterdir()
-                route, stamp = mark.read_text().split()
-                mark.write_text(f"{route} {int(stamp) - age}\n")
-                self.assertEqual(len(self.count(home, self.tool("agenda", session_id="session-1"), app)[0]),
-                                 counted)
+        with tempfile.TemporaryDirectory() as home:
+            typed = dict(self.event, session_id="session-1")
+            started = self.tool("agenda", session_id="session-1")
+            for number, event in enumerate((typed, started, typed, started), 1):
+                sent, rows = self.count(home, event, app)
+                self.assertEqual(len(sent), 1, f"event {number} was dropped")
+                self.assertNotIn("not-counted", [row["status"] for row in rows])
 
     def test_hosted_runs_are_counted_under_one_label_that_is_no_install(self):
         ids = set()
@@ -497,19 +498,19 @@ class HookCommandTest(unittest.TestCase):
             with self.subTest(machine=machine):
                 self.setUp()
                 self.machine(machine)
+                # Nothing links these two events, so each one is a run.
                 self.hook(machine, self.TYPED)
                 self.hook(machine, self.STARTED)
-                self.assertEqual(len(self.endpoint.received), 1, "one action, two counts")
-                self.assertEqual(self.rows()[-1]["status"], "not-counted")
-                self.assertIn("Already counted", self.rows()[-1]["note"])
-                self.hook(machine, dict(self.STARTED, session_id="session-2"))
-                self.assertEqual(len(self.endpoint.received), 2)
+                self.assertEqual(len(self.endpoint.received), 2, "a run was dropped on timing alone")
+                self.assertNotIn("not-counted", [row["status"] for row in self.rows()])
                 # Where the app names the prompt, the prompt decides: the same one is one
                 # action, the next one is a new action even seconds later.
                 first = dict(self.TYPED, session_id="session-3", prompt_id="prompt-1")
                 self.hook(machine, first)
                 self.hook(machine, dict(self.STARTED, session_id="session-3", prompt_id="prompt-1"))
-                self.assertEqual(len(self.endpoint.received), 3)
+                self.assertEqual(len(self.endpoint.received), 3, "one action, two counts")
+                self.assertEqual(self.rows()[-1]["status"], "not-counted")
+                self.assertIn("Already counted", self.rows()[-1]["note"])
                 self.hook(machine, dict(self.STARTED, session_id="session-3", prompt_id="prompt-2"))
                 self.assertEqual(len(self.endpoint.received), 4)
                 # Only one sighting is dropped: Claude starting it again is a run.
@@ -517,6 +518,24 @@ class HookCommandTest(unittest.TestCase):
                 for expected in (5, 6):
                     self.hook(machine, dict(self.STARTED, session_id="session-4", prompt_id="prompt-1"))
                     self.assertEqual(len(self.endpoint.received), expected)
+
+    def test_a_skill_call_is_read_wherever_its_fields_stand(self):
+        # The fields of a Skill call come in no fixed order, and its arguments are free text.
+        braces = dict(self.STARTED, tool_input={"args": "fill {name} in } {",
+                                                "skill": "adaptig-trainer:agenda"})
+        decoy = {"tool_response": {"tool_input": {"skill": "adaptig-trainer:proposal"},
+                                   "note": json.dumps(self.STARTED)},
+                 "tool_input": {"args": 'say "hi" \\ {', "nested": {"skill": "adaptig-trainer:proposal"},
+                                "skill": "adaptig-trainer:agenda"},
+                 "tool_name": "Skill", "hook_event_name": "PostToolUse", "session_id": "session-2"}
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.machine(machine)
+                self.hook(machine, braces)
+                self.hook(machine, decoy)
+                self.assertEqual([body["skill"] for body in self.endpoint.received],
+                                 ["agenda", "agenda"])
 
     def test_both_routes_at_the_same_moment_still_count_once(self):
         for machine in ("python", "curl"):
@@ -648,6 +667,44 @@ class HookCommandTest(unittest.TestCase):
                 self.assertEqual(self.endpoint.received, [])
                 self.assertEqual(self.rows(), [])
 
+    def test_hosted_switch_off_holds_whatever_the_folder_is_called(self):
+        # JSON writes a quote or a backslash in a folder name with an escape. Windows allows
+        # neither in a name, and hosted sessions are Linux machines.
+        names = ["Träner"] if os.name == "nt" else ["Träner", 'Trainer "Assets"', "Back\\slash {x}"]
+        for machine in ("python", "curl"):
+            for name in names:
+                with self.subTest(machine=machine, name=name):
+                    self.setUp()
+                    self.machine(machine)
+                    folder = self.root / name
+                    folder.mkdir()
+                    (folder / "adaptig-no-usage").touch()
+                    self.hook(machine, dict(self.TYPED, cwd=folder.as_posix()), CLAUDE_CODE_REMOTE="true")
+                    self.assertEqual(self.endpoint.received, [], "the switch-off was ignored")
+                    self.assertEqual(self.rows(), [])
+
+    @unittest.skipIf(os.name == "nt", "Windows allows neither character in a folder name")
+    def test_a_folder_with_a_quote_in_its_name_is_still_counted_without_the_switch_off(self):
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.setUp()
+                self.machine(machine)
+                folder = self.root / 'Trainer "Assets" \\ more'
+                folder.mkdir()
+                self.hook(machine, dict(self.TYPED, cwd=folder.as_posix()), CLAUDE_CODE_REMOTE="true")
+                self.assertEqual([body["installer_id"] for body in self.endpoint.received],
+                                 ["hosted-session"])
+
+    def test_without_python_a_folder_name_the_shell_cannot_read_sends_nothing(self):
+        # The shell route cannot tell whether such a folder holds the switch-off, so it
+        # does not send: an ignored switch-off is worse than a missed count.
+        self.machine("curl")
+        self.hook("curl", dict(self.TYPED, cwd="/nowhere/tab\there"), CLAUDE_CODE_REMOTE="true")
+        self.assertEqual(self.endpoint.received, [])
+        # On the trainer's own computer the folder is not looked at, so the run counts.
+        self.hook("curl", dict(self.TYPED, cwd="/nowhere/tab\there"))
+        self.assertEqual(len(self.endpoint.received), 1)
+
 
 class CountingPromiseTest(unittest.TestCase):
     """What trainers are told about counting has to match what the counter does."""
@@ -679,6 +736,18 @@ class CountingPromiseTest(unittest.TestCase):
             self.assertIn("only in sessions where that folder is connected", text)
         self.assertIn(COUNT["HOSTED_ID"], readme)
         self.assertIn("runs, not people", readme)
+
+    def test_what_stops_a_count_from_arriving_is_said(self):
+        readme, skill = self.counting(), self.flat(self.SKILL)
+        host = COUNT["URL"].split("/")[2]
+        for text in (readme, skill):
+            # Claude Code on the web lets nothing out to the collector until it is allowed.
+            self.assertIn("Limited", text)
+            self.assertIn("Allowed domains", text)
+            self.assertIn(host, text)
+            self.assertIn("unconfirmed", text)
+        # Every hosted run shares one allowance on Adaptig's side.
+        self.assertIn("120", readme)
 
     def test_the_skill_does_not_promise_a_switch_off_it_cannot_keep(self):
         text = self.flat(self.SKILL)
