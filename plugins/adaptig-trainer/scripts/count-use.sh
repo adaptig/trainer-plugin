@@ -3,7 +3,6 @@
 # count-use.py does the counting. Where Python 3.9+ is missing, the rest of this file
 # sends the same count with curl, and where curl is missing too it says so in
 # ~/.adaptig/trainer-usage.log. Keep the two in step.
-[ "${ADAPTIG_TELEMETRY:-}" = 0 ] && exit 0
 here="$(dirname "$0")"
 for python in python3 python py; do
   if "$python" -c 'import sys; sys.exit(sys.version_info < (3, 9))' </dev/null >/dev/null 2>&1; then
@@ -83,6 +82,81 @@ new_id() {
   printf '%s-%s-4%s-a%s-%s' "${hex:0:8}" "${hex:8:4}" "${hex:13:3}" "${hex:17:3}" "${hex:20:12}"
 }
 
+# look <path>: 0 where it is there, 1 where it plainly is not, 2 where nobody can tell.
+# Not there is plain only when the folder that would hold it can be looked into.
+look() {
+  local path="$1" up name entry
+  if [ -e "$path" ] || [ -L "$path" ]; then return 0; fi
+  while :; do
+    case "$path" in
+      */*) up="${path%/*}" name="${path##*/}"; [ -n "$up" ] || up=/ ;;
+      *) up=. name="$path" ;;
+    esac
+    [ "$up" = "$path" ] && return 2
+    if [ -d "$up" ]; then
+      [ -x "$up" ] || return 2
+      # It can be there and still not let itself be looked at: is its name listed?
+      for entry in "$up"/*; do [ "$entry" = "$up/$name" ] && return 2; done
+      return 1
+    fi
+    [ -e "$up" ] && return 1  # a file stands where the folder would be
+    [ -L "$up" ] && return 2  # a link that leads nowhere this script can see
+    path="$up"
+  done
+}
+
+# check <marker> <place>: note a switch-off that is there, or a place nobody can check.
+check() {
+  look "$1"
+  case $? in
+    0) found=1 ;;
+    2) [ -n "$unseen" ] || unseen="$2" ;;
+  esac
+}
+
+# opens <folder> <place>: true where the folder is there to be listed. Notes one that is
+# there and cannot be.
+opens() {
+  look "$1"
+  case $? in
+    1) return 1 ;;
+    2) [ -n "$unseen" ] || unseen="$2"; return 1 ;;
+  esac
+  [ -d "$1" ] || return 1
+  [ -r "$1" ] || [ -n "$unseen" ] || unseen="$2"
+}
+
+# counting: is counting on? The one place that knows every switch. Sets state to on, off
+# or cannot-tell, and unseen to the place that could not be checked. It is asked twice,
+# before anything is written and again just before the count is sent, and cannot-tell is
+# treated as off: nobody can say counting is not switched off there. Only a marker's name
+# is looked at, never what is in it.
+counting() {
+  local found="" session place
+  state=off unseen=""
+  [ "${ADAPTIG_TELEMETRY:-}" = 0 ] && return
+  case "$home" in
+    /*) check "$home/.adaptig/no-usage" "your home folder" ;;
+    *) unseen="your home folder" ;;
+  esac
+  [ -z "$project" ] || check "$project/adaptig-no-usage" "the project folder"
+  if [ -n "$work_unread" ]; then
+    [ -n "$unseen" ] || unseen="the working folder"
+  elif [ -n "$work" ]; then
+    check "$work/adaptig-no-usage" "the working folder"
+  fi
+  if opens "$sessions" "the connected folders"; then
+    for session in "$sessions"/*; do
+      opens "$session/mnt" "a connected folder" || continue
+      for place in "$session/mnt"/*; do
+        check "$place/adaptig-no-usage" "a connected folder"
+      done
+    done
+  fi
+  [ -n "$found" ] && return
+  if [ -n "$unseen" ]; then state=cannot-tell; else state=on; fi
+}
+
 # claim <file> <text>: publish a complete file once. Fails when it is already there.
 claim() {
   printf '%s\n' "$2" > "$1.$$" || return 1
@@ -92,10 +166,11 @@ claim() {
 }
 
 count_without_python() {
-  local route name pattern home folder log now app agent hosted place
-  local id event body code status
+  local route name pattern home project work work_unread="" state unseen
+  local folder log now app agent hosted id event body code status
   local f_hook_event_name="" f_expansion_type="" f_command_source="" f_command_name=""
   local f_tool_name="" f_cwd="" f_skill=""
+  shopt -s dotglob nullglob  # a folder's name may start with a dot; no match is no name
   read_fields || return
 
   route="$f_hook_event_name"
@@ -114,15 +189,22 @@ count_without_python() {
   name="${BASH_REMATCH[1]}"
   [ -f "$here/../commands/$name.md" ] || [ -f "$here/../skills/$name/SKILL.md" ] || return
 
-  # The same home folder Python would use: the Windows user folder, else $HOME.
+  # The same folders Python would look in. Git Bash on Windows gets them named the
+  # Windows way, with the user folder as home.
   home="${HOME:-}"
-  if [ -n "${USERPROFILE:-}" ] && command -v cygpath >/dev/null 2>&1; then
-    home="$(cygpath -u "$USERPROFILE")"
+  project="${CLAUDE_PROJECT_DIR:-}"
+  # A working folder whose name cannot be read here cannot be checked for the switch-off.
+  work="$(decoded "$f_cwd")" || work_unread=1
+  if command -v cygpath >/dev/null 2>&1; then
+    [ -z "${USERPROFILE:-}" ] || home="$(cygpath -u "$USERPROFILE")"
+    [ -z "$project" ] || project="$(cygpath -u "$project")"
+    [ -z "$work" ] || work="$(cygpath -u "$work")"
   fi
-  # No home folder named: nowhere to look for the switch-off or to keep the log.
+  counting
+  [ "$state" = off ] && return
+  # No home folder named: nowhere to keep the log.
   case "$home" in /*) ;; *) return ;; esac
   folder="$home/.adaptig"
-  [ -e "$folder/no-usage" ] && return
 
   app="$(printf '%s' "${CLAUDE_CODE_ENTRYPOINT:-}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-')"
   hosted=""
@@ -132,18 +214,6 @@ count_without_python() {
   fi
   if [ -n "$hosted" ]; then
     case "$app" in local-agent|cowork) hosted=cowork ;; esac
-    # A hosted session keeps no home folder, so the switch-off is a file in a connected one.
-    # Where a folder's name cannot be read here, or the folder cannot be looked into,
-    # nobody can say counting is not switched off there, so nothing is sent.
-    place="$(decoded "$f_cwd")" || return
-    shopt -s dotglob  # a connected folder's name may start with a dot
-    set -- "$sessions"/*/mnt/*
-    shopt -u dotglob
-    for place in "$@" "${CLAUDE_PROJECT_DIR:-}" "$place"; do
-      [ -n "$place" ] || continue
-      [ -e "$place/adaptig-no-usage" ] && return
-      [ -d "$place" ] && [ ! -x "$place" ] && return
-    done
     agent="$hosted"
   else
     case "$app" in
@@ -162,6 +232,10 @@ count_without_python() {
     printf '{"occurred_at":"%s","status":"not-counted","skill":"%s","note":"%s"}\n' \
       "$now" "$name" "$1" >> "$log"
   }
+  if [ "$state" != on ]; then
+    left_out "Not counted: could not check whether counting is switched off in $unseen, so nothing was sent."
+    return
+  fi
   if [ -z "$agent" ]; then
     left_out "Not counted: the plugin does not count in this app (entrypoint: ${app:0:32})."
     return
@@ -192,7 +266,8 @@ count_without_python() {
   # No audit line, no count.
   printf '{"event_id":"%s","status":"attempt","payload":%s,"note":"Python 3.9 or newer was not found, so this count is sent with curl."}\n' \
     "$event" "$body" >> "$log" || return
-  if [ -e "$folder/no-usage" ]; then
+  counting
+  if [ "$state" != on ]; then
     printf '{"event_id":"%s","status":"cancelled"}\n' "$event" >> "$log"
     return
   fi

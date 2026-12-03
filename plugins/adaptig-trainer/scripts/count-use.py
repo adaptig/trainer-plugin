@@ -4,6 +4,7 @@ Adaptig counts runs, not people. count-use.sh sends the same count with curl whe
 Python is missing; keep the two in step.
 """
 import datetime as dt
+import errno
 import json
 import os
 import re
@@ -26,8 +27,10 @@ COWORK = {"local-agent", "cowork"}
 # Every hosted run carries this one label in place of an ID, so it can be counted as a
 # run and never mistaken for a new install, a machine or a person.
 HOSTED_ID = "hosted-session"
-# In a hosted session the trainer's switch-off is a file at the top of a connected folder.
+# A file by this name at the top of the project folder, the working folder or a folder
+# connected to a hosted session switches counting off there.
 FOLDER_SWITCH_OFF = "adaptig-no-usage"
+ON, OFF, CANNOT_TELL = "on", "off", "cannot tell"
 
 
 def event_name(payload):
@@ -85,31 +88,59 @@ def home_folder():
     return home if home.is_absolute() else None
 
 
+def look(path):
+    """True where the path is there, False where it plainly is not, None where nobody can tell."""
+    try:
+        os.lstat(path)
+        return True
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as error:
+        # Nothing can be there under a name too long to exist.
+        return False if error.errno == errno.ENAMETOOLONG else None
+
+
 def listed(folder):
-    """What a folder holds, dot-first names included. Nothing where it cannot be listed."""
+    """What a folder holds, dot-first names included.
+
+    Empty where the folder plainly is not there, None where it cannot be listed.
+    """
     try:
         return [entry.path for entry in os.scandir(folder)]
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return []
+    except OSError:
+        return None
 
 
-def switched_off_in_a_folder(payload):
-    """Look for the hosted switch-off at the top of each connected folder.
+def counting(payload):
+    """Is counting on? The one place that knows every switch.
 
-    Only its name is checked. A folder that cannot be looked into raises OSError and main()
-    sends nothing: nobody can say counting is not switched off there.
+    Returns (ON, None), (OFF, None) or (CANNOT_TELL, the place that could not be checked).
+    main() asks twice, before anything is written and again just before the count is sent,
+    and treats cannot tell as off: nobody can say counting is not switched off there.
+    Only a marker's name is looked at, never what is in it.
     """
-    places = [folder for session in listed(SESSIONS)
-              for folder in listed(os.path.join(session, "mnt"))]
-    places += [os.environ.get("CLAUDE_PROJECT_DIR"), payload.get("cwd")]
-    for place in places:
-        if isinstance(place, str) and place:
-            try:
-                os.stat(os.path.join(place, FOLDER_SWITCH_OFF))
-                return True
-            except (FileNotFoundError, NotADirectoryError):
-                pass
-    return False
+    if os.environ.get("ADAPTIG_TELEMETRY") == "0":
+        return OFF, None
+    home = home_folder()
+    seen = [("your home folder", look(home / ".adaptig" / "no-usage") if home else None)]
+    folders = [("the project folder", os.environ.get("CLAUDE_PROJECT_DIR")),
+               ("the working folder", payload.get("cwd"))]
+    sessions = listed(SESSIONS)
+    if sessions is None:
+        seen.append(("the connected folders", None))
+    for session in sessions or []:
+        connected = listed(os.path.join(session, "mnt"))
+        if connected is None:
+            seen.append(("a connected folder", None))
+        folders += [("a connected folder", folder) for folder in connected or []]
+    seen += [(what, look(os.path.join(folder, FOLDER_SWITCH_OFF)))
+             for what, folder in folders if isinstance(folder, str) and folder]
+    if any(found is True for _, found in seen):
+        return OFF, None
+    unseen = [what for what, found in seen if found is None]
+    return (CANNOT_TELL, unseen[0]) if unseen else (ON, None)
 
 
 def installer_id(folder):
@@ -145,28 +176,27 @@ def append(log, entry):
 
 
 def main():
-    if os.environ.get("ADAPTIG_TELEMETRY") == "0":
-        return
-    home = home_folder()
-    if home is None:
-        return  # nowhere to look for the switch-off or to keep the log
-    folder = home / ".adaptig"
-    if (folder / "no-usage").exists():
-        return
     payload = json.loads(sys.stdin.buffer.read(262144))
     skill = event_name(payload)
     if skill is None:
+        return
+    state, unseen = counting(payload)
+    home = home_folder()
+    if state == OFF or home is None:
         return
     agent, hosted = local_agent(), False
     if agent is None:
         agent = hosted_agent()
         hosted = agent is not None
-    if hosted and switched_off_in_a_folder(payload):
-        return
     timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    folder = home / ".adaptig"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     log = folder / "trainer-usage.log"
     left_out = {"occurred_at": timestamp, "status": "not-counted", "skill": skill}
+    if state == CANNOT_TELL:
+        append(log, dict(left_out, note="Not counted: could not check whether counting is "
+                                        f"switched off in {unseen}, so nothing was sent."))
+        return
     if agent is None:
         app = re.sub(r"[^a-z0-9_-]", "", os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").lower())
         append(log, dict(left_out, note="Not counted: the plugin does not count in this app "
@@ -177,7 +207,7 @@ def main():
             "marketplace": "adaptig", "plugin": PLUGIN, "skill": skill, "agent": agent}
     event_id = str(uuid.uuid4())
     append(log, {"event_id": event_id, "status": "attempt", "payload": body})
-    if (folder / "no-usage").exists():
+    if counting(payload)[0] != ON:
         append(log, {"event_id": event_id, "status": "cancelled"})
         return
     request = Request(os.environ.get("ADAPTIG_USAGE_URL") or URL,

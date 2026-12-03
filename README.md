@@ -160,25 +160,31 @@ with curl and the log says so; without both, the log says nothing was sent.
 **When a count does not arrive.** The count goes to
 `ymahkihjsjukzvdinoca.supabase.co`. Where the app's network settings do not let the
 session reach that address, nothing is counted and the log says `unconfirmed`. In Claude
-Code on the web that is the normal case: a new environment starts with **Limited**
-network access, and the address is not on Anthropic's
-[default list](https://code.claude.com/docs/en/cloud-environments). Runs there are
-counted only after you add the address under **Allowed domains** in the environment's
-**Network access** setting. All hosted runs also share one allowance of 1,200 counts a
-minute on Adaptig's side; a run over it is refused and logged as `unconfirmed`.
+Code on the web it depends on the environment's **Network access** setting. A new
+environment starts with **Limited** access, and the address is not on Anthropic's
+[default list](https://code.claude.com/docs/en/cloud-environments), so nothing is counted
+there until the address is added under **Allowed domains**. With **Full** access, or with
+the address allowed, runs are counted like anywhere else, and switching it off as
+described below is what stops it. All hosted runs also share one allowance of 1,200
+counts a minute on Adaptig's side; a run over it is refused and logged as `unconfirmed`.
 
 **Switching it off.** While counting is off, nothing is sent and nothing is logged.
 
 - **On your own computer:** create an empty file `~/.adaptig/no-usage`, or set
   `ADAPTIG_TELEMETRY=0`. It stays off until you remove the file. On Windows, `~` is your
-  user home.
+  user home. To switch it off for one project only, put an empty file named
+  `adaptig-no-usage` at the top of that project's folder.
 - **Cowork:** do that, and also put an empty file named `adaptig-no-usage` at the top
   of the folder you connect, beside `adaptig-trainer-profile.md` if you keep your
-  details there. The second file is for Cowork's sandbox, and it holds only in sessions
-  where that folder is connected. A hosted session with no connected folder, or with a
-  folder that does not have the file, is counted.
+  details there. The second file is the one Cowork's sandbox can see, and it holds only
+  in sessions where that folder is connected. A hosted session with no connected folder,
+  or with a folder that does not have the file, is counted.
 - **Claude Code on the web:** set `ADAPTIG_TELEMETRY=0` in the environment's settings,
   or keep `adaptig-no-usage` at the top of the repository.
+
+The `adaptig-no-usage` file works in every app, for the sessions that work in its folder
+or connect it. Where the plugin cannot check a folder for it, because the session is not
+allowed to open the folder, it sends nothing and a `not-counted` line in the log says so.
 
 **Deleting earlier counts.** Use `/adaptig-trainer:feedback` with the ID from
 `~/.adaptig/installer-id`. Hosted runs carry no ID, so Adaptig cannot pick yours out

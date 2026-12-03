@@ -18,7 +18,10 @@ Copilot reads the Claude layout (`.claude-plugin/plugin.json`, `skills/`,
 Usage counting runs from `hooks/hooks.json` through `scripts/count-use.sh`, which hands
 over to `scripts/count-use.py` and sends the same count with curl where Python is
 missing. Change both together, and keep the README's "What Adaptig counts" and the
-`trainer-feedback` skill true to them. Tests post to a local endpoint with a temporary
-home folder; never send a test count to the real endpoint.
+`trainer-feedback` skill true to them. Each script has one `counting` decision that knows
+every switch-off and is asked before anything is written and again before the send; a
+new switch goes there and into `test_every_switch_off_holds_on_both_routes`, never beside
+it. Tests post to a local endpoint with a temporary home folder; never send a test count
+to the real endpoint.
 
 gstack:verify: python3 -B -m unittest discover -s tests -v
