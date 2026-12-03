@@ -1,15 +1,16 @@
 ---
-description: Step 2 of 8. Prepare the discovery call. The questions to ask, what to listen for, a reminder to record it, and the notes card that every later step works from.
-argument-hint: "[who the call is with and what you know, or your notes or transcript after the call]"
+description: Step 2 of 8. Prepare the discovery call. A short brief on the company before it, the questions to ask, a reminder to record it, and the notes card that every later step works from.
+argument-hint: "[the company and who the call is with, or your notes or transcript after the call]"
 ---
 
 The trainer has a first call with a client coming up, or has just had it. What they gave you: $ARGUMENTS
 
 Use the `adaptig-trainer:warm-outreach` skill and its `discovery-call.md` reference. Work out which of the two it is, from what they gave you. Ask one short question only if you cannot tell.
 
-1. **Before the call: the call plan.** Give it on one screen, in the chat: the opening line, six to eight questions in the order to ask them, what to listen for, what to find out before hanging up, and how to close with one next step and a date. Use what the trainer told you about the client, and turn what is not known into a question to ask on the call. Never invent a fact about the client.
-2. **Always say: record it.** In every call plan, tell the trainer to ask at the start whether they may record, to record the call when the client says yes, and to take notes either way. Give the sentence to say. Say why in one line: the recording and the notes are what the price, the proposal, the agenda and the workshop plan are built from.
-3. **After the call: the notes card.** When the trainer gives notes or a transcript, turn them into the notes card the reference describes. Use only what the notes say, and list what is missing as questions to send the client. Tell the trainer to keep the card, the notes and the recording together, and to paste the card into each later step.
+1. **Before the call: the prospect brief.** When the trainer names the company, look it up first and give a short prospect brief, as the reference describes: what the company does, its size, its sector, the AI tools it already uses, recent news, which Adaptig programme fits and why, and a few questions to ask. They can also give the name and role of the person they will meet. Give every fact with its source and the date. Write "not found" for anything you could not find, and never guess. Use public information only; about a person, only their public professional role. If this app cannot search the web, say so and ask the trainer to paste the text of the company's website or its LinkedIn page, then build the brief from that. With no company name, skip the brief.
+2. **Before the call: the call plan.** Give it on one screen, in the chat: the opening line, six to eight questions in the order to ask them, what to listen for, what to find out before hanging up, and how to close with one next step and a date. Use the prospect brief and what the trainer told you about the client, and turn what is not known, each "not found" included, into a question to ask on the call. Never invent a fact about the client.
+3. **Always say: record it.** In every call plan, tell the trainer to ask at the start whether they may record, to record the call when the client says yes, and to take notes either way. Give the sentence to say. Say why in one line: the recording and the notes are what the price, the proposal, the agenda and the workshop plan are built from.
+4. **After the call: the notes card.** When the trainer gives notes or a transcript, turn them into the notes card the reference describes. Use only what the notes say, and list what is missing as questions to send the client. Tell the trainer to keep the card, the notes and the recording together, and to paste the card into each later step.
 
 Give no price for a client. If the client asks on the call, the trainer gives their own price, or says it comes in the proposal.
 

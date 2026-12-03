@@ -85,7 +85,7 @@ folder explicitly if it cannot be identified from the source file.
 |---|---|---|
 | | `/adaptig-trainer:start` | The eight steps explained, a practice run through all of them, or help with your real client |
 | 1 | `/adaptig-trainer:win-client` | The message that gets you a meeting, or a follow-up when a client goes quiet |
-| 2 | `/adaptig-trainer:discovery-call` | A plan for the first call with the questions to ask, a reminder to record it, and afterwards a notes card the later steps work from |
+| 2 | `/adaptig-trainer:discovery-call` | Before the first call, a short brief on the company, the questions to ask and a reminder to record it; afterwards a notes card the later steps work from |
 | 3 | `/adaptig-trainer:price-workshop` | What you pay Adaptig for the seats and what you keep at your price, as a table |
 | 4 | `/adaptig-trainer:proposal` | A proposal from your notes or the client's brief, at your price, ready to send |
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
@@ -97,6 +97,12 @@ folder explicitly if it cannot be identified from the source file.
 In ChatGPT and Microsoft 365 Copilot the same ten are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
 
 New to the plugin? Type `/adaptig-trainer:start` to see the eight steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
+
+**Research before the first call.** Give step 2 the company's name and it looks the
+company up: what it does, its size, the AI tools it already uses and recent news, each
+with its source and date, plus which programme fits and what to ask. What it cannot
+find it marks “not found”; it does not guess. It uses public information only. In an
+app without web search, paste the text of the company's website or LinkedIn page.
 
 **Record the discovery call.** Step 2 gives you the questions for the first call and
 reminds you to ask whether you may record it. Keep the recording and your notes: the

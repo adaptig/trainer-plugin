@@ -2791,5 +2791,51 @@ class ContractTest(unittest.TestCase):
                 self.assertNotIn("contracts are not part of this version", text)
 
 
+class CallResearchAndRecapTest(unittest.TestCase):
+    """Step 2 researches the company before the call and recaps the call after it."""
+
+    COMMAND = PLUGIN / "commands/discovery-call.md"
+    CALL = PLUGIN / "skills/warm-outreach/references/discovery-call.md"
+    OUTREACH = PLUGIN / "skills/warm-outreach/SKILL.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def section(self, heading):
+        text = self.CALL.read_text(encoding="utf-8")
+        marker = f"\n## {heading}\n"
+        self.assertIn(marker, text, f"discovery-call.md has no section {heading!r}")
+        return " ".join(text.split(marker, 1)[1].split("\n## ", 1)[0].split())
+
+    def test_the_prospect_brief_is_sourced_public_and_never_guessed(self):
+        command = self.flat(self.COMMAND)
+        for needed in ("**Before the call: the prospect brief.**", "names the company",
+                       "its source and the date", '"not found"', "never guess",
+                       "public information only", "public professional role",
+                       "cannot search the web", "paste"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+        brief = self.section("Before the call: the prospect brief")
+        for needed in ("What the company does", "Size", "Sector", "AI tools already in use",
+                       "Recent news", "Which programme fits", "Questions to ask",
+                       "Every fact with its source and date", "Not found is an answer",
+                       "Public information only", "public professional role only",
+                       "No web search in this app", "paste", "programme-formats.md",
+                       "No price"):
+            with self.subTest(page=needed):
+                self.assertIn(needed, brief)
+        self.assertIn("**Prospect brief.**", self.OUTREACH.read_text(encoding="utf-8"))
+
+    def test_the_prospect_brief_feeds_the_call_plan(self):
+        command = self.flat(self.COMMAND)
+        brief_at = command.index("**Before the call: the prospect brief.**")
+        plan_at = command.index("**Before the call: the call plan.**")
+        self.assertLess(brief_at, plan_at)
+        plan = command[plan_at:].split("**Always say: record it.**", 1)[0]
+        self.assertIn("prospect brief", plan)
+        self.assertIn("Never invent a fact about the client", plan)
+
+
 if __name__ == "__main__":
     unittest.main()

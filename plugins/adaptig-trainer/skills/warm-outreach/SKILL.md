@@ -1,6 +1,6 @@
 ---
 name: "warm-outreach"
-description: "Get a client meeting through people who already know you, and keep a deal moving. Use when: ask for an introduction, message my network, tell my clients I'm an Adaptig trainer, write to a contact on LinkedIn, follow up after a call, the client went quiet, chase the proposal, ask for a referral, prepare my discovery call, turn my call notes into a card, what do I offer after the workshop, sell Shift, sell Shape, review my outreach message. Writes the message in the trainer's voice with one ask and one date, as text in the chat. Drafts only; nothing is sent."
+description: "Get a client meeting through people who already know you, and keep a deal moving. Use when: ask for an introduction, message my network, tell my clients I'm an Adaptig trainer, write to a contact on LinkedIn, follow up after a call, the client went quiet, chase the proposal, ask for a referral, research the company before my first call, prepare my discovery call, turn my call notes into a card, what do I offer after the workshop, sell Shift, sell Shape, review my outreach message. Writes the message in the trainer's voice with one ask and one date, as text in the chat. Drafts only; nothing is sent."
 license: "MIT"
 metadata:
   department: "marketing"
@@ -26,6 +26,7 @@ For the first call with a client, read [discovery-call.md](references/discovery-
 |---|---|
 | "Tell my clients what I do now", "message my network" | **Share, don't pitch.** A note to someone who already knows them: what they are now doing, one concrete thing it does for a team like the reader's, and an open door. No hard ask. |
 | "Ask for an introduction" | **Introduction request.** Who they would like to meet and why, plus two forwardable sentences the contact can pass on unchanged. |
+| "Research this company before my call", "what should I know about them?" | **Prospect brief.** Before the first call, from [discovery-call.md](references/discovery-call.md): what the company does, its size, its sector, the AI tools it already uses, recent news, which programme fits and why, and questions to ask. Every fact with its source and date, "not found" where nothing was found, public information only. It feeds the call plan. |
 | "Prepare my discovery call", "I have a first call with a client" | **Call plan.** On one screen, from [discovery-call.md](references/discovery-call.md): the opening line, six to eight questions in order, what to listen for, what to find out before hanging up, and the close with a date. Always with the reminder to ask before recording, to record on a yes, and to take notes either way. |
 | "Here are my call notes", a pasted transcript | **Notes card.** The card that page describes, from the notes alone, with what is missing listed as questions to send. Tell the trainer to paste it into the later steps. |
 | "Follow up after my call" | **Next-day follow-up.** What the client said matters to them, in their words; what was agreed; one useful thing (an answer, an example, a one-page summary); the next step with a date. |
@@ -88,7 +89,7 @@ Otherwise stop.
 ## Failure and fallback
 
 No information about the person: give a fill-in version with the gaps marked, labelled
-as not ready to send. No browsing: use only what the trainer supplied. A request to send
+as not ready to send. No browsing: use only what the trainer supplied; for a prospect brief, ask them to paste the company's website or LinkedIn text. A request to send
 or to message strangers in bulk: decline that part, and offer the warm version.
 
 ## Language

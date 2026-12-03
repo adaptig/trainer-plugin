@@ -61,7 +61,7 @@ their name. Give any needed instructions in the conversation.
 | Step | Say | What you get |
 |---|---|---|
 | 1 | “Help me win a client” | A message to get a meeting or follow up |
-| 2 | “Prepare my discovery call” | A plan for the first call, a reminder to record it, and a notes card afterwards |
+| 2 | “Prepare my discovery call” | A brief on the company, a plan for the first call, a reminder to record it, and a notes card afterwards |
 | 3 | “Price this workshop” | What you pay Adaptig and what you keep |
 | 4 | “Write the proposal” | A client proposal at your price |
 | | “Write the contract” | When the client says yes: a service agreement from your proposal, to check and send |
@@ -90,8 +90,9 @@ each: what the trainer gives, and what comes back.
    someone they know at the company and gets a short message that asks for a
    meeting. Show that message's first sentence.
 2. **Step 2: Prepare the discovery call** (“Prepare my discovery call”). The
-   trainer says who the call is with and gets the questions to ask, in order, and a
-   reminder to ask whether they may record it. After the call, the notes become a
+   trainer names the company and who the call is with, and gets a short brief on the
+   company, the questions to ask, in order, and a reminder to ask whether they may
+   record it. After the call, the notes become a
    notes card that the next steps work from. Show the first question.
 3. **Step 3: Price the workshop** (“Price this workshop”). Show the
    private pricing in a small table: client pays USD 3,000, Adaptig seat fees are

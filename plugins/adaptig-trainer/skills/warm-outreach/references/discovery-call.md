@@ -1,8 +1,52 @@
 # The discovery call
 
-The first real conversation with a client: how to prepare it, what to ask, and what to
-keep from it. Step 2 of the plugin reads this page. It holds no prices and no client
+The first real conversation with a client: what to find out before it, how to prepare
+it, what to ask, and what to keep from it. Step 2 of the plugin reads this page. It holds no prices and no client
 names.
+
+## Before the call: the prospect brief
+
+When the trainer names the company before the call, look it up and give a short brief.
+It takes a minute to read and it makes the questions sharper. Give it in the chat,
+before the call plan.
+
+| Part | What goes in it |
+|---|---|
+| What the company does | Its business in one or two lines, in plain words |
+| Size | People, sites or countries, as the source gives them |
+| Sector | The industry, and anything about it that shapes how people there work |
+| AI tools already in use | Tools the company itself has said it uses or is bringing in |
+| Recent news | Up to three items from the last twelve months that could matter on the call |
+| The person you meet | Only when the trainer names them: their job title and what they are responsible for |
+| Which programme fits | Spark, Shift or Shape, and the reason. A first guess to test on the call |
+| Questions to ask | Three to five questions that come out of the brief |
+
+- **Every fact with its source and date.** After each fact, say where it comes from and
+  the date: the date on the page when it has one, otherwise the day you read it. For
+  example "(company website, About page, read 3 December 2026)".
+- **Not found is an answer.** When you cannot find a part, write "not found". Never
+  guess a size, a tool or a piece of news, and never fill a gap with what is usual in
+  the sector. Each "not found" becomes a question for the call.
+- **Public information only.** The company's own website, its public LinkedIn page,
+  published reports and news. Nothing behind a login and nothing that was not meant to
+  be public.
+- **A person: public professional role only.** Their job title, their employer and
+  what they have said in public about their work. Nothing about their private life,
+  family, health, age, home or personal accounts, and no guesses about them.
+- **No web search in this app?** Say so in one line. Ask the trainer to paste the text
+  of the company's website or its LinkedIn page, build the brief from that text alone,
+  and name it as the source.
+- **Which programme fits** comes from who each programme is for, in
+  [programme-formats.md](../../brand-voice/references/programme-formats.md) and
+  [next-programme.md](next-programme.md): all staff starting out points to Spark, a
+  few people already ahead to Shift, leaders asking about direction and rules to
+  Shape. Say what in the brief points that way. When nothing does, say that Spark is
+  the usual first step and that the call decides.
+- **No price.** The brief is the trainer's own preparation. It holds no price, and it
+  is not sent to the client.
+
+The brief feeds the call plan. Add its questions to the list below, and ask about
+everything it marks "not found".
 
 ## The shape of the call
 
