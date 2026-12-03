@@ -1,0 +1,247 @@
+---
+name: "survey-report"
+description: "Turn the survey results of a workshop into a short client report in Adaptig's brand: how many people answered, the scores with the number of answers beside each, what participants said with no names, what they will do next and one recommendation, given as text in the chat and as a checked one-page PDF. Also gives the trainer a private note on the next step with this client. Use when: client report, write the client report, survey results, feedback results, evaluation results, post-workshop report, results for the client, turn the survey into a report, what did participants say. Works only from results the trainer supplies. Never invents a number and never names a participant. Drafts and files only; nothing is sent."
+license: "MIT"
+metadata:
+  department: "content"
+  author: "Adaptig"
+  version: "0.1.0"
+  related: "explainer-one-pager, warm-outreach, brand-voice, branding-guidelines, linkedin-workshop-post"
+---
+
+# Survey report
+
+Turn the survey results a trainer has after a workshop into two things:
+
+1. **A client report.** One page in Adaptig's brand for the person who hired the trainer:
+   how many people answered, the scores, what participants said, what they will do next
+   and one recommendation.
+2. **A private note for the trainer.** The natural next step with this client. It is
+   given in the chat only.
+
+It covers one or several workshops of the same client. A flyer, a handout or an agenda is
+the `explainer-one-pager` skill. A public post about the workshop is
+`linkedin-workshop-post`.
+
+## Report text first
+
+Give the whole report in the chat first, part by part, with the working for every
+figure. The trainer can read it at once, check it against the results and correct it.
+Then make the file. A trainer in a chat app must never wait on a renderer to see their
+own report.
+
+## What it is built from
+
+Only what the trainer gives you in this conversation:
+
+1. **The results**: the export from the survey tool, a spreadsheet, a PDF of results, or
+   pasted answers. For several workshops, one set for each. If the export shows only
+   some of the comments, ask for all of them.
+2. **The number of participants** in each workshop, for the response rate. Ask once when
+   it is missing.
+3. **The workshop**: the client, the programme, the date and who it was for, from the
+   conversation, the proposal or the agenda.
+4. **The trainer's details** for the footer, from
+   [trainer-details.md](../brand-voice/references/trainer-details.md).
+
+With no results, ask for them once. Do not write a report from the trainer's impression
+of the day, and never fetch results from a survey tool yourself.
+
+Use the results for this report only. Do not save participants' answers in the trainer's
+profile or in any other file.
+
+## Count before you write
+
+1. **Take out the columns that identify a person** before anything else: names, email
+   addresses, phone numbers, staff numbers. They are not needed for a report.
+2. **Count the responses.** One row or one form is one response. Count them yourself and
+   compare with the total the export gives. When the two differ, say so and ask.
+3. **Count the answers to each question.** A blank answer is not a zero. It is left out,
+   so a question can have fewer answers than the survey has responses.
+4. **Note the scale** of every scored question ("1 to 5", "0 to 10", "yes or no") and
+   which end is good. When the results do not show it, ask.
+5. **Calculate with a tool when the app has one**, such as a code or spreadsheet tool,
+   not by eye. Without one, show the working in the chat so the trainer can check it.
+
+## The numbers
+
+- **Never invent a number.** Every figure in the report is in the results, or is counted
+  or calculated from them. A figure you cannot trace is left out. No estimate, no
+  "about", no rounding up.
+- **The number of answers beside every score.** Write "4.4 of 5, 14 answers", never
+  "4.4" alone. A score with no count is left out of the report until the trainer gives
+  the count. When the results give only the total number of responses, use that and say
+  in the chat that you did.
+- **Scores as the results give them.** An average the export already shows is used as it
+  is. An average you calculate has one decimal and its scale. Where a count says it
+  better, use the count: "12 of 14 said yes".
+- **A response rate only when** the trainer gave the number of participants: "14 of 16
+  participants answered (88%)", with both numbers. Without it, give the number of
+  responses and no rate.
+- **A small group is said to be small.** With fewer than ten answers, give counts
+  ("7 of 9 chose 4 or 5") in place of percentages and averages, and write on the page
+  that this is a small group, so one answer moves the result a lot. Say the same in the
+  chat.
+- **Several workshops stay apart.** Each workshop has its own row, its own score and its
+  own number of answers. A figure for all of them together is given only when the
+  question and the scale were the same in each. It is calculated from all the answers
+  together, never an average of averages, and it is labelled as the total.
+- **A change needs two measurements.** "Confidence went from 2.6 to 3.9" needs a before
+  and an after answer in the results. Give both numbers of answers. One score after the
+  day shows no change.
+- **No comparison with other clients**, no "industry average", no target and no
+  benchmark, unless this client's own material gives one. Compare only this client's
+  own workshops with each other.
+- **A score is not a result for the business.** High satisfaction and attendance do not
+  prove a new skill, time saved or money earned. Do not write that they do.
+
+## What participants said
+
+- **Quotes carry no name.** No name, initials, email address or job title that only one
+  person has. Write "a participant", or the team when the team is large enough that it
+  does not point to one person.
+- **Never name a participant** anywhere in the report: not in a quote, not beside a
+  score, not in "what they will do next", not in the file name. This holds when the
+  results carry names and when the trainer knows who wrote what.
+- **Take a name inside a quote out.** When a participant names a colleague, a manager or
+  a customer, replace the name with "[a colleague]" or "[a customer]".
+- **Their own words.** A quote is written as the participant wrote it. Shorten it only
+  with "…". Correct nothing but an obvious typing error. A translated quote is marked as
+  translated in "About these results".
+- **A fair choice.** Two or three quotes that show what most people said, and the
+  critical one when there is one. A report with only praise is not believed. A comment
+  often tells the client more than an average does, so choose with care.
+- **With fewer than five responses, leave the quotes out**, unless the trainer says the
+  participants agreed to be quoted. In a group that small the client can tell who wrote
+  what. Give the themes in your own words.
+- **Never write a quote yourself,** join two answers into one or improve what someone
+  wrote. With no usable comment, leave the quotes out.
+
+## What changed, and what they will do next
+
+Use only what the answers say: a before and an after score for the same question, and
+the answers to questions such as "What will you do differently?" or "What will you try
+this week?". Group them into two or three plain points with a count: "Eleven people
+named a task they will try this week, most often reports." Requests and worries count
+too: more practice time, unclear rules, a tool they cannot use. With no such question in
+the survey, leave this part out and say so in the chat.
+
+## The recommendation
+
+One recommendation, for the client, that follows from these results: what to do in the
+next weeks so that people keep using what they learned. Name the result it rests on. Do
+not promise an outcome. Give no price.
+
+A later programme may be named in one plain sentence when the results point to it, as
+[next-programme.md](../warm-outreach/references/next-programme.md) says: Shift is a
+small group of champions from the client's own team who build real use cases and spread
+them; Shape is the leadership team setting direction, priorities and the rules for AI.
+Offer never the programme the client already has or declined. The offer itself, with
+its own message, is the follow-up in the share step.
+
+## What the client reads
+
+The report is for the client. The first time "Adaptig" or "Spark", "Shift" or "Shape" is
+in the text, give it one plain clause, as `explainer-one-pager` does. Use `brand-voice`
+for the wording: plain, specific, no praise for the trainer. Open questions, doubts
+about the data and anything else for the trainer go in the chat, never on the page: no
+"draft", no gap marker, no `{{SLOT}}`. The publisher refuses a page that still carries
+one.
+
+Read [report-spine.md](references/report-spine.md) for the parts of the page, how much
+fits and the slots.
+
+## Build the file
+
+The report uses the page layout, fonts, colours, logo and shapes this plugin already
+ships in the sibling `explainer-one-pager` skill, and its publisher. Read that folder's
+`adaptig-brand/RULES.md`, and use `branding-guidelines` for the logo and colour rules.
+This skill adds only the report page, [assets/report.html](assets/report.html).
+
+1. **Copy** `assets/report.html` into a scratch folder outside the plugin.
+2. **Fill it.** Fill every slot and delete what has nothing to hold: a score box, a
+   table row, a quote, a point. Put the report's language tag in `{{LANG}}` (`en`,
+   `zh-Hant-HK`…). Leave the `../adaptig-brand/...` links as they are: the publisher
+   resolves them.
+3. **Render it** with the publisher:
+
+   ```bash
+   python3 "<this skill's folder>/../explainer-one-pager/tools/publish.py" --topic "<client> workshop results" --labels report --out "<output-folder>" "<report.html>"
+   ```
+
+   Use `py -3` or a verified Python 3.9+ `python` on Windows. In Cowork, pass the
+   current task's folder with `--out`. The script uses Python's standard library and a
+   browser that is already installed (Chrome, Edge, Brave or Chromium); it installs
+   nothing.
+4. **Read the result.**
+
+   | Result | Meaning and next action |
+   |---|---|
+   | `SAVED` | A PDF of exactly one A4 page. Look at it before you hand it over. |
+   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. |
+   | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
+
+5. **Look at it.** Where the app can show the file, check the page: every score has its
+   number of answers, no clipped or overlapping text, no name, no placeholder. Without
+   a preview, say that the layout has not been looked at.
+
+More than fits on one page, for example four workshops with six questions each: put the
+two or three questions that matter most on the page and give the full table in the
+chat for the trainer to send with it.
+
+## The private note
+
+After the report, give the trainer a private note in the chat only. It never goes in the
+report or in any file the client can open. Four short parts:
+
+1. **What the results point to.** Follow the table "What you saw decides what you
+   offer" in `next-programme.md`: people who are clearly ahead or ask how to go further
+   point to Shift, with them as the first candidates; questions about rules, risk, tools
+   or direction point to Shape; both point to both; high scores and other teams asking
+   point to more Spark workshops; none of these points to the 30-day check-in only.
+   Name the answers it rests on. Offer never the programme the client already has or
+   declined.
+2. **How to hand the report over.** Suggest a short call with the person who hired the
+   trainer to walk them through the results, in place of only sending the file. That
+   conversation is the natural opening for the next step.
+3. **What to be ready for.** The lowest score and the critical comments, in one line
+   each, so the trainer is not surprised by a question.
+4. **The next action.** The follow-up message is the share step
+   (`/adaptig-trainer:share-workshop`, or “Share the workshop”), and a price for Shift or Shape is the price step
+   and the proposal step. No price in the note.
+
+Refer to people in the note as the results do. A name stays in the chat.
+
+## Deliver
+
+Give the report text first, with the working. Then the file, with where it is saved, its
+real format and whether you looked at it. Then the private note, clearly marked as for
+the trainer only. Under that: what was left out and why, and what the trainer should
+check.
+
+Say this once, before the trainer sends anything: "Read every response yourself before
+you share this. I can misread an export."
+
+Drafts and files only. Never send, share, upload or post the report or the results. The
+trainer checks it and sends it.
+
+## Failure and fallback
+
+No results: ask for them. Results as a picture or a scan you cannot read with
+certainty: say which figures you could not read and ask for the export or the numbers;
+never guess a digit. No number of participants: give the number of responses and no
+rate. No Python or no browser: hand over the publisher's HTML and its message. No file
+tools at all: the report text in the chat is the deliverable; say that no file could be
+made in this app. A Chinese report on Linux needs the font check in
+[languages.md](../brand-voice/references/languages.md). A request to send the report to
+the client: decline that part and hand over the file. A request to name who gave a low
+score: decline; the report and the note do not single out a participant for the client.
+
+## Language
+
+Answer the trainer in the language they write to you in. Choose the client document’s language in this order: the trainer’s choice for this document, their saved client language, then the brief or notes. [languages.md](../brand-voice/references/languages.md) says how to choose it, how to write Traditional Chinese (Hong Kong), and how to set the language of a file.
+
+
+## Self-Improvement Loop
+
+Suggest one change only when a real run shows a repeatable gap that would change a future run: a survey export this skill keeps misreading, or a part of the report clients keep asking for. Describe it with invented results; never put a real client's name, a participant's words or a real score into a suggestion. Do not silently alter an installed skill.

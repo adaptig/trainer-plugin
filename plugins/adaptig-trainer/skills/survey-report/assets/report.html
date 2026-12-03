@@ -1,0 +1,147 @@
+<!doctype html>
+<!--
+  Adaptig client report: survey results on one A4 page. Copy this file into a scratch
+  folder, fill every slot and delete what is left over.
+
+  How it works:
+    - the page is the bundled one-pager layout: leave the links to the brand
+      pack as they are, the publisher resolves them
+    - every score has its number of answers beside it; a score with no count is
+      deleted, never shown alone
+    - quotes carry no name and nothing that shows who wrote them
+    - exactly ONE A4 page: cut rows, quotes or words when it overflows, never shrink
+      the type
+    - real logo and shape PNGs, never redrawn, stretched or recoloured
+-->
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<link rel="stylesheet" href="../adaptig-brand/fonts/fonts.css">
+<link rel="stylesheet" href="../adaptig-brand/tokens.css">
+<link rel="stylesheet" href="../adaptig-brand/layout/one-pager-a4.css">
+<style>
+/* The three figures at the top. Each one states what it counts. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s4);
+  margin: var(--s2) 0 0;
+}
+.figures > div { border-top: 1.5pt solid var(--charcoal-black); padding-top: var(--s2); }
+.figures .value {
+  font-family: var(--font-display);
+  font-size: calc(var(--body) * 2.2);
+  font-weight: 800;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+}
+.figures .label { font-weight: 700; line-height: 1.3; margin: var(--s1) 0 0; }
+.figures .count { font-size: var(--caption); color: var(--ink-soft); margin: 0; }
+
+/* The number of answers sits in its own column, in the same size as the score. */
+.matrix .result { font-family: var(--font-display); font-weight: 700; white-space: nowrap; }
+.matrix .answers { white-space: nowrap; }
+
+.said blockquote {
+  margin: 0 0 var(--s2);
+  padding-left: var(--s3);
+  line-height: 1.4;
+  border-left: 2pt solid var(--orange-peel);
+}
+.next ul { margin: 0; padding-left: 1.2em; }
+.next li { margin-bottom: var(--s1); line-height: 1.4; }
+.callout.ink h3 { color: var(--paper-beige); }
+.sources { margin-top: var(--s3); }
+.sources p { max-width: none; margin: 0; }
+.matrix td { padding-top: 4pt; padding-bottom: 4pt; line-height: 1.4; }
+.said h2, .next h2 { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- One shape, cropped on a curved edge. -->
+  <img class="shape" src="../adaptig-brand/shapes/light-blue/quatrefoil.png"
+       style="width:74mm; top:-30mm; right:-28mm; opacity:.6;" alt="">
+
+  <header class="masthead">
+    <img class="logo" src="../adaptig-brand/logo/adaptig-wordmark.png" alt="Adaptig">
+    <div class="meta">
+      <strong>{{DOC_KIND}}</strong><br>
+      {{CLIENT}}<br>
+      {{DATE_LONG}}
+    </div>
+  </header>
+
+  <p class="eyebrow" style="margin-top:var(--s3)">{{EYEBROW}}</p>
+  <h1>{{HEADLINE}} <span class="accent">{{HEADLINE_ACCENT}}</span></h1>
+  <p class="standfirst">{{STANDFIRST}}</p>
+
+  <!-- Responses first, then the two scores that matter most. Delete a score box that
+       has no number of answers. -->
+  <div class="figures">
+    <div>
+      <div class="value">{{RESPONSES}}</div>
+      <p class="label">{{RESPONSES_LABEL}}</p>
+      <p class="count">{{RESPONSE_RATE}}</p>
+    </div>
+    <div>
+      <div class="value">{{SCORE_1}}</div>
+      <p class="label">{{SCORE_1_LABEL}}</p>
+      <p class="count">{{SCORE_1_N}}</p>
+    </div>
+    <div>
+      <div class="value">{{SCORE_2}}</div>
+      <p class="label">{{SCORE_2_LABEL}}</p>
+      <p class="count">{{SCORE_2_N}}</p>
+    </div>
+  </div>
+
+  <h2>{{SCORES_TITLE}}</h2>
+  <table class="matrix">
+    <thead>
+      <tr><th style="width:64%">{{COL_1}}</th><th style="width:19%">{{COL_2}}</th>
+      <th style="width:17%">{{COL_3}}</th></tr>
+    </thead>
+    <tbody>
+      <!-- <tr><td>the question, as asked</td><td class="result">4.4 of 5</td><td class="answers">14 answers</td></tr> -->
+      {{SCORE_ROWS}}
+    </tbody>
+  </table>
+
+  <div class="cols cols-2" style="margin-top:var(--s4)">
+    <div class="said">
+      <h2>{{QUOTES_TITLE}}</h2>
+      <blockquote>{{QUOTE_1}}</blockquote>
+      <blockquote>{{QUOTE_2}}</blockquote>
+      <blockquote>{{QUOTE_3}}</blockquote>
+    </div>
+    <div class="next">
+      <h2>{{NEXT_TITLE}}</h2>
+      <ul>
+        <li>{{NEXT_1}}</li>
+        <li>{{NEXT_2}}</li>
+        <li>{{NEXT_3}}</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout ink">
+    <h3>{{RECOMMENDATION_TITLE}}</h3>
+    <p>{{RECOMMENDATION}}</p>
+  </div>
+
+  <!-- Where the figures come from: the survey, when it ran, how many answered, and
+       a plain line when the group is small. -->
+  <div class="sources">
+    <p>{{ABOUT_RESULTS}}</p>
+  </div>
+
+  <div class="colophon">
+    <span>{{FOOTER_LEFT}}</span>
+    <span>{{FOOTER_RIGHT}}</span>
+  </div>
+</div>
+</body>
+</html>

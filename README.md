@@ -52,7 +52,7 @@ the free Copilot Chat cannot add plugins.
 3. Say “Show me the eight steps”.
 
 Microsoft 365 Copilot has no slash commands either: you ask in plain words, as in
-ChatGPT. It writes the messages, plans, proposals, slide text and contract in the chat. This
+ChatGPT. It writes the messages, plans, proposals, slide text, report text and contract in the chat. This
 package leaves out the LinkedIn image layouts and the font files, to stay within
 Microsoft's limit of 20 files per skill. If **Upload** is missing, ask your
 company's Microsoft 365 admin. For a new version, download the ZIP
@@ -92,10 +92,11 @@ folder explicitly if it cannot be identified from the source file.
 | | `/adaptig-trainer:contract` | When the client says yes: a service agreement drafted from your proposal and call notes, with every gap marked |
 | 5 | `/adaptig-trainer:agenda` | A one-page agenda the client reads before the workshop |
 | 6 | `/adaptig-trainer:prep-workshop` | A quick timed plan first, then exercises from the client's own work, participant sheets and facilitator notes |
+| | `/adaptig-trainer:client-report` | After the workshop: a one-page client report in Adaptig's brand from your survey results, with the number of answers beside every score and quotes without names, and a private note to you on the next step |
 | 7 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
 | 8 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-In ChatGPT and Microsoft 365 Copilot the same eleven are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the client deck”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Share the workshop” or “Send feedback to Adaptig”.
+In ChatGPT and Microsoft 365 Copilot the same twelve are skills, not commands: say “Show me the eight steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the client deck”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Write the client report”, “Share the workshop” or “Send feedback to Adaptig”.
 
 New to the plugin? Type `/adaptig-trainer:start` to see the eight steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
@@ -122,6 +123,15 @@ and shapes that come with the plugin. You get the slide text in the chat and a P
 with one page for each slide. For PowerPoint, paste the slide text into your own file,
 or ask for a PowerPoint in an app that can make one. The price stays in the proposal
 unless you ask for a price slide. For a flyer or a handout, ask for a one-pager.
+
+**The client report.** After a workshop, paste or attach your survey results into
+`/adaptig-trainer:client-report`, for one workshop or for several with the same client.
+You get a one-page report for the client: how many people answered, the scores, what
+participants said, what they will do next and one recommendation. Every score has its
+number of answers beside it, a small group is called small, and no participant is
+named. No number is invented: what your results do not show is left out. You also get
+a private note, in the chat only, on the natural next step with this client. Read every
+response yourself before you send the report.
 
 **The contract.** `/adaptig-trainer:contract` fills Adaptig's service agreement template
 from your proposal and your call notes and lists what is still missing. It is a template,

@@ -8,10 +8,10 @@ description: Start here. See the eight steps from a first client message to feed
 **This step is running in ChatGPT, Codex or Microsoft 365 Copilot.** Slash commands do
 not exist here: each step is a skill of this plugin with the same name (`start`, `win-client`,
 `discovery-call`, `price-workshop`, `proposal`, `client-deck`, `contract`, `agenda`,
-`prep-workshop`, `share-workshop`, `feedback`). When you tell the trainer what to do next, give
-them the words in quotation marks to type. Where the text says Claude, Cowork or Code, it means the
-assistant and app the trainer is using now. Make a file only when this app has the
-tools for it; otherwise give the text in the chat.
+`prep-workshop`, `client-report`, `share-workshop`, `feedback`). When you tell the trainer what
+to do next, give them the words in quotation marks to type. Where the text says Claude, Cowork
+or Code, it means the assistant and app the trainer is using now. Make a file only when this
+app has the tools for it; otherwise give the text in the chat.
 
 Help the trainer get started. What they gave you: the trainer's message, and anything they attached.
 
@@ -68,6 +68,7 @@ their name. Give any needed instructions in the conversation.
 | | “Write the contract” | When the client says yes: a service agreement from your proposal, to check and send |
 | 5 | “Make the agenda” | A one-page agenda before the workshop |
 | 6 | “Prepare the workshop” | A timed plan, exercises, participant sheets and facilitator notes |
+| | “Write the client report” | After the workshop: a one-page client report from your survey results, and a private note on the next step |
 | 7 | “Share the workshop” | A LinkedIn post, image, referral offer and the follow-up that opens Shift or Shape |
 | 8 | “Send feedback to Adaptig” | Tell Adaptig what worked and what to fix |
 
@@ -113,7 +114,9 @@ each: what the trainer gives, and what comes back.
 6. **Step 6: Prepare the workshop** (“Prepare the workshop”). A timed plan
    comes first, then exercises built from the client's own work, participant sheets
    and facilitator notes. The trainer also gets, in the chat only, what to watch for
-   on the day for the next step. Name one exercise that fits this group.
+   on the day for the next step. Name one exercise that fits this group. After the
+   day, “Write the client report” turns the survey results into a one-page
+   report for the client, with the number of answers beside every score.
 7. **Step 7: Share the workshop** (“Share the workshop”). A LinkedIn
    post with an image to upload, a referral ask while the client is still happy, and
    the follow-up that opens the next step: Shift, with the three people who were
@@ -141,7 +144,8 @@ proposal who will present it in a meeting, or who asks for slides or a pitch dec
 a client, gets `client-deck.md`. A client who has
 agreed and has no signed agreement yet gets `contract.md` first. A client who has
 agreed and still needs an agenda is at step 5; a trainer with an agenda who needs to
-prepare is at step 6. A completed workshop normally routes to step 7 unless the
+prepare is at step 6. A trainer with survey results, or who asks for a report for the
+client after a workshop, gets `client-report.md`. A completed workshop normally routes to step 7 unless the
 trainer asks for feedback. Follow `share-workshop.md`, including the referral offer.
 Step 8 ends after the feedback
 status or requested confirmation. A trainer can skip steps or go back.

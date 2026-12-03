@@ -74,6 +74,15 @@ def run(draft, output):
     assert result.returncode == 3 and "REJECTED" in result.stdout, (result.returncode, result.stderr)
     assert not list(output.glob("Full-deck-Deck*"))
 
+    # The client report is the one-pager layout with its own page: one A4 page, or nothing.
+    report_source = PUBLISHER.parents[2] / "survey-report/assets/report.html"
+    report = draft / "Client report.html"
+    report.write_text(re.sub(r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else "Check the facts",
+                             report_source.read_text(encoding="utf-8")), encoding="utf-8")
+    export("Example client results", report, ("--labels", "report"))
+    assert PUB["page_count"](max(output.glob("Example-client-results-Report*.pdf"),
+                                 key=lambda p: p.stat().st_mtime_ns)) == 1
+
     slots = {
         "LANG": "en", "TITLE": "Check AI output", "KICKER": "From the workshop",
         "HEADLINE": "Check before you share", "SUBLINE": "One habit from a Spark workshop.",

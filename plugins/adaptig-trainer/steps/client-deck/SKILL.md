@@ -8,10 +8,10 @@ description: After the proposal. A short client deck in Adaptig's brand, tailore
 **This step is running in ChatGPT, Codex or Microsoft 365 Copilot.** Slash commands do
 not exist here: each step is a skill of this plugin with the same name (`start`, `win-client`,
 `discovery-call`, `price-workshop`, `proposal`, `client-deck`, `contract`, `agenda`,
-`prep-workshop`, `share-workshop`, `feedback`). When you tell the trainer what to do next, give
-them the words in quotation marks to type. Where the text says Claude, Cowork or Code, it means the
-assistant and app the trainer is using now. Make a file only when this app has the
-tools for it; otherwise give the text in the chat.
+`prep-workshop`, `client-report`, `share-workshop`, `feedback`). When you tell the trainer what
+to do next, give them the words in quotation marks to type. Where the text says Claude, Cowork
+or Code, it means the assistant and app the trainer is using now. Make a file only when this
+app has the tools for it; otherwise give the text in the chat.
 
 The trainer wants a deck for one client. What they gave you: the trainer's message, and anything they attached.
 

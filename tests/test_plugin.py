@@ -2630,7 +2630,7 @@ class ChatGPTPackagingTest(unittest.TestCase):
     def test_every_command_has_a_step_skill_in_sync(self):
         build = runpy.run_path(str(self.ROOT / "tools/build_steps.py"))
         commands = sorted((PLUGIN / "commands").glob("*.md"))
-        self.assertEqual(len(commands), 11)
+        self.assertEqual(len(commands), 12)
         self.assertEqual(sorted(path.name for path in self.STEPS.iterdir()),
                          [command.stem for command in commands])
         for command in commands:
@@ -3144,6 +3144,171 @@ class ClientDeckTest(unittest.TestCase):
                       (PLUGIN.parents[1] / "README.md").read_text(encoding="utf-8"))
         build = runpy.run_path(str(PLUGIN.parents[1] / "tools/build_m365.py"))
         self.assertEqual(build["FOLD"].get("client-deck"), "client-presentation")
+
+
+class ClientReportTest(unittest.TestCase):
+    """Survey results the trainer supplies become a one-page client report and a private note."""
+
+    SKILL = PLUGIN / "skills/survey-report/SKILL.md"
+    SPINE = PLUGIN / "skills/survey-report/references/report-spine.md"
+    TEMPLATE = PLUGIN / "skills/survey-report/assets/report.html"
+    COMMAND = PLUGIN / "commands/client-report.md"
+    BRAND = PLUGIN / "skills/explainer-one-pager/adaptig-brand"
+    PDF = b"%PDF-1.4\n1 0 obj << /Type /Pages /Count {n} >> endobj\n%%EOF\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.out = self.root / "out"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def report(self):
+        """A filled copy of the report template."""
+        import re
+        text = re.sub(r"\{\{\w+\}\}", "Checked text", self.TEMPLATE.read_text(encoding="utf-8"))
+        page = self.root / "report.html"
+        page.write_text(text, encoding="utf-8")
+        return page
+
+    def publish(self, page, pages=1, browsers=("browser",)):
+        """Run the publisher on a report, with the browser replaced by a PDF of `pages` pages."""
+        def render(found, html, pdf, deadline):
+            pdf.write_bytes(self.PDF.replace(b"{n}", str(pages).encode()))
+            return found[0]
+        argv = ["publish.py", "--topic", "Example client", "--labels", "report",
+                "--out", str(self.out), str(page)]
+        with patch.dict(PUB, {"find_browsers": lambda: list(browsers), "render_any": render}), \
+                patch.object(sys, "argv", argv), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as report:
+            return PUB["main"](), report.getvalue()
+
+    def test_the_template_is_the_bundled_one_pager_layout_with_no_second_brand_kit(self):
+        import re
+        self.assertTrue(self.TEMPLATE.is_file(), "the report template is missing")
+        template = self.TEMPLATE.read_text(encoding="utf-8")
+        references = re.findall(r"""(?:href=|src=|url\()["']\.\./adaptig-brand/([^"']+)["']""", template)
+        for needed in ("fonts/fonts.css", "tokens.css", "layout/one-pager-a4.css",
+                       "logo/adaptig-wordmark.png"):
+            self.assertIn(needed, references)
+        for reference in references:
+            with self.subTest(asset=reference):
+                self.assertTrue((self.BRAND / reference).is_file())
+        self.assertLessEqual(sum(ref.startswith("shapes/") for ref in references), 1)
+        kit = {".woff2", ".woff", ".ttf", ".otf", ".png", ".jpg", ".svg", ".css"}
+        own = [path.name for path in self.SKILL.parent.rglob("*") if path.suffix.lower() in kit]
+        self.assertEqual(own, [], "the report must use the bundled kit, not a second copy")
+        palette = {"#f9f5ea", "#212124", "#fa5929", "#0a66db", "#30966b", "#abc9f5"}
+        self.assertLessEqual(set(re.findall(r"#[0-9a-f]{6}\b", template.lower())), palette)
+
+    def test_every_score_on_the_page_has_a_place_for_its_number_of_answers(self):
+        import re
+        template = self.TEMPLATE.read_text(encoding="utf-8")
+        slots = set(re.findall(r"\{\{(\w+)\}\}", template))
+        self.assertIn("RESPONSES", slots)
+        scores = sorted(slot for slot in slots if re.fullmatch(r"SCORE_\d", slot))
+        self.assertGreaterEqual(len(scores), 2)
+        for score in scores:
+            with self.subTest(score=score):
+                self.assertIn(score + "_N", slots)
+        self.assertIn("ABOUT_RESULTS", slots)
+        # A quote has no slot for who said it, and nothing on the page asks for a participant.
+        self.assertEqual([slot for slot in slots if "WHO" in slot or "PARTICIPANT_NAME" in slot], [])
+
+    def test_a_filled_report_passes_the_publishers_checks(self):
+        page = self.report()
+        self.assertEqual(PUB["page_problems"](page), [])
+        packed = PUB["inline_pack"](page)
+        self.assertIn("data:font/woff2;base64,", packed)
+        self.assertIn("data:image/png;base64,", packed)
+        self.assertNotIn("../adaptig-brand/", packed)
+        self.assertIn("{{CLIENT}}", PUB["page_problems"](self.TEMPLATE))
+
+    def test_a_report_is_saved_only_as_one_page(self):
+        page = self.report()
+        code, report = self.publish(page, pages=1)
+        self.assertEqual(code, 0, report)
+        (saved,) = self.out.glob("Example-client-Report-*.pdf")
+        self.assertIn(f"SAVED {saved}", report)
+        code, report = self.publish(page, pages=2)
+        self.assertEqual(code, 3, report)
+        self.assertIn("REJECTED", report)
+        self.assertEqual(len(list(self.out.glob("*.pdf"))), 1, "a rejected report reached the folder")
+
+    def test_a_report_with_a_slot_left_in_it_reaches_nobody(self):
+        page = self.report()
+        page.write_text(page.read_text(encoding="utf-8").replace("Checked text", "{{SCORE_1_N}}", 1),
+                        encoding="utf-8")
+        code, report = self.publish(page)
+        self.assertEqual(code, 3)
+        self.assertIn("{{SCORE_1_N}}", report)
+        self.assertFalse(self.out.exists())
+
+    def test_the_skill_never_invents_a_number_and_shows_n_beside_every_score(self):
+        self.assertTrue(self.SKILL.is_file(), "survey-report/SKILL.md is missing")
+        self.assertTrue(self.SKILL.read_text(encoding="utf-8").startswith(
+            '---\nname: "survey-report"\n'))
+        skill = self.flat(self.SKILL)
+        for rule in ("Never invent a number", "number of answers beside every score",
+                     "A blank answer is not a zero", "response rate only when",
+                     "small group", "never an average of averages",
+                     "No comparison with other clients",
+                     "one or several workshops", "Read every response yourself"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, skill)
+
+    def test_no_participant_is_named_in_what_the_client_reads(self):
+        skill = self.flat(self.SKILL)
+        for rule in ("Never name a participant", "Quotes carry no name",
+                     "a name inside a quote", "Take out the columns that identify a person"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, skill)
+
+    def test_the_private_note_on_the_next_step_stays_in_the_chat(self):
+        skill = self.flat(self.SKILL)
+        for rule in ("private note", "in the chat only", "next-programme.md",
+                     "No price", "never the programme the client already has or declined",
+                     "walk them through the results"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, skill)
+        spine = self.flat(self.SPINE)
+        for part in ("Responses", "Scores", "What participants said", "What they will do next",
+                     "Recommendation", "About these results", "The private note"):
+            with self.subTest(part=part):
+                self.assertIn(part, spine)
+
+    def test_the_report_reuses_the_one_pager_publisher_and_sends_nothing(self):
+        skill = self.flat(self.SKILL)
+        for needed in ("assets/report.html", "references/report-spine.md",
+                       "../explainer-one-pager/tools/publish.py", "--labels report",
+                       "`explainer-one-pager`", "`brand-voice`", "languages.md",
+                       "trainer-details.md", "Drafts and files only", "Report text first"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, skill)
+        self.assertNotIn("--deck", skill)
+
+    def test_the_command_and_the_steps_point_to_it(self):
+        self.assertTrue(self.COMMAND.is_file(), "client-report.md is missing")
+        command = self.flat(self.COMMAND)
+        for needed in ("adaptig-trainer:survey-report", "never invent a number",
+                       "number of answers beside every score", "private note",
+                       "never name a participant", "`/adaptig-trainer:share-workshop`"):
+            with self.subTest(command=needed):
+                self.assertIn(needed, command)
+        root = PLUGIN.parents[1]
+        self.assertIn("`/adaptig-trainer:client-report`", self.flat(PLUGIN / "commands/prep-workshop.md"))
+        self.assertIn("`/adaptig-trainer:client-report`", self.flat(PLUGIN / "commands/share-workshop.md"))
+        self.assertIn("`/adaptig-trainer:client-report`",
+                      (PLUGIN / "commands/start.md").read_text(encoding="utf-8"))
+        self.assertIn("`/adaptig-trainer:client-report`", (root / "README.md").read_text(encoding="utf-8"))
+        steps = runpy.run_path(str(root / "tools/build_steps.py"))
+        self.assertEqual(steps["SAY"].get("client-report"), "Write the client report")
+        self.assertIn("`client-report`", " ".join(steps["NOTE"].split()))
+        build = runpy.run_path(str(root / "tools/build_m365.py"))
+        self.assertEqual(build["FOLD"].get("client-report"), "survey-report")
 
 
 if __name__ == "__main__":

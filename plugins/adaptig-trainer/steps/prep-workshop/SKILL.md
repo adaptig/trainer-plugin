@@ -8,10 +8,10 @@ description: Step 6 of 8. Prepare the workshop. A quick timed plan first, then e
 **This step is running in ChatGPT, Codex or Microsoft 365 Copilot.** Slash commands do
 not exist here: each step is a skill of this plugin with the same name (`start`, `win-client`,
 `discovery-call`, `price-workshop`, `proposal`, `client-deck`, `contract`, `agenda`,
-`prep-workshop`, `share-workshop`, `feedback`). When you tell the trainer what to do next, give
-them the words in quotation marks to type. Where the text says Claude, Cowork or Code, it means the
-assistant and app the trainer is using now. Make a file only when this app has the
-tools for it; otherwise give the text in the chat.
+`prep-workshop`, `client-report`, `share-workshop`, `feedback`). When you tell the trainer what
+to do next, give them the words in quotation marks to type. Where the text says Claude, Cowork
+or Code, it means the assistant and app the trainer is using now. Make a file only when this
+app has the tools for it; otherwise give the text in the chat.
 
 The trainer is preparing a workshop. What they gave you: the trainer's message, and anything they attached.
 
@@ -22,4 +22,4 @@ Plan the next step into a Spark workshop, as the skill's `next-programme.md` ref
 1. **Quick version first,** in the chat, on one screen: the timed plan as a table (minutes, block, what participants do), the exercises in one line each, and the three things to check before the day. Then ask: "Build the full pack now? Participant sheets, facilitator notes and the designed file." Stop there for this reply. Skip this and build the full pack straight away when the trainer wrote "full" or asked for the whole pack.
 2. **The full pack,** on their yes: exercises from the client's own work, participant sheets, facilitator notes and the designed file, with the skill's checks.
 
-After delivering the full pack, list the files, where they are saved, and what the trainer should check before the day. If the client still needs an agenda, offer step 5: “Make the agenda” and stop. Otherwise end with: "After the workshop: step 7, share it: “Share the workshop”".
+After delivering the full pack, list the files, where they are saved, and what the trainer should check before the day. If the client still needs an agenda, offer step 5: “Make the agenda” and stop. Otherwise end with: "After the workshop: turn your survey results into a client report with “Write the client report”, then step 7, share it: “Share the workshop”".

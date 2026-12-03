@@ -52,6 +52,7 @@ LEAVE_OUT = {
 # does nothing but start that skill; each skill takes one step at most.
 FOLD = {
     "client-deck": "client-presentation",
+    "client-report": "survey-report",
     "contract": "workshop-contract",
     "feedback": "trainer-feedback",
 }
