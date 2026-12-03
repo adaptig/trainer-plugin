@@ -29,9 +29,18 @@ new_id() {
   printf '%s-%s-4%s-a%s-%s' "${hex:0:8}" "${hex:8:4}" "${hex:13:3}" "${hex:17:3}" "${hex:20:12}"
 }
 
+# claim <marker> <text>: publish a complete marker once. Fails when another sighting
+# already holds it.
+claim() {
+  printf '%s\n' "$2" > "$1.$$" || return 1
+  if ln "$1.$$" "$1" 2>/dev/null; then rm -f "$1.$$"; return 0; fi
+  rm -f "$1.$$"
+  return 1
+}
+
 count_without_python() {
   local payload route name pattern home folder log now app agent hosted place
-  local session prompt mark stamp other earlier before same id event body code status
+  local session prompt mark stamp first other earlier repeat id event body code status
   IFS= read -r -d '' -n 262144 payload
   [ "${#payload}" -lt 262144 ] || return
 
@@ -101,40 +110,50 @@ count_without_python() {
   fi
 
   # One action can reach the hook twice: as the typed command and as Claude's Skill call.
-  # The prompt decides where the app names it; the clock only where it does not.
   session="$(field session_id)"
   session="${session//[^A-Za-z0-9-]/}"
   session="${session:0:64}"
   prompt="$(field prompt_id)"
   prompt="${prompt//[^A-Za-z0-9-]/}"
   prompt="${prompt:0:64}"
-  [ -n "$prompt" ] || prompt=-
   if [ -n "$session" ]; then
     [ -d "$folder/seen" ] || { mkdir -p "$folder/seen" || return; chmod 700 "$folder/seen" 2>/dev/null; }
-    mark="$folder/seen/$session.$name"
-    stamp="$(date +%s)"
-    # Publish a complete marker once, so two routes at the same moment agree.
-    printf '%s %s %s\n' "$route" "$stamp" "$prompt" > "$mark.$$" || return
-    if ln "$mark.$$" "$mark" 2>/dev/null; then
-      rm -f "$mark.$$"
+    repeat=""
+    if [ -n "$prompt" ]; then
+      # The app names the prompt: each action has its own marker, claimed once and never
+      # rewritten, so the two routes agree even when they arrive at the same moment.
+      # The first sighting counts; one sighting by the other route is its copy.
+      mark="$folder/seen/$session.$prompt.$name"
+      if ! claim "$mark" "$route"; then
+        first=""
+        read -r first < "$mark"
+        first="${first%$'\r'}"
+        [ -n "$first" ] && [ "$first" != "$route" ] && claim "$mark.copy" "$route" && repeat=1
+      fi
     else
-      read -r other earlier before _ < "$mark"
-      before="${before%$'\r'}"
-      pattern='^[0-9]+$'
-      [[ $earlier =~ $pattern ]] || earlier=0
-      if [ "$prompt" = - ] || [ "$before" = - ] || [ -z "$before" ]; then
-        same=$((stamp - earlier < 120))
-      else
-        same=$([ "$prompt" = "$before" ] && echo 1 || echo 0)
+      # No prompt named: the last sighting and the clock decide. Routes of one action are
+      # a model turn apart, so this marker is rewritten without a lock.
+      mark="$folder/seen/$session.$name"
+      stamp="$(date +%s)"
+      if ! claim "$mark" "$route $stamp"; then
+        other="" earlier=""
+        read -r other earlier _ < "$mark"
+        earlier="${earlier%$'\r'}"
+        pattern='^[0-9]+$'
+        [[ $earlier =~ $pattern ]] || earlier=0
+        if [ -n "$other" ] && [ "$other" != "$route" ] && [ "$other" != both ] \
+            && [ $((stamp - earlier)) -lt 120 ]; then
+          # After a copy, both routes have been seen: the next sighting is a new run.
+          repeat=1
+          printf 'both %s\n' "$stamp" > "$mark"
+        else
+          printf '%s %s\n' "$route" "$stamp" > "$mark"
+        fi
       fi
-      if [ "$other" != "$route" ] && [ "$other" != both ] && [ "$same" = 1 ]; then
-        # Both routes have now been seen for this action; the next sighting is a new run.
-        printf 'both %s %s\n' "$stamp" "$prompt" > "$mark.$$"
-        mv -f "$mark.$$" "$mark"
-        left_out "Already counted: the same command reached the plugin twice in this session."
-        return
-      fi
-      mv -f "$mark.$$" "$mark"
+    fi
+    if [ -n "$repeat" ]; then
+      left_out "Already counted: the same command reached the plugin twice in this session."
+      return
     fi
   fi
 
@@ -142,9 +161,8 @@ count_without_python() {
     # Runs, not people: every hosted run carries this one label in place of an ID.
     id=hosted-session
   else
-    if [ ! -s "$folder/installer-id" ]; then
-      id="$(new_id)" && ( set -o noclobber; printf '%s\n' "$id" > "$folder/installer-id" ) 2>/dev/null
-    fi
+    # Made once; two first runs at the same moment read the winner's ID.
+    [ -s "$folder/installer-id" ] || { id="$(new_id)" && claim "$folder/installer-id" "$id"; }
     read -r id < "$folder/installer-id"
     id="${id%$'\r'}"  # Python on Windows ends the line with CR LF
     pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{32})$'
@@ -153,7 +171,7 @@ count_without_python() {
       return
     fi
   fi
-  event="$(new_id)" || event="no-python-$stamp-$$"
+  event="$(new_id)" || event="no-python-$$"
 
   body="$(printf '{"occurred_at":"%s","installer_id":"%s","marketplace":"adaptig","plugin":"adaptig-trainer","skill":"%s","agent":"%s"}' \
     "$now" "$id" "$name" "$agent")"

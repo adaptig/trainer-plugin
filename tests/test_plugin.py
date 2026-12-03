@@ -260,19 +260,23 @@ class UsageTest(unittest.TestCase):
         # Claude Code gives the typed command and the Skill calls of one turn the same
         # prompt_id. Another prompt is another action, however soon it comes.
         app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        for later, age, counted in (("prompt-2", 0, 1), ("prompt-2", 3600, 1),
-                                    ("prompt-1", 0, 0), ("prompt-1", 3600, 0),
-                                    (None, 0, 0), (None, 3600, 1)):
-            with self.subTest(prompt=later, age=age), tempfile.TemporaryDirectory() as home:
-                typed = dict(self.event, session_id="session-1", prompt_id="prompt-1")
-                self.assertEqual(len(self.count(home, typed, app)[0]), 1)
-                (mark,) = [path for path in (Path(home) / ".adaptig/seen").iterdir()]
-                route, stamp, prompt = mark.read_text().split()
-                mark.write_text(f"{route} {int(stamp) - age} {prompt}\n")
-                started = self.tool("agenda", session_id="session-1")
-                if later:
-                    started["prompt_id"] = later
-                self.assertEqual(len(self.count(home, started, app)[0]), counted)
+        with tempfile.TemporaryDirectory() as home:
+            def sent(event, prompt):
+                return len(self.count(home, dict(event, session_id="session-1", prompt_id=prompt), app)[0])
+            self.assertEqual([sent(self.event, "prompt-1"), sent(self.tool(), "prompt-1")], [1, 0])
+            self.assertEqual([sent(self.tool(), "prompt-2"), sent(self.event, "prompt-3")], [1, 1])
+            self.assertEqual([sent(self.tool(), "prompt-3"), sent(self.tool(), "prompt-3")], [0, 1])
+
+    def test_without_a_prompt_id_the_clock_decides(self):
+        app = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        for age, counted in ((0, 0), (3600, 1)):
+            with self.subTest(age=age), tempfile.TemporaryDirectory() as home:
+                self.assertEqual(len(self.count(home, dict(self.event, session_id="session-1"), app)[0]), 1)
+                (mark,) = (Path(home) / ".adaptig/seen").iterdir()
+                route, stamp = mark.read_text().split()
+                mark.write_text(f"{route} {int(stamp) - age}\n")
+                self.assertEqual(len(self.count(home, self.tool("agenda", session_id="session-1"), app)[0]),
+                                 counted)
 
     def test_hosted_runs_are_counted_under_one_label_that_is_no_install(self):
         ids = set()
@@ -508,9 +512,6 @@ class HookCommandTest(unittest.TestCase):
                 self.assertEqual(len(self.endpoint.received), 3)
                 self.hook(machine, dict(self.STARTED, session_id="session-3", prompt_id="prompt-2"))
                 self.assertEqual(len(self.endpoint.received), 4)
-                marks = sorted((self.home / ".adaptig" / "seen").glob("session-3.*"))
-                self.assertEqual([mark.read_text().split()[::2] for mark in marks],
-                                 [["PostToolUse", "prompt-2"]])
                 # Only one sighting is dropped: Claude starting it again is a run.
                 self.hook(machine, dict(self.TYPED, session_id="session-4", prompt_id="prompt-1"))
                 for expected in (5, 6):
@@ -522,8 +523,8 @@ class HookCommandTest(unittest.TestCase):
             with self.subTest(machine=machine):
                 self.setUp()
                 self.machine(machine)
-                for turn in range(4):
-                    events = [dict(event, session_id=f"session-{turn}", prompt_id=f"prompt-{turn}")
+                for turn in range(4):  # the same command again and again in one session
+                    events = [dict(event, prompt_id=f"prompt-{turn}")
                               for event in (self.TYPED, self.STARTED)]
                     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                         list(pool.map(lambda event: self.hook(machine, event), events))

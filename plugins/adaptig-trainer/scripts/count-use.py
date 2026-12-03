@@ -116,9 +116,24 @@ def plain(value):
     return re.sub(r"[^A-Za-z0-9-]", "", value if isinstance(value, str) else "")[:64]
 
 
+def claim(mark, text):
+    """Publish a complete marker once. False when another sighting already holds it."""
+    with tempfile.NamedTemporaryFile(dir=mark.parent, delete=False, mode="w",
+                                     encoding="ascii") as staging:
+        name = Path(staging.name)
+        staging.write(text + "\n")
+    try:
+        os.link(name, mark)
+        return True
+    except FileExistsError:
+        return False
+    finally:
+        name.unlink()
+
+
 def already_counted(folder, payload, skill, now):
-    """True when the other route already counted this action in this session."""
-    session, prompt = plain(payload.get("session_id")), plain(payload.get("prompt_id")) or "-"
+    """True when this sighting is the other route's copy of an action already counted."""
+    session, prompt = plain(payload.get("session_id")), plain(payload.get("prompt_id"))
     if not session:
         return False
     seen = folder / "seen"
@@ -129,36 +144,29 @@ def already_counted(folder, payload, skill, now):
                 old.unlink()
         except OSError:
             pass
-    mark, route = seen / f"{session}.{skill}", payload["hook_event_name"]
-    with tempfile.NamedTemporaryFile(dir=seen, delete=False, mode="w",
-                                     encoding="ascii") as staging:
-        name = Path(staging.name)
-        staging.write(f"{route} {int(now)} {prompt}\n")
-    try:
-        try:
-            # Publish a complete marker once, so two routes at the same moment agree.
-            os.link(name, mark)
+    route = payload["hook_event_name"]
+    if prompt:
+        # The app names the prompt: each action has its own marker, claimed once and never
+        # rewritten, so the two routes agree even when they arrive at the same moment.
+        # The first sighting counts; one sighting by the other route is its copy.
+        mark = seen / f"{session}.{prompt}.{skill}"
+        if claim(mark, route):
             return False
-        except FileExistsError:
-            pass
-        try:
-            other, stamp, earlier = mark.read_text(encoding="ascii").split()
-            # The prompt decides where the app names it; the clock only where it does not.
-            if "-" in (prompt, earlier):
-                same = now - int(stamp) < SAME_ACTION_SECONDS
-            else:
-                same = prompt == earlier
-            repeat = other not in (route, "both") and same
-        except ValueError:
-            repeat = False
-        if repeat:
-            # Both routes have now been seen for this action; the next sighting is a new run.
-            name.write_text(f"both {int(now)} {prompt}\n", encoding="ascii")
-        os.replace(name, mark)
-        return repeat
-    finally:
-        if name.exists():
-            name.unlink()
+        first = mark.read_text(encoding="ascii").strip()
+        return first != route and claim(seen / f"{mark.name}.copy", route)
+    # No prompt named: the last sighting and the clock decide. Routes of one action are a
+    # model turn apart, so this marker is rewritten without a lock.
+    mark, line = seen / f"{session}.{skill}", f"{route} {int(now)}"
+    if claim(mark, line):
+        return False
+    try:
+        other, stamp = mark.read_text(encoding="ascii").split()
+        repeat = other not in (route, "both") and now - int(stamp) < SAME_ACTION_SECONDS
+    except ValueError:
+        repeat = False
+    # After a copy, both routes have been seen: the next sighting is a new run.
+    mark.write_text(f"both {int(now)}\n" if repeat else line + "\n", encoding="ascii")
+    return repeat
 
 
 def append(log, entry):
