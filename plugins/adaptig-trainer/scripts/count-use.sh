@@ -82,47 +82,90 @@ new_id() {
   printf '%s-%s-4%s-a%s-%s' "${hex:0:8}" "${hex:8:4}" "${hex:13:3}" "${hex:17:3}" "${hex:20:12}"
 }
 
-# look <path>: 0 where it is there, 1 where it plainly is not, 2 where nobody can tell.
-# Not there is plain only when the folder that would hold it can be looked into.
+# answers <path>...: one line for each path: "there", or what the system says when it is
+# asked to open a path this script cannot see. All in one subshell, and in plain English
+# whatever language the machine speaks, because verdict reads the words.
+answers() {
+  (
+    LC_ALL=C
+    for path; do
+      if [ -e "$path" ] || [ -L "$path" ]; then printf 'there\n'; else true < "$path" && printf 'there\n'; fi
+    done 2>&1
+  )
+}
+
+# verdict <answer>: 0 where the path is there, 1 where it plainly is not, 2 where nobody
+# can tell. Plainly not there is what the system says of a name, or of a folder on the
+# way to it, that does not exist; any other refusal leaves it untold, as in count-use.py.
+verdict() {
+  case "$1" in
+    there) return 0 ;;
+    *": No such file or directory"|*": Not a directory"|*": File name too long") return 1 ;;
+  esac
+  return 2
+}
+
+# look <path>: verdict on one path.
 look() {
-  local path="$1" up name entry
-  if [ -e "$path" ] || [ -L "$path" ]; then return 0; fi
+  verdict "$(answers "$1")"
+}
+
+# above <folder> <place>: note the marker in the folder and in every folder above it, as
+# far up as its drive, its network share or the file system goes.
+above() {
+  local path="$1"
+  [ -n "$windows" ] || while [[ $path == //* ]]; do path="${path#/}"; done
   while :; do
+    while [[ $path == *?/ ]]; do path="${path%/}"; done
+    [[ -n $windows && $path == [A-Za-z]: ]] && path="$path/"
+    markers+=("${path%/}/adaptig-no-usage") places+=("$2")
     case "$path" in
-      */*) up="${path%/*}" name="${path##*/}"; [ -n "$up" ] || up=/ ;;
-      *) up=. name="$path" ;;
+      /|.) return ;;
+      */*) ;;
+      *) path=.; continue ;;
     esac
-    [ "$up" = "$path" ] && return 2
-    if [ -d "$up" ]; then
-      [ -x "$up" ] || return 2
-      # It can be there and still not let itself be looked at: is its name listed?
-      for entry in "$up"/*; do [ "$entry" = "$up/$name" ] && return 2; done
-      return 1
+    if [ -n "$windows" ]; then
+      case "$path" in
+        [A-Za-z]:/) return ;;
+        //*) [[ ${path#//} == */*/* ]] || return ;;
+      esac
     fi
-    [ -e "$up" ] && return 1  # a file stands where the folder would be
-    [ -L "$up" ] && return 2  # a link that leads nowhere this script can see
-    path="$up"
+    path="${path%/*}"
+    [ -n "$path" ] || path=/
   done
 }
 
-# check <marker> <place>: note a switch-off that is there, or a place nobody can check.
-check() {
-  look "$1"
-  case $? in
-    0) found=1 ;;
-    2) [ -n "$unseen" ] || unseen="$2" ;;
-  esac
+# weigh: ask after every marker noted so far. Notes a switch-off that is there, or the
+# first place nobody can check.
+weigh() {
+  local out line i
+  [ "${#markers[@]}" -gt 0 ] || return
+  out="$(answers "${markers[@]}")"
+  for i in "${!markers[@]}"; do
+    line="${out%%$'\n'*}"
+    if [ "$line" = "$out" ]; then out=""; else out="${out#*$'\n'}"; fi
+    verdict "$line"
+    case $? in
+      0) found=1 ;;
+      2) [ -n "$unseen" ] || unseen="${places[$i]}" ;;
+    esac
+  done
+  # More answers than markers: a name held a line break, and no answer can be trusted.
+  [ -z "$out" ] || [ -n "$unseen" ] || unseen="${places[$i]}"
+  markers=() places=()
 }
 
 # opens <folder> <place>: true where the folder is there to be listed. Notes one that is
-# there and cannot be.
+# there and cannot be, and one nobody can tell is a folder: asking for its own "." entry
+# tells a file or a link that leads nowhere from a link to somewhere out of reach.
 opens() {
-  look "$1"
-  case $? in
-    1) return 1 ;;
-    2) [ -n "$unseen" ] || unseen="$2"; return 1 ;;
-  esac
-  [ -d "$1" ] || return 1
+  if ! [ -d "$1" ]; then
+    look "$1/."
+    case $? in
+      1) return 1 ;;
+      2) [ -n "$unseen" ] || unseen="$2"; return 1 ;;
+    esac
+  fi
   [ -r "$1" ] || [ -n "$unseen" ] || unseen="$2"
 }
 
@@ -130,29 +173,37 @@ opens() {
 # or cannot-tell, and unseen to the place that could not be checked. It is asked twice,
 # before anything is written and again just before the count is sent, and cannot-tell is
 # treated as off: nobody can say counting is not switched off there. Only a marker's name
-# is looked at, never what is in it.
+# is looked at, never what is in it. The folder marker switches counting off from the
+# project folder, the working folder or any folder above either, and from the top of a
+# connected folder. A folder above that plainly holds no marker costs nothing; only one
+# nobody can look into leaves it untold.
 counting() {
-  local found="" session place
+  local found="" session place markers=() places=() connected=()
   state=off unseen=""
   [ "${ADAPTIG_TELEMETRY:-}" = 0 ] && return
   case "$home" in
-    /*) check "$home/.adaptig/no-usage" "your home folder" ;;
+    /*) markers+=("$home/.adaptig/no-usage") places+=("your home folder") ;;
     *) unseen="your home folder" ;;
   esac
-  [ -z "$project" ] || check "$project/adaptig-no-usage" "the project folder"
-  if [ -n "$work_unread" ]; then
-    [ -n "$unseen" ] || unseen="the working folder"
-  elif [ -n "$work" ]; then
-    check "$work/adaptig-no-usage" "the working folder"
-  fi
+  weigh  # one place at a time, in count-use.py's order, so both name the same one
   if opens "$sessions" "the connected folders"; then
     for session in "$sessions"/*; do
       opens "$session/mnt" "a connected folder" || continue
       for place in "$session/mnt"/*; do
-        check "$place/adaptig-no-usage" "a connected folder"
+        connected+=("$place")
       done
     done
   fi
+  [ -z "$project" ] || above "$project" "the project folder or a folder above it"
+  if [ -n "$work_unread" ]; then
+    [ -n "$unseen" ] || unseen="the working folder or a folder above it"
+  elif [ -n "$work" ]; then
+    above "$work" "the working folder or a folder above it"
+  fi
+  for place in "${connected[@]}"; do
+    markers+=("$place/adaptig-no-usage") places+=("a connected folder")
+  done
+  weigh
   [ -n "$found" ] && return
   if [ -n "$unseen" ]; then state=cannot-tell; else state=on; fi
 }
@@ -166,7 +217,7 @@ claim() {
 }
 
 count_without_python() {
-  local route name pattern home project work work_unread="" state unseen
+  local route name pattern home project work work_unread="" windows="" state unseen
   local folder log now app agent hosted id event body code status
   local f_hook_event_name="" f_expansion_type="" f_command_source="" f_command_name=""
   local f_tool_name="" f_cwd="" f_skill=""
@@ -190,15 +241,17 @@ count_without_python() {
   [ -f "$here/../commands/$name.md" ] || [ -f "$here/../skills/$name/SKILL.md" ] || return
 
   # The same folders Python would look in. Git Bash on Windows gets them named the
-  # Windows way, with the user folder as home.
+  # Windows way, with the user folder as home; the project and working folder keep their
+  # drive letter, so that the folders above them are the ones Windows has.
   home="${HOME:-}"
   project="${CLAUDE_PROJECT_DIR:-}"
   # A working folder whose name cannot be read here cannot be checked for the switch-off.
   work="$(decoded "$f_cwd")" || work_unread=1
   if command -v cygpath >/dev/null 2>&1; then
+    windows=1
     [ -z "${USERPROFILE:-}" ] || home="$(cygpath -u "$USERPROFILE")"
-    [ -z "$project" ] || project="$(cygpath -u "$project")"
-    [ -z "$work" ] || work="$(cygpath -u "$work")"
+    [ -z "$project" ] || project="$(cygpath -m "$project")"
+    [ -z "$work" ] || work="$(cygpath -m "$work")"
   fi
   counting
   [ "$state" = off ] && return

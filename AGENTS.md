@@ -21,7 +21,10 @@ missing. Change both together, and keep the README's "What Adaptig counts" and t
 `trainer-feedback` skill true to them. Each script has one `counting` decision that knows
 every switch-off and is asked before anything is written and again before the send; a
 new switch goes there and into `test_every_switch_off_holds_on_both_routes`, never beside
-it. Tests post to a local endpoint with a temporary home folder; never send a test count
+it. The `adaptig-no-usage` file switches counting off from the project folder, the
+working folder or any folder above it, and from the top of a connected folder; a folder
+the session cannot look into answers "cannot tell", which sends nothing, and a folder
+that plainly has no file must never do so. Tests post to a local endpoint with a temporary home folder; never send a test count
 to the real endpoint.
 
 gstack:verify: python3 -B -m unittest discover -s tests -v

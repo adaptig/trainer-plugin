@@ -182,9 +182,12 @@ counts a minute on Adaptig's side; a run over it is refused and logged as `uncon
 - **Claude Code on the web:** set `ADAPTIG_TELEMETRY=0` in the environment's settings,
   or keep `adaptig-no-usage` at the top of the repository.
 
-The `adaptig-no-usage` file works in every app, for the sessions that work in its folder
-or connect it. Where the plugin cannot check a folder for it, because the session is not
-allowed to open the folder, it sends nothing and a `not-counted` line in the log says so.
+The `adaptig-no-usage` file works in every app. A session is not counted when the file
+is in the folder it works in or any folder above it, or at the top of a folder it
+connects. So one file at the top of a project covers every folder inside it, and one file
+in a folder that holds all your projects covers them all. Where the plugin cannot check a
+folder for it, because the session is not allowed to look into the folder, it sends
+nothing and a `not-counted` line in the log says so.
 
 **Deleting earlier counts.** Use `/adaptig-trainer:feedback` with the ID from
 `~/.adaptig/installer-id`. Hosted runs carry no ID, so Adaptig cannot pick yours out

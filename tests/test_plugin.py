@@ -12,7 +12,7 @@ import tempfile
 import threading
 import unittest
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -335,6 +335,10 @@ class UsageTest(unittest.TestCase):
             for marker, ask in ((home / ".adaptig" / "no-usage", {}),
                                 (folder / "adaptig-no-usage", {"event": {"cwd": str(folder)}}),
                                 (folder / "adaptig-no-usage", {"CLAUDE_PROJECT_DIR": str(folder)}),
+                                # The file also counts in any folder above the one worked in.
+                                (folder.parent / "adaptig-no-usage", {"event": {"cwd": str(folder)}}),
+                                (Path(root) / "adaptig-no-usage", {"CLAUDE_PROJECT_DIR": str(folder)}),
+                                (Path(root) / "adaptig-no-usage", {"event": {"cwd": str(folder) + "/"}}),
                                 (folder / "adaptig-no-usage", {"sessions": Path(root) / "sessions"})):
                 for make in (Path.touch, Path.mkdir) + (() if os.name == "nt" else (
                         lambda path: path.symlink_to(Path(root) / "nowhere"),)):
@@ -352,8 +356,9 @@ class UsageTest(unittest.TestCase):
             if os.name != "nt" and os.geteuid() != 0:
                 for locked, ask, what in (
                         (home / ".adaptig", {}, "your home folder"),
-                        (folder, {"event": {"cwd": str(folder)}}, "the working folder"),
-                        (folder.parent, {"CLAUDE_PROJECT_DIR": str(folder)}, "the project folder"),
+                        (folder, {"event": {"cwd": str(folder)}}, "the working folder or a folder above it"),
+                        (folder.parent, {"CLAUDE_PROJECT_DIR": str(folder)},
+                         "the project folder or a folder above it"),
                         (folder.parent, {"sessions": Path(root) / "sessions"}, "a connected folder"),
                         (Path(root) / "sessions", {"sessions": Path(root) / "sessions"}, "the connected folders")):
                     with self.subTest(locked=locked.name, ask=sorted(ask)):
@@ -772,25 +777,30 @@ class HookCommandTest(unittest.TestCase):
             return lay_out
 
         def in_a_folder(found_by, name, app="own computer", kind="file", slash="", as_written=False,
-                        session="session-1", native=False):
+                        session="session-1", native=False, below=0, connected=False):
             def lay_out():
                 env = {"own computer": {}, "remote": {"CLAUDE_CODE_REMOTE": "true"},
                        "remote-1": {"CLAUDE_CODE_REMOTE": "1"}, "sessions": {}, "chat": {}}[app]
                 if app in ("sessions", "chat"):
                     getattr(self, app).mkdir()
+                # connected: inside a connected folder, but not at its top, where only the
+                # walk up from the folder worked in finds the marker.
                 folder = (self.sessions / session / "mnt" if found_by == "mount"
+                          else self.sessions / session / "mnt" / "shared" if connected
                           else self.root / "elsewhere") / name
-                folder.mkdir(parents=True)
+                # below: the session works that many folders under the one with the marker.
+                worked_in = folder.joinpath(*"abc"[:below])
+                worked_in.mkdir(parents=True)
                 above = [folder, folder.parent]
                 if found_by == "mount":
                     above += [self.sessions / session, self.sessions]
                 # A hosted session is a Linux machine and names folders with forward slashes;
                 # Windows names them its own way on the trainer's own computer.
-                named = (str(folder) if native else folder.as_posix()) + slash
+                named = (str(worked_in) if native else worked_in.as_posix()) + slash
                 event = {}
-                if found_by == "project":
+                if found_by in ("project", "both"):
                     env["CLAUDE_PROJECT_DIR"] = named
-                if found_by == "cwd":
+                if found_by in ("cwd", "both"):
                     event["cwd"] = named
                 return {"env": env, "event": event, "marker": folder / "adaptig-no-usage", "kind": kind,
                         "as_written": as_written, "above": above}
@@ -824,6 +834,20 @@ class HookCommandTest(unittest.TestCase):
             yield f"{label}, chat sandbox", in_a_folder(found_by, "plain", "chat")
             if os.name == "nt":
                 yield f"{label}, named the Windows way", in_a_folder(found_by, "with space", native=True)
+                yield (f"{label} named the Windows way, marker three folders above",
+                       in_a_folder(found_by, "with space", native=True, below=3))
+            # The marker counts in any folder above the one the session works in.
+            yield f"{label}, marker one folder above", in_a_folder(found_by, "plain", below=1)
+            yield f"{label}, marker three folders above", in_a_folder(found_by, "with space", below=3)
+            yield f"{label}, marker three folders above, hosted", in_a_folder(found_by, "plain", "remote", below=3)
+        # A session started inside a repository: both folders point below the marker.
+        yield "project and working folder, marker one folder above", in_a_folder("both", "plain", below=1)
+        yield "project and working folder, marker two folders above", in_a_folder("both", "Träner", below=2)
+        yield "project and working folder, marker three folders above", in_a_folder("both", "plain", below=3)
+        yield ("project and working folder, marker two folders above, hosted",
+               in_a_folder("both", "plain", "remote", below=2))
+        yield ("working folder inside a connected folder, marker between the two",
+               in_a_folder("cwd", "team", "sessions", below=2, connected=True))
 
     def between(self, marker):
         """Settings that make the marker appear after the first check and before the send.
@@ -899,6 +923,28 @@ class HookCommandTest(unittest.TestCase):
                     if not shell_is_blind:
                         self.assertEqual(after, rows, "a switched-off run left a line")
                     rows = after
+                if marker and sys.platform == "darwin" and can_lock and case["kind"] != "folder":
+                    with variant("an access rule hides the marker and the folder's list"):
+                        # macOS can let a session into a folder while it may neither list the
+                        # folder nor look at the file: then nobody can say the file is not there.
+                        rules = (("everyone deny list", marker.parent),
+                                 ("everyone deny readattr,readextattr,readsecurity,read", marker))
+                        for rule, path in rules:
+                            self.addCleanup(subprocess.run, ["chmod", "-N", str(path)], capture_output=True)
+                            subprocess.run(["chmod", "+a", rule, str(path)], check=True)
+                        try:
+                            self.assertFalse(os.path.lexists(marker), "the rule does not hide the marker here")
+                            self.hook(machine, event, script, written, **env)
+                        finally:
+                            for _, path in rules:
+                                subprocess.run(["chmod", "-N", str(path)], check=True)
+                        self.assertEqual(len(self.endpoint.received), expected,
+                                         "a count was sent although nobody could see the marker")
+                        after = [row["status"] for row in self.rows(home)]
+                        if not shell_is_blind:
+                            self.assertEqual(after, rows + ["not-counted"])
+                            self.assertIn("could not check", self.rows(home)[-1]["note"])
+                        rows = after
                 for locked in case.get("above", []) if can_lock else []:
                     with variant(f"cannot open {locked.relative_to(self.root).as_posix()}"):
                         self.addCleanup(locked.chmod, 0o700)
@@ -916,6 +962,117 @@ class HookCommandTest(unittest.TestCase):
                             if after != rows:
                                 self.assertIn("could not check", self.rows(home)[-1]["note"])
                         rows = after
+
+    def test_a_project_deep_in_ordinary_folders_is_counted(self):
+        # Looking in every folder above must not cost a count: a folder above that holds no
+        # marker is plainly without one, also where the session may enter it but not list it.
+        machines = [self.machine(machine) for machine in ("python", "curl")]
+        for app in ("own computer", "hosted by setting", "Cowork sandbox", "folders above cannot be listed"):
+            if app.startswith("folders above") and (os.name == "nt" or os.geteuid() == 0):
+                continue
+            for machine in machines:
+                with self.subTest(app=app, machine=machine):
+                    self.setUp()
+                    script = self.hosted_stand_in()
+                    top = self.root / "elsewhere"
+                    env = {}
+                    if app == "hosted by setting":
+                        env["CLAUDE_CODE_REMOTE"] = "true"
+                    if app == "Cowork sandbox":
+                        top = self.sessions / "session-1" / "mnt" / "client work"
+                    deep = top / "repository" / "a" / "b" / "c"
+                    deep.mkdir(parents=True)
+                    if app.startswith("folders above"):
+                        for folder in (top, top / "repository", top / "repository" / "a"):
+                            self.addCleanup(folder.chmod, 0o700)
+                            folder.chmod(0o711)
+                    env["CLAUDE_PROJECT_DIR"] = (deep.parent.parent).as_posix()
+                    self.hook(machine, dict(self.TYPED, cwd=deep.as_posix()), script, **env)
+                    self.assertEqual(len(self.endpoint.received), 1, "an ordinary run was not counted")
+                    self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
+
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                     "needs folders a session may not open")
+    def test_both_routes_answer_alike_whether_something_is_there(self):
+        # The decision rests on one question: is this path there, plainly not there, or can
+        # nobody tell? Python asks the system; the shell route has to get the same answer.
+        shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
+        functions = "".join(re.search(rf"^{name}\(\) {{\n.*?^}}\n", shell, re.M | re.S).group(0)
+                            for name in ("answers", "verdict", "look", "opens"))
+        root = self.root / "there"
+        (root / "dir").mkdir(parents=True)
+        (root / "dir" / "marker").touch()
+        (root / "file").touch()
+        (root / "dangling").symlink_to(root / "nowhere")
+        (root / "dir" / "link").symlink_to(root / "nowhere")
+        (root / "loop").symlink_to(root / "loop")
+        (root / "linked").symlink_to(root / "dir")
+        for name, mode in (("enter-only", 0o100), ("list-only", 0o400), ("locked", 0)):
+            (root / name / "inner").mkdir(parents=True)
+            (root / name / "marker").touch()
+            (root / name / "inner" / "marker").touch()
+            self.addCleanup((root / name).chmod, 0o700)
+            (root / name).chmod(mode)
+        (root / "into-locked").symlink_to(root / "locked" / "inner")
+        asked = ["dir/marker", "dir/absent", "dir/absent/deeper/marker", "file/marker", "dangling/marker",
+                 "dir/link", "loop/marker", "linked/marker", "linked/absent", "into-locked/marker",
+                 "enter-only/marker", "enter-only/inner/marker", "enter-only/absent", "enter-only/absent/marker",
+                 "list-only/marker", "list-only/absent", "locked/marker", "locked/absent", "locked/inner/marker",
+                 "locked", "nowhere/at/all", "dir//marker", "dir/" + "x" * 300 + "/marker"]
+        words = {True: "there", False: "not there", None: "cannot tell"}
+        for path in asked:
+            with self.subTest(path=path[:40]):
+                full = f"{root.as_posix()}/{path}"
+                python = words[COUNT["look"](full)]
+                result = subprocess.run([BASH, "-c", functions + 'look "$1"; echo $?', "look", full],
+                                        capture_output=True, text=True, timeout=60)
+                self.assertEqual(["there", "not there", "cannot tell"][int(result.stdout.strip() or 2)], python)
+        # And what each answer is, so that agreeing on a wrong answer does not pass.
+        answer = lambda path: words[COUNT["look"](f"{root.as_posix()}/{path}")]
+        self.assertEqual([answer(path) for path in ("dir/marker", "dir/link", "dir/absent", "file/marker",
+                                                    "dangling/marker", "enter-only/absent")],
+                         ["there", "there", "not there", "not there", "not there", "not there"])
+        self.assertEqual({answer(path) for path in ("locked/marker", "list-only/marker", "loop/marker",
+                                                    "into-locked/marker")}, {"cannot tell"})
+        # The same for a folder whose entries are wanted: can it be listed?
+        folders = ["dir", "file", "nowhere", "dangling", "linked", "enter-only", "list-only", "locked",
+                   "locked/inner", "enter-only/inner", "into-locked"]
+        if sys.platform == "darwin":  # an access rule can forbid the list and nothing else
+            (root / "ruled").mkdir()
+            self.addCleanup(subprocess.run, ["chmod", "-N", str(root / "ruled")], capture_output=True)
+            subprocess.run(["chmod", "+a", "everyone deny list", str(root / "ruled")], check=True)
+            folders.append("ruled")
+        for path in folders:
+            with self.subTest(folder=path):
+                full = f"{root.as_posix()}/{path}"
+                result = subprocess.run([BASH, "-c", functions + 'opens "$1" x; echo "untold:$unseen"', "opens", full],
+                                        capture_output=True, text=True, timeout=60)
+                self.assertEqual(result.stdout.strip() == "untold:x", COUNT["listed"](full) is None)
+        self.assertEqual([COUNT["listed"](f"{root.as_posix()}/{path}") is None
+                          for path in ("dir", "file", "nowhere", "list-only", "enter-only", "locked")],
+                         [False, False, False, False, True, True])
+
+    def test_both_routes_look_in_the_same_folders_above(self):
+        # Python knows what lies above a folder; the shell route works it out from the name.
+        shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
+        above = re.search(r"^above\(\) {\n.*?^}\n", shell, re.M | re.S).group(0)
+        asked = {"": (PurePosixPath, ["/a/b/c", "/a/b/c/", "/a//b", "/", "a/b", "a", ".", "/a/../b",
+                                      "/a b/c*", "/Träner/it's", "/sessions/s/mnt/folder"]),
+                 # Git Bash on Windows gets the folder with its drive letter or network share.
+                 "1": (PureWindowsPath, ["C:/Users/x/proj", "C:/Users/x/", "C:/", "d:/a//b",
+                                         "//server/share/a/b", "//server/share/"])}
+        for windows, (flavour, folders) in asked.items():
+            result = subprocess.run(
+                [BASH, "-c", above + 'windows="$1"; shift; for folder; do markers=() places=(); '
+                 'above "$folder" x; printf "%s\\n" "${markers[@]}" --; done', "above", windows, *folders],
+                capture_output=True, text=True, encoding="utf-8", timeout=60)
+            found = [block.split("\n") for block in result.stdout.strip("\n").removesuffix("\n--").split("\n--\n")]
+            self.assertEqual(len(found), len(folders), result.stderr)
+            for folder, markers in zip(folders, found):
+                with self.subTest(folder=folder, windows=windows):
+                    expected = [flavour(folder), *flavour(folder).parents]
+                    self.assertEqual([flavour(marker) for marker in markers],
+                                     [place / "adaptig-no-usage" for place in expected])
 
     @unittest.skipIf(os.name == "nt", "Windows names the home folder another way, and it is never empty")
     def test_without_a_home_folder_nothing_is_counted_or_written(self):
@@ -1012,6 +1169,10 @@ class CountingPromiseTest(unittest.TestCase):
         self.assertNotIn("The second file is for Cowork's sandbox", readme)
         # Where the plugin cannot check for a switch-off it sends nothing, and says so.
         self.assertIn("cannot check", readme)
+        # The file counts in the folder a session works in and in any folder above it.
+        agents = self.flat(PLUGIN.parents[1] / "AGENTS.md")
+        for text in (readme, skill, agents):
+            self.assertIn("any folder above it", text)
 
     def test_the_skill_does_not_promise_a_switch_off_it_cannot_keep(self):
         text = self.flat(self.SKILL)

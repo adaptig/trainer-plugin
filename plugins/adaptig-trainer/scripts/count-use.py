@@ -113,20 +113,31 @@ def listed(folder):
         return None
 
 
+def above(folder):
+    """The folder and every folder above it, as far up as its drive or file system goes."""
+    path = Path(folder)
+    return [path, *path.parents]
+
+
 def counting(payload):
     """Is counting on? The one place that knows every switch.
 
     Returns (ON, None), (OFF, None) or (CANNOT_TELL, the place that could not be checked).
     main() asks twice, before anything is written and again just before the count is sent,
     and treats cannot tell as off: nobody can say counting is not switched off there.
-    Only a marker's name is looked at, never what is in it.
+    Only a marker's name is looked at, never what is in it. The folder marker switches
+    counting off from the project folder, the working folder or any folder above either,
+    and from the top of a connected folder. A folder above that plainly holds no marker
+    costs nothing; only one nobody can look into leaves it untold.
     """
     if os.environ.get("ADAPTIG_TELEMETRY") == "0":
         return OFF, None
     home = home_folder()
     seen = [("your home folder", look(home / ".adaptig" / "no-usage") if home else None)]
-    folders = [("the project folder", os.environ.get("CLAUDE_PROJECT_DIR")),
-               ("the working folder", payload.get("cwd"))]
+    worked_in = (("the project folder or a folder above it", os.environ.get("CLAUDE_PROJECT_DIR")),
+                 ("the working folder or a folder above it", payload.get("cwd")))
+    folders = [(what, place) for what, folder in worked_in if isinstance(folder, str) and folder
+               for place in above(folder)]
     sessions = listed(SESSIONS)
     if sessions is None:
         seen.append(("the connected folders", None))
@@ -135,8 +146,7 @@ def counting(payload):
         if connected is None:
             seen.append(("a connected folder", None))
         folders += [("a connected folder", folder) for folder in connected or []]
-    seen += [(what, look(os.path.join(folder, FOLDER_SWITCH_OFF)))
-             for what, folder in folders if isinstance(folder, str) and folder]
+    seen += [(what, look(os.path.join(folder, FOLDER_SWITCH_OFF))) for what, folder in folders]
     if any(found is True for _, found in seen):
         return OFF, None
     unseen = [what for what, found in seen if found is None]
