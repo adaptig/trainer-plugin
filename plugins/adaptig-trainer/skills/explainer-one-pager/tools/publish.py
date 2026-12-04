@@ -25,7 +25,7 @@ Usage:
     publish.py --png --carousel --topic "..." 1.html 2.html 3.html
     publish.py --png --size 1x1 --topic "..." cover.html        # square instead of 4:5
     publish.py --deck --topic "Example Ltd" deck.html           # a client deck, 3 to 8 slides
-    publish.py --topic "Example Ltd results" --labels report report.html   # the survey report
+    publish.py --report --topic "Example Ltd results" report.html          # the survey report
 
 Rendering is headless: no window appears, and nothing is opened for the user afterwards.
 Every line printed is for the agent to relay: SURFACE, FOLDER, SAVED <path>.
@@ -59,7 +59,7 @@ never what stands around it. The document title, text attributes such as alt, an
 written there is refused. See page_problems.
 
 A page is parsed once, and every decision is made on that tree, never on a search of
-the file's text (see Page). A client deck and a survey report (--labels report) keep
+the file's text (see Page). A client deck (--deck) and a survey report (--report) keep
 to the template this plugin ships: the template's own style block and links, unchanged,
 and nothing else that styles. Any difference is REJECTED before any rendering, and
 named (see template_problems). The browser is then given the publisher's own writing of
@@ -826,6 +826,7 @@ def _scan_page(page: Page) -> tuple[list[str], list[str]]:
 
     read(page.root)
     for line in ("".join(line) for line in lines):
+        found.extend(slot.group(0) for slot in _SLOT.finditer(line))
         found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))
     for quote in quotes:
@@ -933,6 +934,8 @@ def own_title(html: Path) -> str:
 #   - an element carries only the attributes the template gives that element, and a
 #     few that hold content (a link's address, a cell's span). So no `hidden`, `width`
 #     or `height`, and no handler;
+#   - a link goes to a web address, a mail address or a place on the page, never to
+#     anything that runs (javascript:, data:) or to a file beside the page;
 #   - a `style` attribute stands only where the template has one, with its value;
 #   - the box for the shape (class "art") holds the shape and nothing else, because the
 #     slide check leaves that box alone: the shape is cropped at the slide's edge;
@@ -945,6 +948,20 @@ _CONTENT_TAGS = frozenset("a abbr b blockquote br cite code div em h2 h3 h4 i li
                           "span strong sub sup table tbody td th thead tr u ul wbr".split())
 _CONTENT_ATTRIBUTES = {"a": {"href"}, "td": {"colspan", "rowspan"}, "th": {"colspan", "rowspan", "scope"},
                        "ol": {"start"}, "span": {NAME_MARK}, "img": {"src", "alt"}}
+
+
+_LINK_SCHEMES = ("https:", "http:", "mailto:")
+
+
+def _plain_link(href: str) -> bool:
+    """A web address, a mail address or a place on the page; never one that runs something.
+
+    A browser drops tabs and line ends anywhere in an address and spaces and control
+    characters around it, so "java&#9;script:" is still script: they are taken out
+    before the scheme is read.
+    """
+    bare = "".join(ch for ch in href if ord(ch) > 32 and ch != "\x7f").lower()
+    return bare.startswith(_LINK_SCHEMES) or bare.startswith("#")
 
 
 def shipped_template(kind: str) -> Page:
@@ -1041,6 +1058,9 @@ def template_problems(page: Page, shipped: Page) -> list[str]:
                                  f'<{node.tag} style="{value[:60]}">')
             elif name not in allowed:
                 found.append(f"an attribute the template does not have: <{node.tag} {name}>")
+        if node.tag == "a" and "href" in node.attrs and not _plain_link(node.attrs["href"]):
+            found.append(f"a link that is not a web address, a mail address or a place on the "
+                         f'page: <a href="{node.attrs["href"][:60]}">')
         if "art" in node.classes() and (node.loose_text() or any(part.tag != "img" for part in node.walk())):
             found.append(f'something other than the shape in <{node.tag} class="art">')
     return list(dict.fromkeys(found))
@@ -1766,9 +1786,7 @@ def main() -> int:
     ap.add_argument("--date", help="YYYY-MM-DD; defaults to today")
     ap.add_argument("--labels",
                     help="comma-separated version keys matching the HTML files; "
-                         "defaults to sheet,card for a PDF and Post for a social image. "
-                         "The key `report` is the survey report: that page is held to "
-                         "the shipped report template")
+                         "defaults to sheet,card for a PDF and Post for a social image")
     ap.add_argument("--out", help="folder to write into (overrides surface detection)")
     ap.add_argument("--force", action="store_true",
                     help="deliver a social image whose headline overflowed; --png only, "
@@ -1784,7 +1802,16 @@ def main() -> int:
                     help="the pages are one carousel: number them and stack them into a PDF too")
     ap.add_argument("--deck", action="store_true",
                     help="one HTML file is a client deck: print one 16:9 page for each slide")
+    ap.add_argument("--report", action="store_true",
+                    help="one HTML file is the survey report: held to the shipped report "
+                         "template, printed as one page")
     args = ap.parse_args()
+
+    if args.report and (args.deck or args.png or args.carousel or args.force or args.labels
+                        or len(args.html) != 1):
+        print("! --report takes one HTML file and no --deck, --png, --carousel, --force or "
+              "--labels: the survey report is one page, named Report", file=sys.stderr)
+        return 1
 
     if args.deck and (args.png or args.carousel or args.force or args.labels
                       or len(args.html) != 1):
@@ -1821,6 +1848,8 @@ def main() -> int:
         labels = ["Post"] * len(args.html)
     elif args.deck:
         labels = ["Deck"]
+    elif args.report:
+        labels = ["Report"]
     else:
         labels = ["Sheet", "Card"]
 
@@ -1873,10 +1902,10 @@ def main() -> int:
             print(f"REJECTED {args.html[0]}  ({'; '.join(stopped)}; nothing was delivered)")
             return 3
 
-    # A deck and a survey report keep to their shipped template (template_problems). The
-    # survey report is the page published with the label "report", as its skill does.
-    kinds = {html: "deck" if args.deck else "report" if label == "Report" and not args.png else None
-             for html, label in zip(args.html, labels)}
+    # A deck and a survey report keep to their shipped template (template_problems). Each
+    # asks for it with its own mode; a label only names the file.
+    kinds = {html: "deck" if args.deck else "report" if args.report else None
+             for html in args.html}
     changed = 0
     for html, kind in kinds.items():
         differs = template_problems(pages[html], shipped_template(kind)) if kind else []

@@ -254,7 +254,7 @@ This skill adds only the report page, [assets/report.html](assets/report.html).
 3. **Render it** with the publisher:
 
    ```bash
-   python3 "<this skill's folder>/../explainer-one-pager/tools/publish.py" --topic "<client> workshop results" --labels report --out "<output-folder>" "<report.html>"
+   python3 "<this skill's folder>/../explainer-one-pager/tools/publish.py" --report --topic "<client> workshop results" --out "<output-folder>" "<report.html>"
    ```
 
    Use `py -3` or a verified Python 3.9+ `python` on Windows. In Cowork, pass the

@@ -3532,6 +3532,14 @@ class ClientDeckTest(unittest.TestCase):
         self.assertFalse(self.out.exists(), "a refused deck reached the folder")
         return report
 
+    def test_a_link_on_a_slide_is_a_web_or_mail_address(self):
+        text = self.deck(6).read_text(encoding="utf-8")
+        for href in ("javascript:alert(1)", "java&#10;script:alert(1)"):
+            with self.subTest(href=href):
+                changed = text.replace("</section>", f'<p><a href="{href}">More</a></p></section>', 1)
+                self.assertNotEqual(changed, text)
+                self.refused_before_any_browser(changed, "a link that is not a web address")
+
     def test_the_browsers_copy_is_refused_from_its_first_byte(self):
         # A comment that mentions the end of the body, after it and inside it, moves nothing:
         # the publisher writes the copy from what it parsed, with the refusing title in it.
@@ -4156,7 +4164,7 @@ class ClientReportTest(unittest.TestCase):
         def render(found, html, pdf, deadline):
             pdf.write_bytes(self.PDF.replace(b"{n}", str(pages).encode()))
             return found[0]
-        argv = ["publish.py", "--topic", topic, "--labels", "report",
+        argv = ["publish.py", "--report", "--topic", topic,
                 "--out", str(self.out), str(page)]
         with patch.dict(PUB, {"find_browsers": lambda: list(browsers), "render_any": render}), \
                 patch.object(sys, "argv", argv), \
@@ -4169,6 +4177,63 @@ class ClientReportTest(unittest.TestCase):
                 patch.object(sys, "argv", argv), \
                 patch.object(sys, "stdout", new_callable=io.StringIO) as report:
             return PUB["main"](), report.getvalue()
+
+    def one_page(self, found, html, pdf, deadline, **options):
+        pdf.write_bytes(self.PDF.replace(b"{n}", b"1"))
+        return found[0]
+
+    def test_only_the_report_mode_holds_a_page_to_the_report_template(self):
+        # `--labels report` names an ordinary one-pager, as it did before the survey report
+        # existed; the survey report asks for its check with --report (Codex, round 7 of #10).
+        text = self.report().read_text(encoding="utf-8")
+        page = self.root / "own.html"
+        page.write_text(text.replace("</head>", "<style>h1 { color: #000; }</style></head>"),
+                        encoding="utf-8")
+        code, report = self.run_main(page, self.one_page, "--labels", "report")
+        self.assertEqual(code, 0, report)
+        self.assertIn("SAVED", report)
+        self.assertNotIn("differs from the shipped template", report)
+        code, report = self.run_main(page, self.one_page, "--report")
+        self.assertEqual(code, 3, report)
+        self.assertIn("differs from the shipped template", report)
+        for flags in (("--report", "--labels", "report"), ("--report", "--png"),
+                      ("--report", "--deck"), ("--report", "--carousel")):
+            with self.subTest(flags=flags), patch.object(sys, "stderr", new_callable=io.StringIO) as said:
+                code, report = self.run_main(page, self.one_page, *flags)
+                self.assertEqual(code, 1, report + said.getvalue())
+
+    def test_a_link_in_a_report_is_a_web_or_mail_address(self):
+        def never(*args, **options):
+            raise AssertionError("a browser was started for a report with a link that runs something")
+        text = self.report().read_text(encoding="utf-8")
+        page = self.root / "linked.html"
+        for href in ("javascript:alert(1)", "JaVaScRiPt:alert(1)", "java&#9;script:alert(1)",
+                     "&#32;javascript:alert(1)", "data:text/html,alert(1)", "vbscript:x",
+                     "file:///etc/passwd", "notes.html"):
+            with self.subTest(href=href):
+                page.write_text(text.replace("</h1>", f'</h1><p><a href="{href}">Read more</a></p>', 1),
+                                encoding="utf-8")
+                code, report = self.run_main(page, never, "--report")
+                self.assertEqual(code, 3, report)
+                self.assertIn("a link that is not a web address", report)
+        for href in ("https://example.com/survey", "http://example.com", "mailto:hello@example.com",
+                     "#scores"):
+            with self.subTest(href=href):
+                page.write_text(text.replace("</h1>", f'</h1><p><a href="{href}">Read more</a></p>', 1),
+                                encoding="utf-8")
+                code, report = self.run_main(page, self.one_page, "--report")
+                self.assertEqual(code, 0, report)
+
+    def test_a_slot_split_by_inline_markup_is_still_a_slot(self):
+        def never(*args, **options):
+            raise AssertionError("a browser was started for a report that still has a slot")
+        text = self.report().read_text(encoding="utf-8")
+        page = self.root / "split.html"
+        page.write_text(text.replace("</h1>", "</h1><p>{{NEXT_<strong>STEP</strong>}}</p>", 1),
+                        encoding="utf-8")
+        code, report = self.run_main(page, never, "--report")
+        self.assertEqual(code, 3, report)
+        self.assertIn("{{NEXT_STEP}}", report)
 
     def test_a_report_carries_the_templates_own_styles_and_nothing_else(self):
         def never(*args, **options):
@@ -4190,7 +4255,7 @@ class ClientReportTest(unittest.TestCase):
             with self.subTest(named=named):
                 self.assertNotEqual(changed, text)
                 page.write_text(changed, encoding="utf-8")
-                code, report = self.run_main(page, never, "--labels", "report")
+                code, report = self.run_main(page, never, "--report")
                 self.assertEqual(code, 3, report)
                 for needed in ("REJECTED", "differs from the shipped template", named,
                                "explainer-one-pager", "own file"):
@@ -4204,7 +4269,7 @@ class ClientReportTest(unittest.TestCase):
             pdf.write_bytes(self.PDF.replace(b"{n}", b"1"))
             return found[0]
         page.write_bytes((text.replace("\n", "\r\n") + "<!-- a note -->").encode("utf-8"))
-        code, report = self.run_main(page, render, "--labels", "report")
+        code, report = self.run_main(page, render, "--report")
         self.assertEqual(code, 0, report)
         for absent in ("<!--", "<script", "../adaptig-brand/"):
             self.assertNotIn(absent, seen["html"])
@@ -4347,7 +4412,7 @@ class ClientReportTest(unittest.TestCase):
     def test_the_report_reuses_the_one_pager_publisher_and_sends_nothing(self):
         skill = self.flat(self.SKILL)
         for needed in ("assets/report.html", "references/report-spine.md",
-                       "../explainer-one-pager/tools/publish.py", "--labels report",
+                       "../explainer-one-pager/tools/publish.py", "--report",
                        "`explainer-one-pager`", "`brand-voice`", "languages.md",
                        "trainer-details.md", "Drafts and files only", "Report text first"):
             with self.subTest(needed=needed):

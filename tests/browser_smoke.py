@@ -253,27 +253,27 @@ def run(draft, output):
     report = report_page(draft / "Client report.html", QUOTE_1="I learned to put [TODO] in a prompt",
                          QUOTE_2="We swapped the lorem ipsum dolor in our mock-ups for real copy",
                          QUOTE_3="I used AI to write a TODO list")
-    export("Example client results", report, ("--labels", "report"))
+    export("Example client results", report, ("--report",))
     assert PUB["page_count"](max(output.glob("Example-client-results-Report*.pdf"),
                                  key=lambda p: p.stat().st_mtime_ns)) == 1
 
     # A quote that was never filled in is still refused, before any browser runs.
     refused("Empty quote", report_page(draft / "Empty quote.html", QUOTE_1="TBD"),
-            ("--labels", "report"), "still carries TBD")
+            ("--report",), "still carries TBD")
     refused("Bracket quote", report_page(draft / "Bracket quote.html", QUOTE_2="[TODO]"),
-            ("--labels", "report"), "still carries TODO")
+            ("--report",), "still carries TODO")
     # A slot is refused inside a quote too, and a marked name that is only "TBD" names nobody.
     refused("Slot quote", report_page(draft / "Slot quote.html", QUOTE_1="My template says {{name}} and it fills in"),
-            ("--labels", "report"), "{{name}}")
+            ("--report",), "{{name}}")
     refused("TBD results", report_page(draft / "Marker client.html", CLIENT="<span data-confirmed-name>TBD</span>",
                                        TITLE="TBD — workshop results"),
-            ("--labels", "report"), "still carries TBD")
+            ("--report",), "still carries TBD")
     # The report keeps to its template as the deck does: a style of its own, here one that
     # would drop the quotes in print only, is refused before any browser runs.
     styled = report_page(draft / "Styled report.html")
     styled.write_text(styled.read_text(encoding="utf-8").replace(
         "</head>", "<style>@media print { .said { display: none } }</style></head>", 1), encoding="utf-8")
-    refused("Styled report", styled, ("--labels", "report"),
+    refused("Styled report", styled, ("--report",),
             ("differs from the shipped template", "a style element the template does not have"))
 
     # A result too long for its cell wraps and the page is refused. It is never held on
@@ -284,7 +284,7 @@ def run(draft, output):
     long_report.write_text(re.sub(
         r"\{\{(\w+)\}\}", lambda match: "en" if match[1] == "LANG" else "Check the facts",
         report_source.read_text(encoding="utf-8").replace("{{SCORE_ROWS}}", long_rows)), encoding="utf-8")
-    refused("Long report", long_report, ("--labels", "report"), "REJECTED")
+    refused("Long report", long_report, ("--report",), "REJECTED")
 
     slots = {
         "LANG": "en", "TITLE": "Check AI output", "KICKER": "From the workshop",
