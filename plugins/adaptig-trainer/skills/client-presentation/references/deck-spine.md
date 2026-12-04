@@ -62,10 +62,11 @@ A deck for a first meeting uses slides 1, 2, 4, 5 and 6.
 
 A slide that holds more than this is taller than one page and the publisher refuses the
 deck. Cut words or split the slide. Every cell and every long word wraps inside its
-slide. The publisher checks each slide on its own: a deck with a slide that is hidden,
-taller than one page, or with something wider than the slide or a footer that does not
-fit its strip is refused, and the page after the slides in the rejected file names each
-one. A slide the deck does not need is deleted, never hidden.
+slide. The publisher checks each slide on its own, as it is printed: a deck with a
+slide that is hidden or pushed off its page (on screen or only in print), with
+something hidden on it, taller than one page, or with something wider than the slide or
+a footer that does not fit its strip is refused, and the publisher's line names each one. A slide the deck does not
+need is deleted, never hidden.
 
 ## The line to say
 
@@ -78,7 +79,7 @@ the slide text, never on the slide and never in the file.
 |---|---|
 | Every slide | `{{LANG}}`, `{{TITLE}}` (the file's title), `{{FOOT}}` (the trainer's name and the client's name, the same on each slide) |
 | Title | `{{DECK_KIND}}`, `{{DECK_TITLE}}`, `{{DECK_ACCENT}}` (the last words of the title, in orange), `{{STANDFIRST}}`, `{{TRAINER_NAME}}`, `{{TRAINER_ROLE}}`, `{{CLIENT}}`, `{{DATE_LONG}}` |
-| What we heard | `{{HEARD_EYEBROW}}`, `{{HEARD_TITLE}}`, `{{HEARD_1}}` to `{{HEARD_3}}`, `{{HEARD_QUOTE}}` (keep its `data-quote` mark), `{{HEARD_QUOTE_WHO}}` |
+| What we heard | `{{HEARD_EYEBROW}}`, `{{HEARD_TITLE}}`, `{{HEARD_1}}` to `{{HEARD_3}}`, `{{HEARD_QUOTE}}` (keep its `data-quote` mark; the mark is for the quote alone), `{{HEARD_QUOTE_WHO}}` |
 | Outcomes | `{{OUTCOMES_EYEBROW}}`, `{{OUTCOMES_TITLE}}`, `{{OUTCOME_1}}` to `{{OUTCOME_4}}` |
 | How it runs | `{{PROGRAMME_EYEBROW}}`, `{{PROGRAMME_TITLE}}`, `{{COL_1}}` to `{{COL_3}}`, `{{PROGRAMME_ROWS}}` (one `<tr>` with three `<td>` for each row) |
 | Where this leads | `{{JOURNEY_EYEBROW}}`, `{{JOURNEY_TITLE}}`, `{{STAGE_1_WHEN}}`, `{{STAGE_1_NAME}}`, `{{STAGE_1_TEXT}}` and the same for stages 2 and 3, `{{JOURNEY_NOTE}}` |

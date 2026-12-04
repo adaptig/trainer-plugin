@@ -54,8 +54,12 @@ profile or in any other file.
 
 1. **Take out the columns that identify a person**: names, email addresses, phone
    numbers, staff numbers. They are not needed for a report. Before you take them out,
-   note how many different people the rows show and whether anyone appears more than
-   once. That is the number of distinct respondents, and the quote rule needs it.
+   look for an identifier that stays the same each time one person answers (a
+   participant ID, an email address, a login) and note, for each workshop, how many
+   different people it shows. That is the number of distinct respondents, and the quote
+   rule needs it. A response ID, a row number or a timestamp is not a person: a survey
+   tool gives a new one to every submission, so it shows how many forms came in and
+   nothing about who sent them.
 2. **Count the responses.** One row or one form is one response, not one person: a
    survey that can be answered twice gives two rows for one person. Count them yourself
    and compare with the total the export gives. When the two differ, say so and ask.
@@ -144,11 +148,17 @@ profile or in any other file.
   often tells the client more than an average does, so choose with care.
 - **Five distinct respondents, or no quotes.** A quote is used only from a workshop
   with at least five distinct respondents: five different people who answered. Five
-  responses are not enough: three people who each answer twice give six. The number of different people is known when
-  the results show it (each row carries an identifier and none repeats, noted before
-  the identifying columns were taken out) or when the trainer confirms one answer per
-  person. When it cannot be verified, or it is under five, use no quote from that
-  workshop and give the themes in your own words. The one exception: the trainer says
+  responses are not enough: three people who each answer twice give six. The number
+  of different people is known in two ways only: when the results carry an identifier
+  that stays the same each time one person answers (a participant ID, an email address
+  or a login; never a response ID, a row number or a timestamp) and it shows five or
+  more different people, noted before the identifying columns were taken out; or when
+  the trainer confirms one answer per person. An anonymous export gives every
+  submission its own response ID, so six submissions from three people look like six
+  respondents. With neither, use no quote from that workshop and give the themes in
+  your own words. Ask the trainer once whether each person could answer only once.
+  When it cannot be verified, or it is under five, the same holds: themes, no quote.
+  The one exception: the trainer says
   those participants agreed to be quoted. Count each workshop on its own, never the
   report's total: in a report on one workshop with three people and one with twelve,
   quote only from the twelve. When the results do not show which workshop a comment
@@ -194,14 +204,22 @@ Two things on the page are read differently, and only because they are marked:
 
 - **A quote.** Each quote in the template carries the mark `data-quote`. Keep it. The
   publisher reads what is inside as the participant's own words: a quote that holds
-  "TODO" or "draft" in a sentence is published as it was written, and only a quote that
-  was not filled in is refused. Never change a participant's words to get the page past
-  the check.
+  "TODO", "[TODO]", "lorem ipsum" or "draft" in a sentence is published as it was
+  written. A quote is refused only when the whole quote is a placeholder: a slot, "TBD",
+  "[TODO]", filler text, or a label such as "TODO: add a quote". Never change a
+  participant's words to get the page past the check. The mark is for one quote of one
+  or two sentences: on anything that holds more (a heading, a list, a whole section) it
+  is refused.
 - **The client's name.** Only when the name itself holds such a word (a company called
   "TBD Logistics"), and only when the trainer has confirmed that this is the name:
-  write it as `<span data-confirmed-name>TBD Logistics</span>` each time it stands on
-  the page. Ask the trainer first. Never set that mark to get a page through, and never
-  on anything but the client's name.
+  write it as `<span data-confirmed-name>TBD Logistics</span>`, and only where the name
+  stands in the text of the page. Ask the trainer first. Never set that mark to get a
+  page through, and never on anything but the client's name: on more than one short
+  name it is refused. The title of the file and the topic you give the publisher take
+  the plain name, "TBD Logistics", with no tag: a tag there is shown to the client
+  letter for letter, so the publisher refuses it. The plain name passes there only
+  because the page marks that same name. So does the text of an attribute such as
+  `alt`.
 
 Read [report-spine.md](references/report-spine.md) for the parts of the page, how much
 fits and the slots.
@@ -233,7 +251,7 @@ This skill adds only the report page, [assets/report.html](assets/report.html).
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF of exactly one A4 page. Look at it before you hand it over. |
-   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. |
+   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. When it names markup in the title or `--topic`, write the plain name there. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check the page: every score has its

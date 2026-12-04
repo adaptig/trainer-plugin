@@ -38,18 +38,22 @@ without hunting for a folder of assets — but it is still source, still ungated
 
 Every shape is GATED, and a page that fails its gate reaches nobody. A PDF that is not
 exactly one page, a social page whose headline ran past the type floor, and a deck
-whose slides are not each exactly one page (a hidden slide, a slide taller than its
-page, a slide with something wider than itself: the slide check finds each one by
-itself, see DECK_GUARD) are all REJECTED and kept beside the source HTML for inspection;
-the exit code is 3 and the user's folder is untouched. A page that still carries a
-template slot ({{HEADLINE}}) or review wording ("ready for your review", "draft
-material", "unconfirmed", "TBD", "TODO", "lorem ipsum") is REJECTED before any
-rendering: that belongs in the chat reply, never on the page. The words are refused
-wherever they stand in the page's own text, a title, a byline and a schedule cell
-included; nothing is guessed from the words around them. Two elements are read
-differently, and only when they are marked: a quotation (data-quote) is somebody's own
-words and is refused only when it was never filled in, and a client's name that the
-trainer has confirmed (data-confirmed-name) may hold such a word. See page_problems.
+whose slides are not each exactly one page (a slide hidden or pushed off its page, a
+slide taller than its page, a slide with something wider than itself: the slide check
+finds each one by itself, and it judges the deck as it is printed, see DECK_GUARD) are
+all REJECTED and kept beside the source HTML for inspection; the exit code is 3 and the
+user's folder is untouched. A page that still carries a template slot ({{HEADLINE}}) or
+review wording ("ready for your review", "draft material", "unconfirmed", "TBD",
+"TODO", "lorem ipsum") is REJECTED before any rendering: that belongs in the chat
+reply, never on the page. The words are refused wherever they stand in the page's own
+text, a title, a byline and a schedule cell included; nothing is guessed from the words
+around them. Two elements are read differently, and only when they are marked: a
+quotation (data-quote) is somebody's own words and is refused only when the whole of
+it is a placeholder, and a client's name that the trainer has confirmed
+(data-confirmed-name) may hold such a word. A mark covers that one quote or that one
+name, never what stands around it. The document title, text attributes such as alt,
+and --topic (it becomes the file name) are plain text: no mark works there, and markup
+written there is refused. See page_problems.
 
 Rendering fails fast. Each browser launch gets ATTEMPT_SECONDS and the whole run
 TOTAL_SECONDS; a browser that hangs is skipped, the next one found is tried, and when
@@ -92,39 +96,85 @@ DECK_SLIDES = (3, 8)
 # A deck is saved only when every slide is exactly one page, and that is decided slide by
 # slide, not by adding pages up: a total hides a slide that spilled onto a second page
 # beside a slide that was hidden. So the deck is printed with this check added to the
-# copy that goes to the browser, never to a file that is handed over. For each
-# <section class="slide"> it asks: is it shown, is its box exactly one page, and is
-# everything on it inside that box (the footer, a fixed strip, included)? It fails
-# closed. Until the script has run and found every slide in order, the copy carries
-# DECK_FAIL_PAGES more pages, which is more than a deck can have slides, so no missing
-# page elsewhere can bring the total back to the number of slides. The first of those
-# pages names each slide and what is wrong with it.
+# copy that goes to the browser, never to a file that is handed over.
+#
+# The check judges what is printed. A style can hide a slide in print only, or show it
+# on screen only, so a verdict made on the screen layout proves nothing about the page.
+# Chromium tells a page that it is switching to print (the "print" media query changes)
+# once the print styles are in force and the pages are laid out. The check runs there
+# and nowhere else. For each <section class="slide"> it asks, with the print styles
+# applied: is it shown (no display, visibility, opacity, filter, clip or mask on it or
+# on what holds it that blanks it), does it start its own page at the page's left edge,
+# is its box exactly one page, is everything on it shown too (a slide whose parts are
+# all hidden is a blank page), and is everything on it inside that box (the footer, a
+# fixed strip, included)?
+#
+# By then the browser has counted the pages, so the verdict cannot be a page more or
+# less. It travels in the PDF's title, which the browser reads after the check. The
+# copy's title is SLIDE_CHECK from the moment it loads; only a check that ran under
+# print and found nothing puts the deck's own title back, and a check that found
+# something leaves the reasons there. The publisher reads the title of the PDF
+# (slide_verdict) and saves the deck only when it is the deck's own again, letter for
+# letter. So it fails closed: a browser that never reports the switch to print, that
+# writes no title, or that writes some other title, saves no deck.
 DECK_PAGE = (1280, 720)
-DECK_FAIL_PAGES = DECK_SLIDES[1] + 2
+SLIDE_CHECK = "adaptig-slide-check:"
+SLIDE_CHECK_NOT_RUN = "not run"
 DECK_GUARD = """
-<style>
-body::after { content: "The slide check did not run, so this deck cannot be saved.";
-  display: block; box-sizing: border-box; break-before: page; page-break-before: always;
-  height: %(fail)dpx; padding: 40px; white-space: pre-line; font: 24px/1.4 sans-serif; }
-body[data-width="ok"]::after { content: none; display: none; }
-body[data-width="wide"]::after { content: attr(data-wide); }
-</style>
 <script>
 (function () {
-  var PAGE_W = %(width)d, PAGE_H = %(height)d;
+  var PAGE_W = %(width)d, PAGE_H = %(height)d, TOKEN = "%(token)s";
+  var media = window.matchMedia("print");
+  var title = document.title;
+  document.title = TOKEN + " %(not_run)s";  // refused until the check below says otherwise
+  function blanked(slide) {
+    // On the slide or on anything that holds it: what paints nothing, or cuts it away.
+    for (var part = slide; part && part.nodeType === 1; part = part.parentElement) {
+      var style = window.getComputedStyle(part);
+      if (style.display === "none" || style.visibility !== "visible" ||
+          parseFloat(style.opacity) < 1 ||
+          (style.filter && style.filter !== "none") ||
+          (style.clipPath && style.clipPath !== "none") ||
+          (style.clip && style.clip !== "auto") ||
+          (style.maskImage && style.maskImage !== "none") ||
+          (style.webkitMaskImage && style.webkitMaskImage !== "none") ||
+          (style.contentVisibility && style.contentVisibility !== "visible")) return true;
+    }
+    return false;
+  }
+  function written(part) {
+    // Does the element hold text of its own, not only other elements?
+    for (var node = part.firstChild; node; node = node.nextSibling) {
+      if (node.nodeType === 3 && /\\S/.test(node.nodeValue)) return true;
+    }
+    return false;
+  }
   function check() {
-    var bad = [];
+    if (!media.matches) return;  // only the print layout counts; until then, refused
+    var bad = [], wide = false;
+    // Something wider than the page makes the browser shrink every page to fit, so the
+    // pages are no longer PAGE_H high and a slide's place cannot be read off its top.
+    var shrunk = document.documentElement.scrollWidth > PAGE_W + 1;
+    var next = 0;  // where the next slide has to start: the top of the page after the last
     var slides = document.querySelectorAll("section.slide");
     for (var i = 0; i < slides.length; i++) {
       var name = "Slide " + (i + 1);
-      var style = window.getComputedStyle(slides[i]);
       var box = slides[i].getBoundingClientRect();
-      if (style.display === "none" || style.visibility !== "visible" ||
-          parseFloat(style.opacity) === 0 || (!box.width && !box.height)) {
+      if (blanked(slides[i]) || (!box.width && !box.height)) {
         bad.push(name + " is hidden: delete a slide the deck does not need.");
+        if (box.width || box.height) next = null;
         continue;
       }
-      if (box.height > PAGE_H + 1) {
+      var top = box.top + window.scrollY, left = box.left + window.scrollX;
+      var edge = Math.round(top / PAGE_H) * PAGE_H;
+      var placed = Math.abs(left) <= 1 &&
+                   Math.abs(top - (next === null ? edge : next)) <= 1;
+      next = placed ? Math.ceil((top + box.height - 1) / PAGE_H) * PAGE_H : null;
+      if (!shrunk && !placed) {
+        bad.push(name + " is not in its place: a style pushes it off its page, or something stands before it.");
+        continue;
+      }
+      if (box.height > PAGE_H + 1 || slides[i].getClientRects().length > 1) {
         bad.push(name + " holds too much: it is taller than one page.");
         continue;
       }
@@ -136,34 +186,39 @@ body[data-width="wide"]::after { content: attr(data-wide); }
       for (var j = 0; j < parts.length; j++) {
         var part = parts[j];
         if (part.closest(".art")) continue;  // the shape is cropped at the edge on purpose
+        if (/^(style|script|template|br|wbr)$/i.test(part.tagName) ||
+            (part.namespaceURI !== "http://www.w3.org/1999/xhtml" && !/^svg$/i.test(part.tagName))) continue;
         var rect = part.getBoundingClientRect();
+        var look = window.getComputedStyle(part);
+        if (look.display === "none" || look.visibility !== "visible" || parseFloat(look.opacity) === 0 ||
+            (look.contentVisibility && look.contentVisibility !== "visible") ||
+            (!rect.width && !rect.height && written(part))) {
+          bad.push(name + " has something hidden on it: delete what the slide does not need.");
+          break;
+        }
         if (!rect.width && !rect.height) continue;
         var outside = rect.right > box.right + 1 || rect.left < box.left - 1 ||
-                      rect.bottom > box.bottom + 1;
+                      rect.bottom > box.bottom + 1 || rect.top < box.top - 1;
         var spills = part.clientWidth > 0 && part.scrollWidth > part.clientWidth + 1;
         var overfull = part.classList.contains("foot") &&
                        part.scrollHeight > part.clientHeight + 1;
         if (outside || spills || overfull) {
           bad.push(name + ": something is wider than the slide, or the footer holds too much.");
+          wide = true;
           break;
         }
       }
     }
-    if (bad.length) {
-      document.body.setAttribute("data-wide", bad.join("\\n"));
-      document.body.setAttribute("data-width", "wide");
-    } else {
-      document.body.setAttribute("data-width", "ok");
-    }
+    if (shrunk && !wide) bad.push("Something is wider than the page, so every slide is shrunk to fit.");
+    document.title = bad.length ? TOKEN + " " + bad.join(" ") : title;
   }
-  window.addEventListener("load", function () {
-    check();  // a verdict before the print, then again once the fonts are in
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(check);
-  });
+  if (media.addEventListener) media.addEventListener("change", check);
+  else if (media.addListener) media.addListener(check);
 })();
 </script>
-""" % {"fail": DECK_FAIL_PAGES * DECK_PAGE[1], "width": DECK_PAGE[0], "height": DECK_PAGE[1]}
-# Long enough for the embedded fonts to load and the check to measure again.
+""" % {"width": DECK_PAGE[0], "height": DECK_PAGE[1], "token": SLIDE_CHECK,
+       "not_run": SLIDE_CHECK_NOT_RUN}
+# Long enough for the embedded fonts to load before the browser prints.
 DECK_SETTLE = "--virtual-time-budget=3000"
 
 WINDOWS_DOWNLOADS_GUID = "{374DE290-123F-4565-9164-39C4925E467B}"
@@ -224,27 +279,50 @@ _STATUS_WORD = re.compile(_STATUS, re.IGNORECASE)
 
 # Two elements are read differently, and only when the page marks them.
 #   data-quote            somebody's own words, as the template marks them. A participant
-#                         writes "I used AI for my TODO list", and a quote is never
-#                         reworded for this check. It is refused only when it was never
-#                         filled in: see _QUOTE_EMPTY.
+#                         writes "I used AI for my TODO list" or "I put [TODO] in a
+#                         prompt", and a quote is never reworded for this check. It is
+#                         refused only when the whole of it is a placeholder: see
+#                         _quote_problems.
 #   data-confirmed-name   the client's name, set by the skill only when the trainer has
 #                         confirmed a name that holds such a word ("TBD Logistics").
+# A mark covers one quote or one name: text with inline tags only, and no longer than a
+# quote (one or two sentences) or a name is. On a slide, a table cell with a list in it
+# or the body, the mark is refused, so it can never wave through what stands around it.
 QUOTE_MARK = "data-quote"
 NAME_MARK = "data-confirmed-name"
 NAME_LENGTH = 60
+QUOTE_LENGTH = 400
 _WORD = r"(?:TBD|TODO)"
 _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|find|decide|remove|fix)"
-# A marker that is not part of a longer sentence somebody said: the marker and nothing
-# else, a marker as a label ("TODO: add a quote", "[TBD]"), an order to whoever fills the
-# page in ("TODO add a quote"), or filler text. Each pattern has one group: the marker.
-_QUOTE_EMPTY = [re.compile(pattern, re.IGNORECASE) for pattern in (
-    rf"^\W*({_WORD})\W*$",
-    rf"^\W*({_WORD})\s*[:：]",
-    rf"[\[(（【]\s*({_WORD})\s*(?:[:：][^\])）】]*)?[\])）】]",
-    rf"^\W*(TODO)\s+{_ORDER}\b",
-    r"^\W*(lorem ipsum)\W*$",
-    r"(lorem ipsum) dolor",
-)]
+# A whole quote that is a label for whoever fills the page in: "TODO: add a quote",
+# "[TBD: quote from the room]", "TODO add a quote here". One group: the marker.
+_LABEL = re.compile(rf"^\W*({_WORD})\s*(?:[:：]|\s{_ORDER}\b)", re.IGNORECASE)
+# The words of the filler passage. A quote made of nothing else is filler; a sentence
+# that mentions "lorem ipsum" is somebody's words.
+_FILLER = frozenset(
+    "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor "
+    "incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud "
+    "exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in "
+    "reprehenderit voluptate velit esse cillum eu fugiat nulla pariatur excepteur sint "
+    "occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est "
+    "laborum".split())
+# A note where a name should be: a label, a marker in brackets, filler text.
+_NAME_NOTE = re.compile(rf"^\W*({_WORD})\s*(?:[:：]|\s{_ORDER}\b)|[\[(（【]\s*({_WORD})\b|"
+                        r"^\W*(lorem ipsum)\W*$|(lorem ipsum) dolor", re.IGNORECASE)
+_INLINE = ("a|abbr|b|bdi|bdo|br|cite|code|dfn|em|i|kbd|mark|q|s|small|span|strong|sub|sup|"
+           "u|var|wbr")
+_NOT_INLINE = re.compile(rf"</?(?!(?:{_INLINE})\b)[a-zA-Z][^>]*>")
+# Plain-text places. The browser shows what is written there letter for letter, a tag
+# included, so no mark works there and markup is refused. A confirmed name may stand
+# there as plain text, and only when the body marks that exact name.
+_TITLE = re.compile(r"<title\b[^>]*>(.*?)</title\s*>", re.IGNORECASE | re.DOTALL)
+TEXT_ATTRIBUTES = ("alt", "title", "aria-label", "aria-description", "aria-roledescription",
+                   "aria-valuetext", "placeholder", "label", "summary", "value", "srcdoc")
+_MARKUP = re.compile(r"</?[a-zA-Z][^<>]*>")
+# Text a style writes onto the page: the strings of a `content` declaration.
+_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+_CSS_CONTENT = re.compile(r"\bcontent\s*:([^;}]*)", re.IGNORECASE)
+_CSS_STRING = re.compile(r""""((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'""", re.DOTALL)
 _OPEN_TAG = re.compile(r"""<(\w+)((?:\s+[\w:.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*/?>""")
 _ATTRIBUTE = re.compile(r"""([\w:.-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?""")
 _BLOCK_TAG = re.compile(r"</?(?:address|article|div|h[1-6]|li|p|td|th|dt|dd|section|br)\b[^>]*>",
@@ -402,59 +480,125 @@ def _lines(markup: str) -> list[str]:
     return [html_parser.unescape(_TAG.sub("", block)) for block in _BLOCK_TAG.split(markup)]
 
 
-def _markers(line: str, patterns: list[re.Pattern]) -> list[str]:
-    return [m.group(1) for pattern in patterns for m in pattern.finditer(line)]
+def _text(markup: str) -> str:
+    """The visible text of some markup on one line."""
+    return " ".join(html_parser.unescape(_TAG.sub("", markup)).split())
 
 
-def _only_wording(line: str) -> list[str]:
-    """Review wording that is all a line holds: a quotation that is only "Draft material"."""
-    wording = [m.group(0).strip() for pattern in (_PHRASE, _STATUS_WORD)
-               for m in pattern.finditer(line)]
-    rest = _STATUS_WORD.sub("", _PHRASE.sub("", line))
-    return wording if wording and not re.search(r"\w", rest) else []
+_PLACEHOLDERS = (_SLOT, _REVIEW_WORDING, _STATUS_WORD)
 
 
-def page_problems(html: Path) -> list[str]:
-    """Template slots, review wording or placeholders left in the page's visible text.
+def _quote_problems(inner: str) -> list[str]:
+    """What is wrong with one marked quotation; nothing, for somebody's own words.
 
-    A slot is refused wherever it is. In the page's own text, review wording and the
-    marker words are refused wherever they stand (_REVIEW_WORDING): a title, a byline
-    and a schedule cell included. Two marked elements are read differently:
+    One rule. The quote is refused only when the whole of it, spaces, quotation marks
+    and punctuation aside, is a placeholder: a slot, a marker word, review wording,
+    filler text, or a label such as "TODO: add a quote". A marker inside a longer
+    sentence stays, in brackets or not: "I learned to put [TODO] in a prompt".
 
-    - a quotation (QUOTE_MARK) is somebody's own words. A marker word inside a longer
-      sentence stays. The quote is refused when it was never filled in: a slot, a
-      marker and nothing else, a marker as a label or an order, filler text, or review
-      wording and nothing else.
-    - a confirmed client name (NAME_MARK) may hold a marker word. It is one short name,
-      the same wherever it stands, and never a label, a note or a sentence.
+    The mark is refused on anything that holds more than a quote (see QUOTE_MARK).
     """
+    whole = _text(inner.replace("<br", " <br"))
+    if _NOT_INLINE.search(inner) or len(whole) > QUOTE_LENGTH:
+        return [f"{QUOTE_MARK} on more than a quote"]
+    placeholders = [m.group(0).strip() for pattern in _PLACEHOLDERS for m in pattern.finditer(whole)]
+    rest = whole
+    for pattern in _PLACEHOLDERS:
+        rest = pattern.sub(" ", rest)
+    if placeholders and not re.search(r"\w", rest):
+        return placeholders
+    words = [word.lower() for word in re.findall(r"[^\W\d_]+", whole)]
+    filler = re.search(r"lorem ipsum", whole, re.IGNORECASE)
+    if filler and all(word in _FILLER for word in words):
+        return [filler.group(0)]
+    label = _LABEL.match(whole)
+    return [label.group(1)] if label else []
+
+
+def plain_text_problems(raw: str, names: Sequence[str], where: str) -> list[str]:
+    """What a plain-text place still carries: the title, a text attribute, --topic.
+
+    Nothing is exempt there but a confirmed client name, written as plain text and
+    marked in the body (`names`). Markup is refused: it would be shown as it is written.
+    """
+    shown = " ".join(html_parser.unescape(raw).split())
+    found = [m.group(0) for m in _SLOT.finditer(shown)]
+    if _MARKUP.search(raw) or _MARKUP.search(shown):
+        found.append(f"markup in {where}")
+    for name in sorted(set(names), key=len, reverse=True):
+        shown = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", shown)
+    found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(shown))
+    found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(shown))
+    return found
+
+
+def _scan(html: Path) -> tuple[list[str], list[str]]:
+    """What a page still carries, and the client names its body marks as confirmed."""
     try:
         text = html.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return []
+        return [], []
     text = _COMMENT.sub(" ", text)
-    found = [m.group(0) for m in _SLOT.finditer(text)]
+    # Scripts and styles are not text, but a slot left in one is still a slot, and what
+    # a style writes onto the page with `content` is read like any other plain text.
+    found, places = [], []
+    for part in _NON_TEXT.finditer(text):
+        found.extend(slot.group(0) for slot in _SLOT.finditer(part.group(0)))
+        if part.group(1).lower() == "style":
+            for written in _CSS_CONTENT.finditer(_CSS_COMMENT.sub(" ", part.group(0))):
+                places.extend(("a style's content", string.group(1) or string.group(2) or "")
+                              for string in _CSS_STRING.finditer(written.group(1)))
     visible = _NON_TEXT.sub(" ", text)
+    places.extend(("the title", title.group(1)) for title in _TITLE.finditer(visible))
+    visible = _TITLE.sub(" ", visible)
+    for tag in _OPEN_TAG.finditer(visible):
+        attributes = _attributes(tag)
+        places.extend((key, attributes[key]) for key in TEXT_ATTRIBUTES if attributes.get(key))
+        if tag.group(1).lower() == "meta" and attributes.get("content"):
+            places.append(("content", attributes["content"]))
     names: list[str] = []
     quotes: list[str] = []
     visible = _lift(_lift(visible, NAME_MARK, names), QUOTE_MARK, quotes)
+    # The page's own text: strict. A slot in a tag's attribute is found here too.
+    found.extend(m.group(0) for m in _SLOT.finditer(visible))
     for line in _lines(visible):
         found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))
     for quote in quotes:
-        for line in _lines(quote):
-            found.extend(_markers(line, _QUOTE_EMPTY))
-            found.extend(_only_wording(line))
-    plain = [" ".join(html_parser.unescape(_TAG.sub("", name)).split()) for name in names]
+        found.extend(_quote_problems(quote))
+    plain = [_text(name) for name in names]
     for name, written in zip(names, plain):
+        found.extend(m.group(0) for m in _SLOT.finditer(name))
         found.extend(m.group(0).strip() for m in _PHRASE.finditer(written))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(written))
-        found.extend(_markers(written, _QUOTE_EMPTY[1:]))
-        if _BLOCK_TAG.search(name) or len(written) > NAME_LENGTH or re.search(r"[:：]", written):
+        note = _NAME_NOTE.search(written)
+        if note:
+            found.append(next(group for group in note.groups() if group))
+        if _NOT_INLINE.search(name) or len(written) > NAME_LENGTH or re.search(r"[:：]", written):
             found.append(f"{NAME_MARK} on more than a name")
     if len({written.casefold() for written in plain}) > 1:
         found.append(f"{NAME_MARK} on more than one name")
-    return sorted(set(found))
+    for where, raw in places:
+        found.extend(plain_text_problems(raw, plain, where))
+    return sorted(set(found)), plain
+
+
+def page_problems(html: Path) -> list[str]:
+    """Template slots, review wording or placeholders left in the page.
+
+    In the page's own text a slot, review wording and the marker words are refused
+    wherever they stand (_REVIEW_WORDING): a title, a byline and a schedule cell
+    included. Two marked elements in the body are read differently:
+
+    - a quotation (QUOTE_MARK) is somebody's own words. It is refused only when the
+      whole of it is a placeholder (_quote_problems).
+    - a confirmed client name (NAME_MARK) may hold a marker word. It is one short name,
+      the same wherever it stands, and never a label, a note or a sentence.
+
+    A mark covers that one quote or name and nothing around it. The document title and
+    text attributes are plain text (plain_text_problems): no mark works there.
+    """
+    return _scan(html)[0]
 
 
 _SECTION = re.compile(r"<section\b[^>]*>", re.IGNORECASE)
@@ -478,6 +622,101 @@ def hidden_slides(html: Path) -> list[int]:
         if "hidden" in attributes or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", style):
             hidden.append(number)
     return hidden
+
+
+def deck_problems(html: Path) -> list[str]:
+    """What stops a deck before any browser runs: each a reason and what to do about it.
+
+    - a slide the source itself hides (hidden_slides);
+    - a script, or an attribute that runs one. A deck is plain HTML and CSS, and the
+      slide check has to be the last thing that touches a slide before it is printed;
+    - no title. The PDF's title is the deck's, and the slide check's verdict is read
+      from it (see DECK_GUARD).
+    """
+    text = _COMMENT.sub(" ", html.read_text(encoding="utf-8", errors="replace"))
+    found = []
+    hidden = hidden_slides(html)
+    if hidden:
+        which = ", ".join(f"slide {number}" for number in hidden)
+        found.append(f"{which} is hidden — delete a slide the deck does not need, never hide it")
+    handlers = any(name.startswith("on") and len(name) > 2
+                   for tag in _OPEN_TAG.finditer(text) for name in _attributes(tag))
+    if re.search(r"<script\b", text, re.IGNORECASE) or handlers:
+        found.append("the deck carries a script — a deck is plain HTML and CSS: take the "
+                     "script and any on… attribute out")
+    if not own_title(html):
+        found.append("the deck has no title — give it one in <title>: it becomes the title "
+                     "of the PDF")
+    return found
+
+
+def _one_line(text: str) -> str:
+    """Leading and trailing space off and each run of it one space, as a browser reads a title."""
+    return re.sub(r"[ \t\n\f\r]+", " ", text).strip(" ")
+
+
+def own_title(html: Path) -> str:
+    """The title a browser gives the page: the text of its <title>, on one line."""
+    text = _NON_TEXT.sub(" ", _COMMENT.sub(" ", html.read_text(encoding="utf-8", errors="replace")))
+    title = _TITLE.search(text)
+    return _one_line(html_parser.unescape(title.group(1))) if title else ""
+
+
+_PDF_INFO = re.compile(rb"/Info\s+(\d+)\s+(\d+)\s+R")
+_PDF_TITLE = re.compile(rb"/Title\s*(\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>)", re.DOTALL)
+_PDF_ESCAPE = re.compile(rb"\\([0-7]{1,3}|\r\n|.)", re.DOTALL)
+_PDF_ESCAPES = {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"\b", b"f": b"\f"}
+
+
+def pdf_title(pdf: Path) -> str | None:
+    """The title in a PDF's document information, or None when it cannot be read."""
+    data = pdf.read_bytes()
+    info = _PDF_INFO.search(data)
+    if info is None:
+        return None
+    start = re.search(rb"(?<!\d)%d\s+%d\s+obj\b" % (int(info.group(1)), int(info.group(2))), data)
+    if start is None:
+        return None
+    end = data.find(b"endobj", start.end())
+    title = _PDF_TITLE.search(data, start.end(), end if end > 0 else len(data))
+    if title is None:
+        return None
+    raw = title.group(1)
+    if raw.startswith(b"<"):
+        digits = re.sub(rb"\s", b"", raw[1:-1])
+        value = bytes.fromhex((digits + b"0" * (len(digits) % 2)).decode("ascii"))
+    else:
+        def plain(escape: re.Match) -> bytes:
+            code = escape.group(1)
+            if code[:1].isdigit():
+                return bytes([int(code, 8) & 0xFF])
+            return b"" if code in (b"\n", b"\r", b"\r\n") else _PDF_ESCAPES.get(code, code)
+        value = _PDF_ESCAPE.sub(plain, raw[1:-1])
+    if value.startswith(b"\xfe\xff"):
+        return value[2:].decode("utf-16-be", errors="replace")
+    return value.decode("latin-1")
+
+
+def slide_verdict(pdf: Path, own: str) -> list[str]:
+    """Why the slide check refuses a printed deck; an empty list when it passed.
+
+    The verdict is the PDF's title (see DECK_GUARD): the deck's own title, `own`, when
+    every slide was found in order under the print styles, SLIDE_CHECK and the reasons
+    when not. No title, the title the copy was loaded with, or any other title means
+    the check cannot be shown to have run, and that refuses the deck too.
+    """
+    title = pdf_title(pdf)
+    if title is None:
+        return ["The PDF carries no title, so the slide check cannot be read from it."]
+    title = _one_line(title)
+    if title.startswith(SLIDE_CHECK):
+        said = title[len(SLIDE_CHECK):].strip()
+        if not said or said == SLIDE_CHECK_NOT_RUN:
+            return ["The slide check did not run under the print styles in this browser."]
+        return [said]
+    if title != own:
+        return ["The PDF's title is not the deck's own, so the slide check cannot be read from it."]
+    return []
 
 
 def slide_count(html: Path) -> int:
@@ -1144,14 +1383,30 @@ def main() -> int:
               file=sys.stderr)
         return 1
 
-    problems = {html: page_problems(Path(html)) for html in args.html}
-    if any(problems.values()):
-        for html, found in problems.items():
+    scans = {html: _scan(Path(html)) for html in args.html}
+    if any(found for found, _ in scans.values()):
+        for html, (found, _) in scans.items():
             if found:
+                marks = (f"; {QUOTE_MARK} is for one quote (its words and nothing else, at most "
+                         f"{QUOTE_LENGTH} characters) and {NAME_MARK} for one short name"
+                         if any(" on more than " in problem for problem in found) else "")
+                plain = ("; the title and text such as alt are plain text, with no mark and no "
+                         "tag in them" if any(problem.startswith("markup in ") for problem in found)
+                         else "")
                 print(f"REJECTED {html}  (still carries {', '.join(found)} — fill or remove "
                       f"every slot, and keep review status and gaps for the chat reply; "
-                      f"reword a line of your own that holds TBD, TODO or lorem ipsum; "
-                      f"nothing was delivered)")
+                      f"reword a line of your own that holds TBD, TODO or lorem ipsum"
+                      f"{marks}{plain}; nothing was delivered)")
+        return 3
+
+    # The topic becomes the file name the client sees: plain text, like the title.
+    in_topic = plain_text_problems(args.topic, [name for _, names in scans.values() for name in names],
+                                   "--topic")
+    if in_topic:
+        print(f"REJECTED --topic {args.topic!r}  (the file name would carry "
+              f"{', '.join(sorted(set(in_topic)))} — the topic is plain text: no slot, no tag, "
+              f"and TBD, TODO or lorem ipsum only as the client name the page marks as "
+              f"confirmed; nothing was delivered)")
         return 3
 
     slides = slide_count(Path(args.html[0])) if args.deck else 0
@@ -1162,11 +1417,9 @@ def main() -> int:
         return 3
 
     if args.deck:
-        hidden = hidden_slides(Path(args.html[0]))
-        if hidden:
-            which = ", ".join(f"slide {number}" for number in hidden)
-            print(f"REJECTED {args.html[0]}  ({which} is hidden — delete a slide the deck "
-                  f"does not need, never hide it; nothing was delivered)")
+        stopped = deck_problems(Path(args.html[0]))
+        if stopped:
+            print(f"REJECTED {args.html[0]}  ({'; '.join(stopped)}; nothing was delivered)")
             return 3
 
     sources = [Path(path) for path in args.html]
@@ -1208,8 +1461,8 @@ def main() -> int:
     # Render to a scratch file and GATE on the page count before anything reaches the
     # user's folder. A two-page "one-pager" must never land in Downloads, and the agent
     # must never have to delete a failed attempt out of the user's own files. A deck is
-    # gated on one page for each slide, with the verdict made slide by slide in the
-    # browser (DECK_GUARD): a failed slide adds more pages than a deck has slides.
+    # gated twice: on the verdict the slide check made under print, slide by slide
+    # (DECK_GUARD, slide_verdict), and on one page for each slide.
     expected = slides if args.deck else 1
     bad = 0
     deadline = time.monotonic() + TOTAL_SECONDS
@@ -1229,20 +1482,22 @@ def main() -> int:
                     failed = str(error)
                 if failed is None:
                     pages = page_count(tmp_pdf)
-                    if pages != expected:
+                    refused = slide_verdict(tmp_pdf, own_title(Path(html))) if args.deck else []
+                    if pages != expected or refused:
                         bad += 1
                         source = Path(html).resolve()
                         kept = target_path(source.parent, source.stem, label, stamp,
                                            suffix=".rejected.pdf")
                         shutil.copy2(tmp_pdf, kept)
                         if args.deck:
-                            print(f"REJECTED {kept}  ({pages}pp for {slides} slides — every "
-                                  f"slide must be exactly one page: a slide is hidden, holds "
-                                  f"too much (it is taller than one page), or has something "
-                                  f"on it wider than the slide; the page after the slides in "
-                                  f"this file names each one; nothing was delivered; delete "
-                                  f"a hidden slide, cut or shorten what is on a full one, do "
-                                  f"not shrink the type, then run again)")
+                            said = " ".join(refused) or f"{pages}pp for {slides} slides."
+                            print(f"REJECTED {kept}  ({said} Every slide must be exactly one "
+                                  f"page as it is printed: no slide is hidden or pushed off "
+                                  f"its page, on screen or only in print; none holds too "
+                                  f"much (it is taller than one page); nothing on a slide is "
+                                  f"wider than the slide. Nothing was delivered. Delete a "
+                                  f"slide the deck does not need, cut or shorten what is on a "
+                                  f"full one, do not shrink the type, then run again)")
                         else:
                             print(f"REJECTED {kept}  ({pages}pp, expected 1 — nothing was "
                                   f"delivered; cut content, do not shrink the type, then run again)")

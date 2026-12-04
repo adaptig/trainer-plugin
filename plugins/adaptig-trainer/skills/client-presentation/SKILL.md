@@ -98,13 +98,20 @@ where it comes from.
   text: a title, a byline, a schedule cell, a footer. When a line of your own needs
   such a word, reword it ("task list", "not set yet"). Two things are read differently,
   and only because they are marked. The client's own words in the quote box keep the
-  template's `data-quote` mark: a word such as "TODO" inside their sentence stays.
-  Never change the client's own words in the quote to get the file through. The
+  template's `data-quote` mark: a word such as "TODO" or "[TODO]" inside their sentence
+  stays, and the quote is refused only when the whole quote is a placeholder ("TBD",
+  "[TODO]", "TODO: add a quote", filler text). Never change the client's own words in
+  the quote to get the file through. The mark is for that one quote of one or two
+  sentences: on a slide, a list or anything else that holds more it is refused. The
   client's name, when the name itself holds such a word (a company called "TBD
-  Logistics"), is written as `<span data-confirmed-name>TBD Logistics</span>` each time
-  it stands in the file, and only when the trainer has confirmed that this is the name:
-  ask first. Never set that mark to get a file through, and never on anything but the
-  client's name.
+  Logistics"), is written as `<span data-confirmed-name>TBD Logistics</span>`, only
+  where the name stands in the text of a slide, and only when the trainer has confirmed
+  that this is the name: ask first. Never set that mark to get a file through, and
+  never on anything but the client's name. The title of the file and the topic you give
+  the publisher take the plain name, "TBD Logistics", with no tag: a tag there is shown
+  to the client letter for letter, so the publisher refuses it. The plain name passes
+  there only because a slide marks that same name. So does the text of an attribute
+  such as `alt`.
 - **A question for the client is different.** In a deck for a first meeting, what the
   trainer does not know yet goes on the slide as a discovery question the client reads
   and answers in the meeting ("Who would take part?"), as
@@ -127,7 +134,11 @@ shapes of its own.
 1. **Copy** `assets/deck.html` into a scratch folder outside the plugin.
 2. **Fill it.** Keep the slides this deck needs, fill every slot and delete what is left
    over, unused list rows included. Delete a slide the deck does not need; never hide it.
-   A hidden slide is refused. Put the client document's language tag in `{{LANG}}`
+   A hidden slide is refused, and so is one that a style hides, fades, empties or moves
+   off its page in print only: the publisher checks the deck as it is printed, and
+   nothing on a slide may be hidden either. No script and no
+   `on…` attribute in the file: a deck is plain HTML and CSS. Keep the `<title>`: it
+   becomes the title of the PDF. Put the client document's language tag in `{{LANG}}`
    (`en`, `zh-Hant-HK`…). Leave the `../adaptig-brand/...` links as they are: the
    publisher resolves them.
 3. **Render it** with the publisher:
@@ -145,7 +156,7 @@ shapes of its own.
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF with exactly one 16:9 page for each slide. Look at every slide before you hand it over. |
-   | `REJECTED` | Nothing was delivered. Every slide must be exactly one page, and each slide is checked on its own: a slide was hidden, held too much and was taller than one page, or had something wider than the slide or a footer that was too long. The page after the slides in the rejected file names each one. Or a slot or review wording was left in, or the deck is not three to eight slides. Delete a hidden slide, cut words or slides, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. |
+   | `REJECTED` | Nothing was delivered. Every slide must be exactly one page, and each slide is checked on its own, as it is printed: a slide was hidden or pushed off its page (on screen or only in print), had something hidden on it, held too much and was taller than one page, or had something wider than the slide or a footer that was too long. The line names each slide. Or a slot or review wording was left in, the deck is not three to eight slides, or it carries a script or has no title. Delete a hidden slide, cut words or slides, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. When it names markup in the title or `--topic`, write the plain name there. When it says the slide check did not run, the browser on this machine cannot check a deck: say so, and hand over the slide text. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check every slide: no clipped or

@@ -81,8 +81,8 @@ Keep it short enough to read on a phone: up to about 150 words.
   report gives it, with its number of answers. No participant is named or singled out by what they answered, and
   "the people clearly ahead" come from what the trainer saw in the room, not from who
   wrote which answer. A comment is quoted only under the report's three rules:
-  no name; at least five distinct respondents in the workshop it came from, verified
-  from the results or confirmed by the trainer, unless those participants agreed to be
+  no name; at least five distinct respondents in the workshop it came from,
+  shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless those participants agreed to be
   quoted; and nothing in its own words that would let the client work out who wrote it.
   Otherwise give the theme in your own words. A client's
   results go to that client only: one client's score or comment never goes to another

@@ -23,7 +23,7 @@ skill reads this page. It holds no prices, no client names and no real results.
   box or a row without one is deleted.
 - Part 6 is left out when the survey asked nothing about it. Part 5 is left out with no
   usable comment. It holds a quote only from a workshop in which at least five distinct
-  respondents answered, verified from the results or confirmed by the trainer, unless
+  respondents answered, shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless
   the trainer says those participants agreed to be quoted. A comment whose own words
   would let the client work out who wrote it is left out and its theme summarised.
 - The page says nothing about a price, a fee or a contract.
@@ -57,7 +57,8 @@ Cut rows, quotes or words. Give what was cut in the chat.
   question asked the same way in each. It is made from all the answers together.
 - The rule of five distinct respondents for quotes is applied to each workshop on its
   own, not to the total. A workshop with under five, or one where the number of
-  different people cannot be verified, gives no quote, unless the trainer says its
+  different people cannot be verified (a response ID, a row number or a timestamp does
+  not show it), gives no quote, unless the trainer says its
   participants agreed to be quoted. Taking its label off does not make its quote safe:
   the client may still know who wrote it. When the results do not show which workshop
   a comment came from and one workshop is under five or cannot be verified, leave the
@@ -101,7 +102,7 @@ For the trainer, in the chat only. Never in the report or in any file.
 | Responses | `{{RESPONSES}}` (the number), `{{RESPONSES_LABEL}}` ("responses"; "people answered" only when the trainer confirms one answer per person, and for several workshops also that nobody is counted twice), `{{RESPONSE_RATE}}` ("14 of 16 participants (88%)" for one workshop, only when the trainer gave the participants and confirmed one answer per person, and never over 100%; for several, the number for each workshop and each one's own rate; delete the line when there is nothing to say) |
 | Two scores at the top | `{{SCORE_1}}`, `{{SCORE_1_LABEL}}` (the question), `{{SCORE_1_N}}` (the number of answers), and the same for `SCORE_2` |
 | Scores | `{{SCORES_TITLE}}`, `{{COL_1}}` to `{{COL_3}}` ("Question", "Result", "Answers"), `{{SCORE_ROWS}}` (one `<tr>` for each row: the question, `<td class="result">` with the result, `<td class="answers">` with the number of answers) |
-| What participants said | `{{QUOTES_TITLE}}`, `{{QUOTE_1}}` to `{{QUOTE_3}}` (keep the `data-quote` mark on each quote) |
+| What participants said | `{{QUOTES_TITLE}}`, `{{QUOTE_1}}` to `{{QUOTE_3}}` (keep the `data-quote` mark on each quote; the mark is for the quote alone) |
 | What they will do next | `{{NEXT_TITLE}}`, `{{NEXT_1}}` to `{{NEXT_3}}` |
 | Recommendation | `{{RECOMMENDATION_TITLE}}`, `{{RECOMMENDATION}}` |
 | About these results | `{{ABOUT_RESULTS}}` |

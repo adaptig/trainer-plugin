@@ -53,12 +53,14 @@ def run(draft, output):
 
     deck_source = PUBLISHER.parents[2] / "client-presentation/assets/deck.html"
 
-    def deck(path, text, rows=None, foot=None, words=None):
+    def deck(path, text, rows=None, foot=None, words=None, style=None):
         source = deck_source.read_text(encoding="utf-8")
         if rows is not None:
             source = source.replace("{{PROGRAMME_ROWS}}", rows)
         if foot is not None:
             source = source.replace("{{FOOT}}", foot)
+        if style is not None:
+            source = source.replace("</head>", f"<style>{style}</style></head>", 1)
         words = dict(words or {}, LANG="en")
         source = re.sub(r"\{\{(\w+)\}\}", lambda match: words.get(match[1], text), source)
         path.write_text(source, encoding="utf-8")
@@ -71,17 +73,27 @@ def run(draft, output):
         )
         print(result.stdout, end="")
         assert result.returncode == 3 and "REJECTED" in result.stdout, (result.returncode, result.stdout, result.stderr)
-        assert because in result.stdout, result.stdout
+        for reason in ([because] if isinstance(because, str) else because):
+            assert reason in result.stdout, (reason, result.stdout)
         assert not list(output.glob(topic.replace(" ", "-") + "-*")), "a refused file reached the folder"
 
     # A word that is also a draft marker passes in two marked places only: the client's
-    # own words in the quote, and a client name the trainer has confirmed.
+    # own words in the quote, brackets and all, and a client name the trainer has
+    # confirmed. The title and the file name take that name as plain text. The slide
+    # check ran under print and found nothing: the PDF carries the deck's own title again.
+    name = "<span data-confirmed-name>TBD Logistics</span>"
     good = deck(draft / "Client deck.html", "Check the facts", words={
-        "CLIENT": "<span data-confirmed-name>TBD Logistics</span>",
-        "HEARD_QUOTE": "It finally cleared my TODO.", "HEARD_QUOTE_WHO": "Head of operations"})
-    export("Example client", good, ("--deck",))
-    saved = max(output.glob("Example-client-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)
+        "CLIENT": name, "TITLE": "TBD Logistics — AI workshop",
+        "HEARD_QUOTE": "I learned to put [TODO] in a prompt.", "HEARD_QUOTE_WHO": "Head of operations"})
+    export("TBD Logistics", good, ("--deck",))
+    saved = max(output.glob("TBD-Logistics-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)
     assert PUB["page_count"](saved) == PUB["slide_count"](good) == 6
+    assert PUB["pdf_title"](saved) == "TBD Logistics — AI workshop", PUB["pdf_title"](saved)
+
+    # The mark is markup, and a title shows markup letter for letter: refused.
+    refused("Marked title", deck(draft / "Marked title.html", "Check the facts",
+                                 words={"CLIENT": name, "TITLE": f"{name} — AI workshop"}),
+            ("--deck",), "markup in the title")
 
     # Anywhere else the word is refused, before any browser runs: a title is reworded.
     refused("Marker title", deck(draft / "Marker title.html", "Check the facts",
@@ -92,13 +104,15 @@ def run(draft, output):
             ("--deck",), "still carries TBD")
 
     # A slide that holds too much is taller than one page, and the deck reaches nobody.
-    full = deck(draft / "Full deck.html", "Too many words for one slide. " * 40)
+    full = deck(draft / "Full deck.html", "Too many words for one slide. " * 40,
+                words={"HEARD_QUOTE": "Check the facts"})  # the quote box takes one quote, not forty
     result = subprocess.run(
         [sys.executable, str(PUBLISHER), "--deck", "--topic", "Full deck", "--out", str(output),
          str(full)], capture_output=True, encoding="utf-8", timeout=80,
     )
     print(result.stdout, end="")
     assert result.returncode == 3 and "REJECTED" in result.stdout, (result.returncode, result.stderr)
+    assert "holds too much: it is taller than one page" in result.stdout, result.stdout
     assert not list(output.glob("Full-deck-Deck*"))
 
     # The same session in two time zones, four rows: the long labels stay inside the
@@ -116,7 +130,7 @@ def run(draft, output):
     held = ('<tr><td style="white-space:nowrap">' + "09:00 Copenhagen / 16:00 Hong Kong / 04:00 New York " * 3
             + "</td><td>Block</td><td>What happens in it</td></tr>")
     refused("Wide deck", deck(draft / "Wide deck.html", "Check the facts", rows=held), ("--deck",),
-            "wider than the slide")
+            "something is wider than the slide")
     # Every slide is checked on its own. Here one slide is hidden by a class and the
     # schedule runs onto a second page: five slides shown, six pages, six slide tags.
     # The totals agree and the deck is still refused.
@@ -127,7 +141,29 @@ def run(draft, output):
     parts[5] = parts[5].replace('<section class="slide', '<section class="off slide', 1)
     spill.write_text("".join(parts).replace("</head>", "<style>.off{display:none}</style></head>", 1),
                      encoding="utf-8")
-    refused("Hidden spill", spill, ("--deck",), "every slide must be exactly one page")
+    refused("Hidden spill", spill, ("--deck",), ("Slide 4 holds too much: it is taller than one page",
+                                                 "Slide 5 is hidden"))
+
+    # The deck is judged as it is printed. Each of these is six pages for six slides and
+    # looks whole on screen (or, the last, only on screen): a style hides, fades or moves
+    # one slide in print, and the deck reaches nobody.
+    fifth = "section.slide:nth-of-type(5)"
+    for topic, style, because in (
+            ("Print hidden", f"@media print {{ {fifth} {{ visibility: hidden }} }}", "Slide 5 is hidden"),
+            ("Print faded", f"@media print {{ {fifth} {{ opacity: 0 }} }}", "Slide 5 is hidden"),
+            ("Print pushed", f"@media print {{ {fifth} {{ margin-left: -3000px }} }}", "Slide 5 is not in its place"),
+            ("Print blanked", f"@media print {{ {fifth} > * {{ visibility: hidden }} }}",
+             "Slide 5 has something hidden on it"),
+            ("Screen only", f"{fifth} {{ visibility: hidden }} @media screen {{ {fifth} {{ visibility: visible }} }}",
+             "Slide 5 is hidden")):
+        refused(topic, deck(draft / f"{topic}.html", "Check the facts", style=style), ("--deck",),
+                (because, "as it is printed"))
+
+    # A deck is plain HTML and CSS: a script could change a slide after the check.
+    scripted = deck(draft / "Scripted deck.html", "Check the facts")
+    scripted.write_text(scripted.read_text(encoding="utf-8").replace(
+        "</body>", "<script>window.onbeforeprint = function () {}</script></body>"), encoding="utf-8")
+    refused("Scripted deck", scripted, ("--deck",), "script")
     # A slide hidden in its own tag is named at once, before any browser runs.
     plain = deck(draft / "Hidden slide.html", "Check the facts").read_text(encoding="utf-8")
     parts = re.split(r"(?=<section\b)", plain)
@@ -139,7 +175,7 @@ def run(draft, output):
     # The footer is a fixed strip: one that holds too much is refused too.
     long_foot = deck(draft / "Long footer.html", "Check the facts",
                      foot="A footer with far too many words in it for one line. " * 8)
-    refused("Long footer", long_foot, ("--deck",), "wider than the slide")
+    refused("Long footer", long_foot, ("--deck",), "the footer holds too much")
 
     # The client report is the one-pager layout with its own page: one A4 page, or nothing.
     report_source = PUBLISHER.parents[2] / "survey-report/assets/report.html"
@@ -149,9 +185,11 @@ def run(draft, output):
                                report_source.read_text(encoding="utf-8")), encoding="utf-8")
         return path
 
-    # A participant's own words are published as written, a marker word included.
-    report = report_page(draft / "Client report.html", QUOTE_1="I used AI to write a TODO list",
-                         QUOTE_2="No more lorem ipsum in my mock-ups")
+    # A participant's own words are published as written, a marker word included, in
+    # brackets or not.
+    report = report_page(draft / "Client report.html", QUOTE_1="I learned to put [TODO] in a prompt",
+                         QUOTE_2="We swapped the lorem ipsum dolor in our mock-ups for real copy",
+                         QUOTE_3="I used AI to write a TODO list")
     export("Example client results", report, ("--labels", "report"))
     assert PUB["page_count"](max(output.glob("Example-client-results-Report*.pdf"),
                                  key=lambda p: p.stat().st_mtime_ns)) == 1
@@ -159,6 +197,8 @@ def run(draft, output):
     # A quote that was never filled in is still refused, before any browser runs.
     refused("Empty quote", report_page(draft / "Empty quote.html", QUOTE_1="TBD"),
             ("--labels", "report"), "still carries TBD")
+    refused("Bracket quote", report_page(draft / "Bracket quote.html", QUOTE_2="[TODO]"),
+            ("--labels", "report"), "still carries TODO")
 
     # A result too long for its cell wraps and the page is refused. It is never held on
     # one line and cut off at the edge of the page.

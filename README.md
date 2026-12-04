@@ -138,7 +138,9 @@ is named. It says "responses", and gives a number of people or a response rate o
 you give the number of participants and confirm that each person answered once. It
 quotes only from a workshop in which at least five distinct respondents answered, or
 whose participants agreed, and never a comment whose own words would let the client
-work out who wrote it. No
+work out who wrote it. Distinct respondents are counted from an identifier that stays
+with one person (a participant ID, an email address or a login; never a response ID, a
+row number or a timestamp) or on your word that each person answered once. No
 number is invented: what your results do not show is left out. You also get a private
 note, in the chat only, on the natural next step with this client. Read every response
 yourself before you send the report.

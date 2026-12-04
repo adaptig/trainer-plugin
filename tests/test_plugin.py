@@ -64,6 +64,7 @@ class PublisherTest(unittest.TestCase):
                             ('<div class="quote"><p>It cleared my TODO.</p></div>', "TODO")):
             with self.subTest(body=body):
                 self.assertEqual(self.problems(body), [found])
+
     def test_only_a_confirmed_client_name_may_hold_a_marker_word(self):
         name = "<span data-confirmed-name>TBD Logistics</span>"
         for body in (f"<p>A Trainer · {name} · 3 December 2026</p>",
@@ -81,12 +82,20 @@ class PublisherTest(unittest.TestCase):
                      "morning of the workshop, as soon as we know it</p>"):
             with self.subTest(body=body):
                 self.assertNotEqual(self.problems(body), [])
+
     def test_a_quote_the_template_marks_keeps_somebodys_own_words(self):
         for words in ("I used AI to write a TODO list", "It finally cleared my TODO.",
                       "No more lorem ipsum in my mock-ups",
                       "Our launch date is still TBD, and this helps anyway",
                       "My favourite prompt: TODO, then the three things that matter",
-                      "The summary was ready for your review in a minute"):
+                      "The summary was ready for your review in a minute",
+                      # A marker in a longer sentence is somebody's words, brackets or not.
+                      "I learned to put [TODO] in a prompt",
+                      "I write (TBD) where I do not know the answer yet",
+                      "We swapped the lorem ipsum dolor in our mock-ups for real copy",
+                      "Lorem ipsum is finally gone from my slides",
+                      "My template says {{name}} and the AI fills it in",
+                      "Real <em>words</em> about my TODO list<br>and a second line"):
             for body in (f"<blockquote data-quote>{words}</blockquote>",
                          f'<div class="quote"><p data-quote>{words}</p>'
                          '<p class="who">Head of operations</p></div>'):
@@ -97,15 +106,91 @@ class PublisherTest(unittest.TestCase):
                                        '<p class="who">TBD</p></div>'), ["TBD"])
         self.assertEqual(self.problems("<blockquote data-quote>Real words</blockquote><p>Venue: TBD</p>"),
                          ["TBD"])
+
     def test_a_marked_quote_that_was_never_filled_in_is_still_refused(self):
         for words, found in (("{{QUOTE_1}}", "{{QUOTE_1}}"), ("TBD", "TBD"), ("“TODO”", "TODO"),
                              ("TODO: add a quote", "TODO"), ("TODO add a quote here", "TODO"),
                              ("[TBD]", "TBD"), ("Lorem ipsum dolor sit amet", "Lorem ipsum"),
-                             ("Draft material", "Draft material"), ("Unconfirmed", "Unconfirmed")):
+                             ("Draft material", "Draft material"), ("Unconfirmed", "Unconfirmed"),
+                             ("“[TODO]”.", "TODO"), ("(TBD)", "TBD"), ("[TODO: a quote from the room]", "TODO"),
+                             ("Lorem ipsum dolor sit amet, consectetur adipiscing elit.", "Lorem ipsum"),
+                             ("lorem ipsum", "lorem ipsum"), ("TBD<br>TBD", "TBD")):
             for body in (f"<blockquote data-quote>{words}</blockquote>",
                          f'<div class="quote"><p data-quote>{words}</p></div>'):
                 with self.subTest(body=body):
                     self.assertEqual(self.problems(body), [found])
+        self.assertEqual(self.problems("<p data-quote>{{QUOTE_1}} — {{QUOTE_2}}</p>"),
+                         ["{{QUOTE_1}}", "{{QUOTE_2}}"])
+        self.assertEqual(self.problems("<p data-quote>TBD / TODO</p>"), ["TBD", "TODO"])
+
+    def test_a_mark_covers_one_quote_or_one_name_and_nothing_around_it(self):
+        long = "I used AI for my TODO list and it helped. " * 12
+        for body in ("<body data-quote><h1>Venue: TBD</h1><p>Checked text</p></body>",
+                     '<section class="slide" data-quote><h2>From TODO list to done</h2></section>',
+                     "<div data-quote><p>I used a TODO list</p><p>The venue is TBD</p></div>",
+                     "<td data-quote>Venue TBD<ul><li>Room TBD</li></ul></td>",
+                     f"<p data-quote>{long}</p>"):
+            with self.subTest(body=body):
+                self.assertIn("data-quote on more than a quote", self.problems(body))
+        for body in ("<body data-confirmed-name><h1>TBD</h1><p>Checked text</p></body>",
+                     "<section data-confirmed-name><p>TBD</p></section>",
+                     '<div data-confirmed-name>TBD<img src="x.png" alt="x"></div>'):
+            with self.subTest(body=body):
+                self.assertIn("data-confirmed-name on more than a name", self.problems(body))
+
+    def test_the_title_and_text_attributes_are_plain_text(self):
+        name = "<span data-confirmed-name>TBD Logistics</span>"
+        body = f"<body><p>A Trainer · {name}</p></body>"
+        # The confirmed name may stand in a plain-text place, as plain text, and only
+        # because the body marks that exact name.
+        for head in ("<title>TBD Logistics — AI workshop</title>",
+                     '<title>AI workshop for TBD Logistics</title><meta name="description" content="A deck for TBD Logistics">',
+                     '<img src="logo.png" alt="Logo of TBD Logistics">'):
+            with self.subTest(head=head):
+                self.assertEqual(self.problems(head + body), [])
+                self.assertEqual(self.problems(head + "<body><p>Example Ltd</p></body>"), ["TBD"])
+        # Markup in a plain-text place is shown as it is written: it is refused.
+        for head, where in ((f"<title>{name}</title>", "the title"),
+                            ("<title>&lt;span data-confirmed-name&gt;TBD Logistics&lt;/span&gt;</title>", "the title"),
+                            (f"<title>Deck for {name}</title>", "the title"),
+                            (f"<img src='logo.png' alt='{name}'>", "alt"),
+                            (f'<meta name="description" content="{name.replace(chr(34), chr(39))}">', "content")):
+            with self.subTest(head=head):
+                self.assertIn(f"markup in {where}", self.problems(head + body))
+        # Anything else with a marker word in such a place is refused, name or no name.
+        for head, found in (("<title>TBD Logistics: venue TBD</title>", "TBD"),
+                            ("<title>From TODO list to done</title>", "TODO"),
+                            ("<title>TBD</title>", "TBD"),
+                            ("<title>tbd logistics</title>", "tbd"),
+                            ('<img src="x.png" alt="TBD">', "TBD"),
+                            ('<span aria-label="TODO">x</span>', "TODO"),
+                            ('<p title="lorem ipsum">x</p>', "lorem ipsum"),
+                            ('<meta name="description" content="Workshop venue: TBD">', "TBD"),
+                            ('<meta property="og:title" content="Draft material">', "Draft material"),
+                            ("<title>{{TITLE}}</title>", "{{TITLE}}"),
+                            # Text a style writes onto the page is text on the page.
+                            ('<style>.venue::after { content: "TBD"; }</style>', "TBD"),
+                            ("<style>h2::before{content:'Draft material — '}</style>", "Draft material"),
+                            ('<input value="TODO">', "TODO")):
+            with self.subTest(head=head):
+                self.assertEqual(self.problems(head + body), [found])
+        self.assertIn("markup in srcdoc", self.problems('<iframe srcdoc="<p>Venue: TBD</p>"></iframe>' + body))
+        for head in ('<style>.n::after { content: counter(slide); } .q::before { content: "“"; }</style>',
+                     '<style>.who::before { content: "TBD Logistics · "; }</style>',
+                     "<style>/* TODO tidy */ .tbd { color: red; }</style>"):
+            with self.subTest(head=head):
+                self.assertEqual(self.problems(head + body), [])
+
+    def test_the_topic_becomes_the_file_name_and_is_plain_text(self):
+        names = ["TBD Logistics"]
+        for topic in ("Example client", "TBD Logistics", "TBD Logistics results"):
+            with self.subTest(topic=topic):
+                self.assertEqual(PUB["plain_text_problems"](topic, names, "--topic"), [])
+        self.assertEqual(PUB["plain_text_problems"]("TBD Logistics", [], "--topic"), ["TBD"])
+        self.assertEqual(PUB["plain_text_problems"]("TODO apps compared", names, "--topic"), ["TODO"])
+        self.assertEqual(PUB["plain_text_problems"]("{{CLIENT}} deck", names, "--topic"), ["{{CLIENT}}"])
+        self.assertIn("markup in --topic", PUB["plain_text_problems"](
+            "<span data-confirmed-name>TBD Logistics</span>", names, "--topic"))
     def test_asset_confinement_and_portable_photo(self):
         private = self.root / "private.css"
         private.write_text("body{color:red} /* PRIVATE */", encoding="utf-8")
@@ -3199,7 +3284,9 @@ class ClientDeckTest(unittest.TestCase):
     TEMPLATE = PLUGIN / "skills/client-presentation/assets/deck.html"
     COMMAND = PLUGIN / "commands/client-deck.md"
     BRAND = PLUGIN / "skills/explainer-one-pager/adaptig-brand"
-    PDF = b"%PDF-1.4\n1 0 obj << /Type /Pages /Count {n} >> endobj\n%%EOF\n"
+    PDF = (b"%PDF-1.4\n1 0 obj << /Type /Pages /Count {n} >> endobj\n"
+           b"2 0 obj\n<</Title {title}\n/Creator (A browser \\(headless\\))>>\nendobj\n"
+           b"trailer\n<</Root 1 0 R\n/Info 2 0 R>>\n%%EOF\n")
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -3210,6 +3297,12 @@ class ClientDeckTest(unittest.TestCase):
     @staticmethod
     def flat(path):
         return " ".join(path.read_text(encoding="utf-8").split())
+
+    def pdf(self, pages, title="(Checked text)"):
+        """What the browser hands back: `pages` pages and, in its information, a title."""
+        if title is None:
+            return self.PDF.replace(b"{n}", str(pages).encode()).replace(b"/Title {title}\n", b"")
+        return self.PDF.replace(b"{n}", str(pages).encode()).replace(b"{title}", title.encode("latin-1"))
 
     def deck(self, slides, **words):
         """A filled copy of the template, cut down or padded to `slides` slides."""
@@ -3224,12 +3317,20 @@ class ClientDeckTest(unittest.TestCase):
         page.write_text(head + "\n".join(sections) + tail, encoding="utf-8")
         return page
 
-    def publish(self, page, pages=None, browsers=("browser",)):
-        """Run the publisher on a deck, with the browser replaced by a PDF of `pages` pages."""
+    def publish(self, page, pages=None, browsers=("browser",), topic="Example client", title="own"):
+        """Run the publisher on a deck, with the browser replaced by a PDF of `pages` pages.
+
+        `title` is the title in that PDF as the PDF writes it: the deck's own when the
+        slide check passed (the default), the check's words when it did not, None for no
+        title at all.
+        """
+        if title == "own":
+            title = "<FEFF" + PUB["own_title"](page).encode("utf-16-be").hex().upper() + ">"
+
         def render(found, html, pdf, deadline, **options):
-            pdf.write_bytes(self.PDF.replace(b"{n}", str(pages).encode()))
+            pdf.write_bytes(self.pdf(pages, title))
             return found[0]
-        argv = ["publish.py", "--deck", "--topic", "Example client", "--out", str(self.out), str(page)]
+        argv = ["publish.py", "--deck", "--topic", topic, "--out", str(self.out), str(page)]
         with patch.dict(PUB, {"find_browsers": lambda: list(browsers), "render_any": render}), \
                 patch.object(sys, "argv", argv), \
                 patch.object(sys, "stdout", new_callable=io.StringIO) as report:
@@ -3374,7 +3475,7 @@ class ClientDeckTest(unittest.TestCase):
         def render(found, html, pdf, deadline, **options):
             seen["html"] = Path(html).read_text(encoding="utf-8")
             seen["options"] = options
-            pdf.write_bytes(self.PDF.replace(b"{n}", b"4"))
+            pdf.write_bytes(self.pdf(4, "(Checked text)"))
             return found[0]
         argv = ["publish.py", "--deck", "--topic", "Example client", "--out", str(self.out), str(page)]
         with patch.dict(PUB, {"find_browsers": lambda: ["browser"], "render_any": render}), \
@@ -3385,15 +3486,16 @@ class ClientDeckTest(unittest.TestCase):
         self.assertIn(guard, seen["html"])
         self.assertLess(seen["html"].index(guard), seen["html"].lower().rindex("</body>"))
         self.assertEqual(seen["options"], {"settle": True})
-        # Until the check has run and found nothing, the deck has one page too many.
-        self.assertIn("body::after", guard)
-        self.assertIn("break-before: page", guard)
-        self.assertIn('body[data-width="ok"]::after', guard)
+        # Until the check has run under print and found nothing, the copy's title refuses it.
+        self.assertIn(f'TOKEN = "{PUB["SLIDE_CHECK"]}"', guard)
+        self.assertIn(f'document.title = TOKEN + " {PUB["SLIDE_CHECK_NOT_RUN"]}"', guard)
         for measured in ("getBoundingClientRect", "scrollWidth", "section.slide", ".art"):
             with self.subTest(measured=measured):
                 self.assertIn(measured, guard)
         # The file a trainer is handed when no browser works carries no check and no script.
-        self.assertNotIn("data-width", PUB["inline_pack"](page))
+        handed = PUB["inline_pack"](page)
+        self.assertNotIn(PUB["SLIDE_CHECK"], handed)
+        self.assertNotIn("<script", handed)
 
     def test_a_one_pager_is_printed_as_before_without_the_width_check(self):
         page = self.root / "sheet.html"
@@ -3411,7 +3513,8 @@ class ClientDeckTest(unittest.TestCase):
                 patch.object(sys, "argv", argv), \
                 patch.object(sys, "stdout", new_callable=io.StringIO):
             self.assertEqual(PUB["main"](), 0)
-        self.assertNotIn("data-width", seen["html"])
+        self.assertNotIn(PUB["SLIDE_CHECK"], seen["html"])
+        self.assertNotIn("<script", seen["html"])
         self.assertEqual(seen["options"], {})
 
     def test_a_refused_deck_says_it_may_be_too_wide(self):
@@ -3473,6 +3576,141 @@ class ClientDeckTest(unittest.TestCase):
             with self.subTest(skill=needed):
                 self.assertIn(needed, skill)
 
+    def test_the_title_and_the_file_name_take_the_plain_name_never_the_mark(self):
+        name = "<span data-confirmed-name>TBD Logistics</span>"
+        self.assertIn("<title>{{TITLE}}</title>", self.TEMPLATE.read_text(encoding="utf-8"))
+        page = self.deck(6, CLIENT=name, TITLE="TBD Logistics — AI workshop")
+        code, report = self.publish(page, pages=6, topic="TBD Logistics")
+        self.assertEqual(code, 0, report)
+        self.assertEqual([path.name[:18] for path in self.out.glob("*.pdf")], ["TBD-Logistics-Deck"])
+        for words, topic, because in (
+                (dict(CLIENT=name, TITLE=name), "Example client", "markup in the title"),
+                (dict(CLIENT=name, TITLE=f"Deck for {name}"), "Example client", "markup in the title"),
+                (dict(TITLE="TBD Logistics — AI workshop"), "Example client", "still carries TBD"),
+                (dict(CLIENT=name, TITLE="Venue TBD"), "Example client", "still carries TBD"),
+                (dict(), "TBD Logistics", "--topic"),
+                (dict(CLIENT=name), "TODO deck", "--topic"),
+                (dict(CLIENT=name), name, "--topic")):
+            with self.subTest(words=words, topic=topic):
+                code, report = self.publish(self.deck(6, **words), pages=6, topic=topic)
+                self.assertEqual(code, 3, report)
+                self.assertIn("REJECTED", report)
+                self.assertIn(because, report)
+        self.assertEqual(len(list(self.out.glob("*.pdf"))), 1, "a refused deck reached the folder")
+        skill = self.flat(self.SKILL)
+        for needed in ("only where the name stands in the text of a slide",
+                       "The title of the file and the topic you give the publisher take the plain name"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        self.assertNotIn("each time it stands on a slide", skill)
+        self.assertIn("never in the title", self.flat(self.TEMPLATE))
+
+    def test_the_slide_check_judges_the_deck_as_it_is_printed(self):
+        guard = PUB["DECK_GUARD"]
+        # The verdict is made when the browser switches to print, with the print styles
+        # in force, and nowhere else: a check on the screen layout proves nothing about
+        # the page. The deck's own title comes back only there, and only with no finding.
+        self.assertIn('window.matchMedia("print")', guard)
+        self.assertIn("if (!media.matches) return;", guard)
+        self.assertNotIn('addEventListener("load"', guard)
+        self.assertNotIn("beforeprint", guard)
+        self.assertEqual(guard.count("document.title ="), 2)
+        refuse, decide = [at for at in range(len(guard)) if guard.startswith("document.title =", at)]
+        self.assertLess(refuse, guard.index("function check()"))
+        self.assertLess(guard.index("if (!media.matches) return;"), decide)
+        self.assertIn('document.title = bad.length ? TOKEN + " " + bad.join(" ") : title;', guard)
+        # Hidden or blanked in any way, on the slide or on what holds it; and in its place.
+        for needed in ("display", "visibility", "opacity", "clipPath", "filter", "maskImage",
+                       "contentVisibility", "parentElement", "is not in its place",
+                       "getClientRects", "scrollWidth > PAGE_W", "rect.top < box.top - 1",
+                       # A slide is blank too when what is on it is hidden.
+                       "has something hidden on it"):
+            with self.subTest(guard=needed):
+                self.assertIn(needed, guard)
+        skill = self.flat(self.SKILL)
+        for needed in ("as it is printed", "No script"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+
+    def test_a_deck_is_saved_only_on_the_verdict_the_printed_pdf_carries(self):
+        token = PUB["SLIDE_CHECK"]
+        deck = self.deck(6)
+        # The right number of pages is not enough: the title has to be the deck's own again.
+        for title, because in ((f"({token} {PUB['SLIDE_CHECK_NOT_RUN']})", "did not run under the print styles"),
+                               (f"({token} Slide 5 is hidden: delete a slide the deck does not need.)",
+                                "Slide 5 is hidden"),
+                               (f"({token} Slide 2 holds too much: it is taller than one page. "
+                                "Slide 5 is not in its place: a style pushes it off its page, or something "
+                                "stands before it.)", "Slide 5 is not in its place"),
+                               (f"({token})", "did not run under the print styles"),
+                               ("<FEFF" + (token + " Slide 1 is hidden.").encode("utf-16-be").hex().upper() + ">",
+                                "Slide 1 is hidden"),
+                               (None, "carries no title"),
+                               ("(Some other title)", "is not the deck's own"),
+                               ("(file:///tmp/deck.html)", "is not the deck's own")):
+            with self.subTest(title=title):
+                code, report = self.publish(deck, pages=6, title=title)
+                self.assertEqual(code, 3, report)
+                self.assertIn("REJECTED", report)
+                self.assertIn(because, report)
+                self.assertIn("as it is printed", report)
+        self.assertEqual(list(self.out.glob("*")), [], "a refused deck reached the folder")
+        self.assertEqual(len(list(self.root.glob("*.rejected.pdf"))), 8)
+        name = "<span data-confirmed-name>TBD Logistics</span>"
+        for own, title in (("Checked text", "(Checked text)"),
+                           ("  A deck (for a\n client) &amp; more ", "(A deck \\(for a client\\) & more)"),
+                           ("TBD Logistics — 提案", "<FEFF" + "TBD Logistics — 提案".encode("utf-16-be").hex() + ">")):
+            with self.subTest(title=title):
+                self.assertEqual(PUB["own_title"](self.deck(6, TITLE=own, CLIENT=name)), " ".join(own.replace("&amp;", "&").split()))
+                code, report = self.publish(self.deck(6, TITLE=own, CLIENT=name), pages=6, title=title)
+                self.assertEqual(code, 0, report)
+        # A deck with no title of its own could not get it back: it is stopped before the browser.
+        untitled = self.root / "untitled.html"
+        untitled.write_text(self.deck(6).read_text(encoding="utf-8").replace(
+            "<title>Checked text</title>", "<title> </title>"), encoding="utf-8")
+        self.assertIn("<title> </title>", untitled.read_text(encoding="utf-8"))
+        code, report = self.publish(untitled, pages=6)
+        self.assertEqual(code, 3, report)
+        self.assertIn("has no title", report)
+
+    def test_the_title_of_a_pdf_is_read_from_its_information(self):
+        page = self.root / "t.pdf"
+        for written, title in (("(Checked text)", "Checked text"),
+                               ("(A deck \\(for a client\\) \\\\ 2026)", "A deck (for a client) \\ 2026"),
+                               ("(Caf\\351)", "Café"),
+                               ("<FEFF00540042004400200063006C00690065006E0074>", "TBD client"),
+                               ("<feff 0054 0042 0044>", "TBD")):
+            with self.subTest(written=written):
+                page.write_bytes(self.pdf(6, written))
+                self.assertEqual(PUB["pdf_title"](page), title)
+        page.write_bytes(self.pdf(6, None))
+        self.assertIsNone(PUB["pdf_title"](page))
+        # A title somewhere else in the file, a bookmark for one, is not the document's.
+        page.write_bytes(b"%PDF-1.4\n1 0 obj << /Type /Pages /Count 6 >> endobj\n"
+                         b"3 0 obj\n<</Title (A bookmark)>>\nendobj\n%%EOF\n")
+        self.assertIsNone(PUB["pdf_title"](page))
+
+    def test_a_deck_with_a_script_is_refused_before_rendering(self):
+        text = self.deck(6).read_text(encoding="utf-8")
+        page = self.root / "scripted.html"
+        for scripted in (text.replace("</body>", "<script>document.title = 'x'</script></body>"),
+                         text.replace("<body>", '<body onbeforeprint="hide()">'),
+                         text.replace("<body>", "<body ONLOAD=hide()>"),
+                         text.replace('<section class="slide', '<section onclick="x()" class="slide', 1)):
+            with self.subTest(scripted=scripted[-60:]):
+                self.assertNotEqual(scripted, text)
+                page.write_text(scripted, encoding="utf-8")
+                code, report = self.publish(page, pages=6)
+                self.assertEqual(code, 3, report)
+                self.assertIn("script", report)
+        self.assertFalse(self.out.exists())
+        # A word that only looks like a handler, in the text or in a class, is no script.
+        page.write_text(text.replace("Checked text", "Switch it on = done, onward", 1)
+                        .replace('<section class="slide', '<section data-on="1" class="slide', 1),
+                        encoding="utf-8")
+        code, report = self.publish(page, pages=6)
+        self.assertEqual(code, 0, report)
+
     def test_a_hidden_slide_is_refused_before_rendering(self):
         text = self.deck(6).read_text(encoding="utf-8")
         page = self.root / "hidden.html"
@@ -3494,20 +3732,28 @@ class ClientDeckTest(unittest.TestCase):
 
     def test_the_slide_check_is_made_slide_by_slide_and_cannot_be_cancelled_out(self):
         guard = PUB["DECK_GUARD"]
-        # A failed check adds more pages than a deck can have slides, so a missing page
-        # somewhere else can never bring the total back to the number of slides.
-        self.assertGreater(PUB["DECK_FAIL_PAGES"], PUB["DECK_SLIDES"][1])
-        self.assertIn(f"height: {PUB['DECK_FAIL_PAGES'] * 720}px", guard)
         for needed in ("getComputedStyle", "is hidden", "taller than one page",
-                       "not the size of one page", "wider than the slide"):
+                       "not the size of one page", "wider than the slide", "is not in its place"):
             with self.subTest(guard=needed):
                 self.assertIn(needed, guard)
-        # One line per slide: the script must hold the two characters \n, never a line
-        # break inside its string, or it does not parse and no slide is checked.
-        self.assertIn('bad.join("\\n")', guard)
-        code, report = self.publish(self.deck(6), pages=6 + PUB["DECK_FAIL_PAGES"])
+        # The reasons are joined on one line: a line break inside a string of the script
+        # would not parse, and no slide would be checked.
+        self.assertIn('bad.join(" ")', guard)
+        self.assertNotIn('join("\n', guard)
+        # The verdict does not rest on the number of pages, so a hidden slide beside one
+        # that spilled cannot cancel out: six pages for six slides is refused on the
+        # verdict, and a wrong number of pages is refused with a good one.
+        code, report = self.publish(self.deck(6), pages=6, title=(
+            f"({PUB['SLIDE_CHECK']} Slide 4 holds too much: it is taller than one page. "
+            "Slide 5 is hidden: delete a slide the deck does not need.)"))
         self.assertEqual(code, 3, report)
-        for needed in ("is hidden", "taller than one page", "wider than the slide"):
+        self.assertIn("Slide 4 holds too much", report)
+        self.assertIn("Slide 5 is hidden", report)
+        code, report = self.publish(self.deck(6), pages=7)
+        self.assertEqual(code, 3, report)
+        self.assertIn("7pp for 6 slides", report)
+        for needed in ("is hidden or pushed off its page", "only in print",
+                       "taller than one page", "wider than the slide"):
             with self.subTest(report=needed):
                 self.assertIn(needed, report)
         skill = self.flat(self.SKILL)
@@ -3567,12 +3813,12 @@ class ClientReportTest(unittest.TestCase):
         page.write_text(text, encoding="utf-8")
         return page
 
-    def publish(self, page, pages=1, browsers=("browser",)):
+    def publish(self, page, pages=1, browsers=("browser",), topic="Example client"):
         """Run the publisher on a report, with the browser replaced by a PDF of `pages` pages."""
         def render(found, html, pdf, deadline):
             pdf.write_bytes(self.PDF.replace(b"{n}", str(pages).encode()))
             return found[0]
-        argv = ["publish.py", "--topic", "Example client", "--labels", "report",
+        argv = ["publish.py", "--topic", topic, "--labels", "report",
                 "--out", str(self.out), str(page)]
         with patch.dict(PUB, {"find_browsers": lambda: list(browsers), "render_any": render}), \
                 patch.object(sys, "argv", argv), \
@@ -3724,6 +3970,7 @@ class ClientReportTest(unittest.TestCase):
         self.assertIn("a count the results themselves show", command)
         self.assertIn('"required" proves nothing', command)
         self.assertIn("as the results themselves show it", self.flat(PLUGIN.parents[1] / "README.md"))
+
     def test_responses_across_workshops_are_not_called_people(self):
         import re
         skill = self.flat(self.SKILL)
@@ -3767,6 +4014,74 @@ class ClientReportTest(unittest.TestCase):
                        "data-confirmed-name", "reword it"):
             with self.subTest(skill=needed):
                 self.assertIn(needed, skill)
+
+    def test_a_marker_inside_a_longer_quote_is_published_and_a_placeholder_is_not(self):
+        page = self.filled(QUOTE_1="I learned to put [TODO] in a prompt",
+                           QUOTE_2="We swapped the lorem ipsum dolor in our mock-ups for real copy",
+                           QUOTE_3="I write (TBD) where I do not know the answer yet")
+        self.assertEqual(PUB["page_problems"](page), [])
+        code, report = self.publish(page)
+        self.assertEqual(code, 0, report)
+        for left in ("[TODO]", "“TBD”.", "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+                     "TODO: add a quote", "{{QUOTE_2}}"):
+            with self.subTest(left=left):
+                code, report = self.publish(self.filled(QUOTE_2=left))
+                self.assertEqual(code, 3, report)
+        skill = self.flat(self.SKILL)
+        for needed in ("only when the whole quote is a placeholder", "one or two sentences"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+
+    def test_the_reports_title_and_file_name_take_the_plain_name_never_the_mark(self):
+        name = "<span data-confirmed-name>TBD Logistics</span>"
+        self.assertIn("<title>{{TITLE}}</title>", self.TEMPLATE.read_text(encoding="utf-8"))
+        code, report = self.publish(self.filled(CLIENT=name, TITLE="TBD Logistics — workshop results"),
+                                    topic="TBD Logistics results")
+        self.assertEqual(code, 0, report)
+        for words, topic, because in (
+                (dict(CLIENT=name, TITLE=f"{name} — workshop results"), "Example client", "markup in the title"),
+                (dict(TITLE="TBD Logistics — workshop results"), "Example client", "still carries TBD"),
+                (dict(), "TBD Logistics results", "--topic")):
+            with self.subTest(words=words, topic=topic):
+                code, report = self.publish(self.filled(**words), topic=topic)
+                self.assertEqual(code, 3, report)
+                self.assertIn(because, report)
+        self.assertEqual(len(list(self.out.glob("*.pdf"))), 1, "a refused report reached the folder")
+        skill = self.flat(self.SKILL)
+        for needed in ("only where the name stands in the text of the page",
+                       "The title of the file and the topic you give the publisher take the plain name"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        self.assertNotIn("each time it stands on the page", skill)
+        self.assertIn("never in the title", self.flat(self.TEMPLATE))
+
+    def test_distinct_respondents_need_a_per_person_identifier_or_the_trainers_word(self):
+        skill = self.flat(self.SKILL)
+        for gone in ("each row carries an identifier and none repeats",
+                     "how many different people the rows show"):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, skill)
+        for needed in ("A response ID, a row number or a timestamp is not a person",
+                       "an identifier that stays the same each time one person answers",
+                       "(a participant ID, an email address, a login)",
+                       "or when the trainer confirms one answer per person",
+                       "six submissions from three people",
+                       "With neither, use no quote from that workshop"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, skill)
+        root = PLUGIN.parents[1]
+        for path in [PLUGIN / name for name in self.QUOTE_RULES] + [root / "README.md"]:
+            with self.subTest(path=path.name, parent=path.parent.name):
+                text = self.flat(path)
+                self.assertIn("never a response ID, a row number or a timestamp", text)
+                self.assertNotIn("verified from the results", text)
+        # Nothing anywhere still takes an identifier of a submission for a person.
+        for path in list(PLUGIN.rglob("*.md")) + [root / "README.md"]:
+            with self.subTest(path=str(path.relative_to(root))):
+                text = self.flat(path)
+                self.assertNotIn("each row carries an identifier", text)
+                self.assertNotIn("verified from the results", text)
+
     QUOTE_RULES = ("skills/survey-report/SKILL.md", "skills/survey-report/references/report-spine.md",
                    "commands/client-report.md", "skills/warm-outreach/references/next-programme.md",
                    "skills/workshop-proposal/SKILL.md", "skills/linkedin-workshop-post/SKILL.md")
@@ -3809,6 +4124,7 @@ class ClientReportTest(unittest.TestCase):
         for path in [PLUGIN / name for name in self.QUOTE_RULES] + [root / "README.md"]:
             with self.subTest(path=path.name, parent=path.parent.name):
                 self.assertIn("work out who wrote it", self.flat(path))
+
     def test_people_and_a_response_rate_need_one_answer_per_person(self):
         skill = self.flat(self.SKILL)
         self.assertNotIn('Write "people answered" for one workshop', skill)

@@ -6,11 +6,15 @@
   How it works:
     - each slide is one section element with the class "slide"; the publisher prints
       one 16:9 page for each and refuses a deck where a slide is hidden or is not
-      exactly one page: delete a slide the deck does not need, never hide it
+      exactly one page: delete a slide the deck does not need, never hide it. The
+      deck is checked as it is printed, so a print style may not hide or move a
+      slide either. No script, and keep the title: it becomes the title of the PDF
     - the quote keeps its data-quote mark: the publisher reads it as the client's own
-      words, so a word such as "TODO" in a sentence they said is not refused
+      words, so a word such as "TODO" in a sentence they said is not refused. The
+      mark is for the quote alone, never for a slide or a list
     - the client's name gets <span data-confirmed-name>…</span> only when the name
-      itself holds such a word and the trainer has confirmed it
+      itself holds such a word and the trainer has confirmed it, and only in the
+      text of a slide: never in the title, which takes the plain name
     - the fonts, colours, logo and shapes are the bundled brand kit: leave the
       ../adaptig-brand/ links as they are, the publisher resolves them
     - real logo and shape PNGs, never redrawn, stretched or recoloured; one shape a
