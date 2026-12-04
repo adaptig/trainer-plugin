@@ -105,6 +105,7 @@ profile or in any other file.
   rate, from its own responses and its own participants, under the same two
   conditions. No rate for all the workshops together: adding them up counts the same
   people more than once.
+- **No result gives away one person's answer.** Fewer than five answers to a question: no score and no count on the page for that question, since "0 of 1 found it useful" after a one-to-one session says what that person answered without naming them. The same goes for a result only one person or one role could have given. Say in the chat what was left out and why. A follow-up, a proposal or a post never uses a result the report left out.
 - **A small group is said to be small.** With fewer than ten answers to a question, give counts
   ("7 of 9 chose 4 or 5") in place of percentages and averages, and write on the page
   that this is a small group, so one answer moves the result a lot. Say the same in the

@@ -1208,6 +1208,19 @@ def pdf_title(pdf: Path) -> str | None:
     return value.decode("latin-1")
 
 
+# The verdicts that say the slide check was not run or cannot be read, as against one
+# it gave: such a browser has not judged the deck, and the next one is asked.
+_UNREAD = ("The PDF carries no title, so the slide check cannot be read from it.",
+           "The slide check did not run under the print styles in this browser.",
+           "The PDF's title is not the deck's own, so the slide check cannot be read from it.")
+
+
+def verdict_unread(pdf: Path, own: str) -> str | None:
+    """Why a printed deck carries no verdict from the slide check; None when it carries one."""
+    said = slide_verdict(pdf, own)
+    return said[0] if said and said[0] in _UNREAD else None
+
+
 def slide_verdict(pdf: Path, own: str) -> list[str]:
     """Why the slide check refuses a printed deck; an empty list when it passed.
 
@@ -1218,15 +1231,15 @@ def slide_verdict(pdf: Path, own: str) -> list[str]:
     """
     title = pdf_title(pdf)
     if title is None:
-        return ["The PDF carries no title, so the slide check cannot be read from it."]
+        return [_UNREAD[0]]
     title = _one_line(title)
     if title.startswith(SLIDE_CHECK):
         said = title[len(SLIDE_CHECK):].strip()
         if not said or said == SLIDE_CHECK_NOT_RUN:
-            return ["The slide check did not run under the print styles in this browser."]
+            return [_UNREAD[1]]
         return [said]
     if title != own:
-        return ["The PDF's title is not the deck's own, so the slide check cannot be read from it."]
+        return [_UNREAD[2]]
     return []
 
 
@@ -1585,8 +1598,12 @@ def _browser_run(browser: str, flags: list[str], timeout: float,
     """
     profile = tempfile.mkdtemp(prefix="adaptig-chrome-")
     try:
+        # The page is local files: the browser's own background calls (update checks,
+        # Safe Browsing lists, component downloads) are not needed and only slow a fresh
+        # profile's start. They are off for this one launch; no installed browser changes.
         cmd = [browser, "--headless=new", "--disable-gpu", "--no-first-run",
-               "--no-default-browser-check", *_sandbox_flags(),
+               "--no-default-browser-check", "--disable-background-networking",
+               "--disable-component-update", *_sandbox_flags(),
                f"--user-data-dir={profile}", *flags]
         extra = {"start_new_session": True} if os.name == "posix" else {}
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -1656,23 +1673,37 @@ def render(browser: str, html: Path, pdf: Path, deadline: float | None = None,
 
 
 def render_any(browsers: list[str], html: Path, pdf: Path, deadline: float,
-               settle: bool = False) -> str:
+               settle: bool = False, unread=None) -> str:
     """Print with the first browser that works inside the budget; return which one.
 
     `settle` lets the page finish loading its fonts and running its script before the
-    print; only a deck asks for it.
+    print; only a deck asks for it. `unread`, for a deck, says why a printed PDF carries
+    no verdict from the slide check (verdict_unread): that browser has not judged the
+    deck, so the next one is asked. When none gives a verdict, the last PDF stands and
+    the deck is refused on it, as before.
     """
     reasons = []
+    held, hold = None, pdf.with_name(pdf.stem + ".unread" + pdf.suffix)
     for browser in browsers:
         if _seconds_left(deadline) < MIN_ATTEMPT_SECONDS:
             reasons.append("the time budget ran out")
             break
         try:
             render(browser, html, pdf, deadline, settle)
-            return browser
         except BrowserFailed as error:
             pdf.unlink(missing_ok=True)
             reasons.append(str(error))
+            continue
+        why = unread(pdf) if unread else None
+        if why is None:
+            hold.unlink(missing_ok=True)
+            return browser
+        pdf.replace(hold)
+        held = browser
+        reasons.append(f"{Path(browser).name}: {why}")
+    if held is not None:
+        hold.replace(pdf)
+        return held
     raise BrowserFailed("; ".join(reasons) or "no browser to try")
 
 
@@ -2123,7 +2154,9 @@ def main() -> int:
                 # works inside TOTAL_SECONDS the HTML is handed over instead.
                 try:
                     used = render_any(browsers, src, tmp_pdf, deadline,
-                                      **({"settle": True} if args.deck else {}))
+                                      **({"settle": True,
+                                          "unread": lambda pdf: verdict_unread(pdf, own)}
+                                         if args.deck else {}))
                     browsers = [used] + [b for b in browsers if b != used]
                 except BrowserFailed as error:
                     failed = str(error)

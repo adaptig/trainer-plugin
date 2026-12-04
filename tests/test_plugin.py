@@ -186,6 +186,24 @@ class PublisherTest(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual(self.problems(body), [])
 
+    def test_every_headless_launch_has_the_browsers_own_background_calls_off(self):
+        # A page made from local files needs no update check, Safe Browsing list or
+        # component download, and a fresh profile would otherwise start them (Mike, 4 Dec
+        # 2026: off by default).
+        seen = []
+
+        class Stop(Exception):
+            pass
+
+        def popen(cmd, *args, **options):
+            seen.append(cmd)
+            raise Stop
+        with patch.object(PUB["subprocess"], "Popen", popen), self.assertRaises(Stop):
+            PUB["_browser_run"]("browser", ["--print-to-pdf=x.pdf", "page.html"], 5)
+        for flag in ("--disable-background-networking", "--disable-component-update"):
+            with self.subTest(flag=flag):
+                self.assertIn(flag, seen[0])
+
     def test_a_draft_status_phrase_is_refused(self):
         # "Draft for discussion" is a status, as "ready for your review" is (Codex, round
         # 14 of #10). "A first draft for the client" is ordinary words.
@@ -3689,6 +3707,14 @@ class ClientDeckTest(unittest.TestCase):
         self.assertNotIn("Slide 4 shows how the standard programme runs", spine)
         self.assertIn("the format, length and group size the call notes record as agreed", spine)
 
+    def test_the_notes_card_keeps_the_agreed_format_apart_from_what_was_discussed(self):
+        # Step 3 needs the session length and the deck needs the agreed format; a card
+        # pasted alone must carry both (Codex, round 15 of #10).
+        card = self.flat(PLUGIN / "skills/warm-outreach/references/discovery-call.md")
+        self.assertIn("| Agreed format |", card)
+        self.assertIn("kept apart from options that were only discussed", card)
+        self.assertIn("the price (how many people, which programme, how many sessions and how long)", card)
+
     def test_a_first_meeting_deck_leads_back_to_the_call_not_to_the_contract(self):
         # A deck from the prospect brief alone has no agreed scope or price yet, so its
         # next step is the call recap, the price and the proposal (Codex, round 9 of #10).
@@ -3774,6 +3800,28 @@ class ClientDeckTest(unittest.TestCase):
         code, report = self.run_main(page, unchecked, "--deck")
         self.assertEqual(code, 3, report)
         self.assertEqual(len(list(self.out.glob("*.pdf"))), 1)
+
+    def test_a_browser_that_did_not_run_the_check_hands_over_to_the_next(self):
+        # A browser that prints but does not run the slide check has not judged the deck;
+        # the next one is asked. An explicit verdict is final (Codex, round 15 of #10).
+        page = self.deck(6)
+        not_run = f"({PUB['SLIDE_CHECK']} {PUB['SLIDE_CHECK_NOT_RUN']})"
+        full = f"({PUB['SLIDE_CHECK']} Slide 2 holds too much: it is taller than one page.)"
+        argv = ["publish.py", "--deck", "--topic", "Example client", "--out", str(self.out), str(page)]
+        for titles, code, tried in (({"first": not_run, "second": "(Checked text)"}, 0, ["first", "second"]),
+                                    ({"first": full, "second": "(Checked text)"}, 3, ["first"]),
+                                    ({"first": not_run, "second": not_run}, 3, ["first", "second"])):
+            asked = []
+
+            def render(browser, html, pdf, deadline, settle=False):
+                asked.append(browser)
+                pdf.write_bytes(self.pdf(6, titles[browser]))
+            with self.subTest(first=titles["first"][:30], second=titles["second"][:30]), \
+                    patch.dict(PUB, {"find_browsers": lambda: ["first", "second"], "render": render}), \
+                    patch.object(sys, "argv", argv), \
+                    patch.object(sys, "stdout", new_callable=io.StringIO) as report:
+                self.assertEqual(PUB["main"](), code, report.getvalue())
+                self.assertEqual(asked, tried)
 
     def test_a_deck_carries_the_templates_own_styles_and_nothing_else(self):
         text = self.deck(6).read_text(encoding="utf-8")
@@ -3989,7 +4037,9 @@ class ClientDeckTest(unittest.TestCase):
             self.assertEqual(PUB["main"](), 0)
         guard = PUB["deck_guard"](PUB["own_title"](page))
         self.assertTrue(seen["html"].endswith(guard))
-        self.assertEqual(seen["options"], {"settle": True})
+        # A deck settles before the print, and a browser that gives no verdict hands over.
+        self.assertEqual(set(seen["options"]), {"settle", "unread"})
+        self.assertIs(seen["options"]["settle"], True)
         # Until the check has run under print and found nothing, the copy's title refuses
         # it: the publisher writes that title into the copy, and no script has to run for it.
         self.assertIn(f'TOKEN = "{PUB["SLIDE_CHECK"]}"', guard)
@@ -4457,6 +4507,21 @@ class ClientReportTest(unittest.TestCase):
                 page.write_text(text.replace("</h1>", "</h1>" + loads, 1), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     PUB["render_copy"](PUB["Page"].read(page), page)
+
+    def test_no_result_gives_away_one_persons_answer(self):
+        # "0 of 1 found it useful" after a one-to-one session names nobody and still says
+        # what that person answered (Codex, round 15 of #10).
+        skill = self.flat(self.SKILL)
+        for needed in ("Fewer than five answers to a question: no score and no count on the page",
+                       "Say in the chat what was left out and why"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, skill)
+        for path, needed in ((PLUGIN / "skills/warm-outreach/references/next-programme.md",
+                              "never a result the report left out"),
+                             (PLUGIN / "skills/warm-outreach/SKILL.md", "never a result the report left out"),
+                             (PLUGIN / "skills/linkedin-workshop-post/SKILL.md", "never a result the report left out")):
+            with self.subTest(path=path.parent.name):
+                self.assertIn(needed, self.flat(path))
 
     def test_other_teams_may_still_get_more_spark(self):
         # "More Spark for other teams" and "never the programme they just finished" no

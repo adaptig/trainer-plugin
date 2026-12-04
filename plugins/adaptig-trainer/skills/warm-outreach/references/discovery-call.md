@@ -177,10 +177,11 @@ uses only what the notes say, and lists what is missing as questions to send.
 | Success | What they would call a good result |
 | Later stages | Any sign of Shift or Shape |
 | Programmes and prices | Which programmes came up, and any price said on the call, quoted as said, never in another currency |
+| Agreed format | What was agreed for the workshop: the programme, how many sessions and how long each runs, and the group size, kept apart from options that were only discussed. "Not agreed yet" when nothing was |
 | Next step | What was agreed, and its date |
 | Still open | What the call did not answer |
 
-The later steps work from this card: the price (how many people, which programme), the
+The later steps work from this card: the price (how many people, which programme, how many sessions and how long), the
 proposal (the problem in their words, who decides), the agenda (date, place, tools) and
 the workshop plan (their work, their tools, where people start). Paste it into each
 step.

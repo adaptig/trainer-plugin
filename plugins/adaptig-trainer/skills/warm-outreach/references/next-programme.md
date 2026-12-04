@@ -78,7 +78,8 @@ Keep it short enough to read on a phone: up to about 150 words.
   they are: "three people from finance", not their names.
 - **Survey results in the follow-up**, and in a later proposal to the same client, keep
   the rules of the client report (the `survey-report` skill). A score is given as the
-  report gives it, with its number of answers. No participant is named or singled out by what they answered, and
+  report gives it, with its number of answers, and never a result the report left out
+  (fewer than five answers). No participant is named or singled out by what they answered, and
   "the people clearly ahead" come from what the trainer saw in the room, not from who
   wrote which answer. A comment is quoted only under the report's three rules:
   no name; at least five distinct respondents in the workshop it came from,

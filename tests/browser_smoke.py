@@ -173,11 +173,12 @@ def run(draft, output):
     assert PUB["page_count"](max(output.glob("Two-zones-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)) == 6
 
     # Something wider than the slide is refused. The browser would otherwise shrink the
-    # whole deck to fit and print the rest on white. Here it is an image at its full size.
-    wide = ('<tr><td>09:00</td><td><img src="../adaptig-brand/logo/adaptig-wordmark.png" alt="Adaptig"></td>'
-            "<td>What happens in it</td></tr>")
+    # whole deck to fit and print the rest on white. Here it is one row of sixty cells:
+    # a line high, so the slide is not also too tall, and wider than the slide. The
+    # check's own width verdict is asserted, not the advice every refusal carries.
+    wide = "<tr>" + "<td>x</td>" * 60 + "</tr>"
     refused("Wide deck", deck(draft / "Wide deck.html", "Check the facts", rows=wide), ("--deck",),
-            "is wider than the")
+            "something is wider than the slide, or the footer holds too much")
 
     # The look is the template's. A deck with a style of its own is refused before any
     # browser runs, whatever the style does: here one that would clip the fifth slide's
