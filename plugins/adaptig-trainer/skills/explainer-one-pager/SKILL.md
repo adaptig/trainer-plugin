@@ -15,10 +15,13 @@ actual visual client leave-behind or workshop handout. Use the independent publi
 a verified one-page A4 PDF, or the companion workshop-pack renderer for a matched HTML
 collection. Commercial offers belong in the bundled `workshop-proposal` workflow and the
 trainer's current approved commercial process; an explainer is not a price offer.
+Slides for a client meeting belong in the bundled `client-presentation` skill, and a
+client report from survey results in the bundled `survey-report` skill. Both use this
+skill's brand pack and publisher.
 
 ## Pre-workshop agenda
 
-The page trainers use most is the agenda a client reads before the workshop (step 5 of
+The page trainers use most is the agenda a client reads before the workshop (step 6 of
 the trainer flow, `/adaptig-trainer:agenda`). It is built from the agreed proposal or a
 timed plan, not from research: skip the evidence step below. Use the compact sheet with
 these parts: title; date, time and place when given; who it is for; three to five things

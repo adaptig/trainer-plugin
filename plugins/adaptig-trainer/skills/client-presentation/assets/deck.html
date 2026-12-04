@@ -1,0 +1,271 @@
+<!doctype html>
+<!--
+  Adaptig client deck. Copy this file into a scratch folder, keep the slides the deck
+  needs, fill every slot and delete what is left over. Three to eight slides.
+
+  How it works:
+    - each slide is one section element with the class "slide"; the publisher prints
+      one 16:9 page for each and refuses a deck where a slide is hidden or is not
+      exactly one page: delete a slide the deck does not need, never hide it. The
+      deck is checked as it is printed, so a print style may not hide or move a
+      slide either. No script, and keep the title: it becomes the title of the PDF
+    - fill the content and do not restyle: leave the style block and the links as they
+      are, and add no style, style sheet, style attribute or hidden attribute of your
+      own. Close every element. The publisher compares this file with the shipped
+      template and refuses any difference
+    - the quote keeps its data-quote mark: the publisher reads it as the client's own
+      words, so a word such as "TODO" in a sentence they said is not refused. The
+      mark is read only where it stands here, on the p inside the quote box; on a
+      slide, a heading or a list it is refused. A slot is refused inside a quote too
+    - the client's name gets <span data-confirmed-name>…</span> only when the name
+      itself holds such a word and the trainer has confirmed it, and only in the
+      text of a slide: never in the title, which takes the plain name. A marked name
+      that is nothing but such a word is refused
+    - the fonts, colours, logo and shapes are the bundled brand kit: leave the
+      ../adaptig-brand/ links as they are, the publisher resolves them
+    - real logo and shape PNGs, never redrawn, stretched or recoloured; one shape a
+      slide at most
+    - too much on a slide: cut words or split the slide, never shrink the type
+    - nothing is held on one line: every cell and every long word wraps inside the
+      slide, and the publisher refuses a deck with something wider than a slide
+    - the footer line is the same on every slide
+-->
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<link rel="stylesheet" href="../adaptig-brand/fonts/fonts.css">
+<link rel="stylesheet" href="../adaptig-brand/tokens.css">
+<style>
+/* One PDF page for each slide, 16:9 at the size of a widescreen slide. */
+@page { size: 1280px 720px; margin: 0; }
+
+/* The pack's type ladder, on a base that reads from the back of a room. */
+:root {
+  --body: 24px;
+  --h1: calc(var(--body) * 2.7);
+  --h2: calc(var(--body) * 1.75);
+  --h3: calc(var(--body) * 1.2);
+  --caption: calc(var(--body) * 0.75);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #d9d4c7;               /* screen-only surround, never printed */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body { counter-reset: slide; }
+
+.slide {
+  position: relative;
+  width: 1280px;
+  min-height: 720px;                 /* a full slide grows, and the publisher sees it */
+  margin: 24px auto;
+  padding: 60px 76px 96px;
+  background: var(--paper-beige);
+  color: var(--charcoal-black);
+  font-family: var(--font-body);
+  font-size: var(--body);
+  line-height: 1.4;
+  counter-increment: slide;
+  isolation: isolate;                /* the shape stays behind this slide's content */
+  overflow-wrap: anywhere;           /* a long name, address or link wraps, never spills */
+  break-after: page;
+  page-break-after: always;
+}
+.slide:last-of-type { break-after: auto; page-break-after: auto; }
+@media print {
+  html, body { background: none; }
+  .slide { margin: 0; }
+}
+
+/* ---- Type ---------------------------------------------------------------- */
+.eyebrow {
+  font-size: var(--caption);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--orange-peel);
+  margin: 0 0 14px;
+}
+h1, h2, h3 { font-family: var(--font-display); margin: 0; }
+h1 { font-size: var(--h1); line-height: var(--lh-tight); font-weight: 800;
+     letter-spacing: -0.02em; max-width: 17ch; }
+h1 .accent { color: var(--orange-peel); }
+h2 { font-size: var(--h2); line-height: var(--lh-head); font-weight: 700;
+     letter-spacing: -0.01em; max-width: 26ch; margin-bottom: 28px; }
+h3 { font-size: var(--h3); line-height: var(--lh-head); font-weight: 700; margin-bottom: 8px; }
+p { margin: 0 0 16px; max-width: 46ch; }
+.standfirst { font-size: calc(var(--body) * 1.2); line-height: 1.35; color: var(--ink-soft);
+              margin: 24px 0 0; max-width: 34ch; }
+:lang(zh) h1, :lang(zh) h2, :lang(zh) h3, :lang(zh) .eyebrow {
+  font-family: var(--font-cjk); letter-spacing: 0; }
+
+/* ---- Title slide ---------------------------------------------------------- */
+.title { padding-top: 56px; display: flex; flex-direction: column; align-items: flex-start; }
+.title .wm { height: 112px; margin: -18px 0 34px -34px; }
+/* Pinned to the bottom while there is room; a long title pushes it down and the
+   slide grows, which the publisher refuses. */
+.title .byline { margin: auto 0 0; padding-top: 32px;
+                 font-size: var(--caption); line-height: 1.5; color: var(--ink-soft); }
+.title .byline strong { color: var(--charcoal-black); }
+
+/* ---- Points --------------------------------------------------------------- */
+.points { list-style: none; margin: 0; padding: 0; max-width: 44ch; }
+.points li { position: relative; padding-left: 34px; margin-bottom: 16px; }
+.points li::before { content: ""; position: absolute; left: 0; top: 0.5em;
+                     width: 14px; height: 14px; border-radius: 50%; background: var(--orange-peel); }
+.points strong { font-weight: 700; }
+
+/* ---- Their words ---------------------------------------------------------- */
+.heard { display: grid; grid-template-columns: 1.25fr 1fr; gap: 48px; align-items: start; }
+.quote { background: var(--sky-blue); padding: 28px 30px; }
+.quote p { font-family: var(--font-display); font-size: var(--h3); line-height: 1.3;
+           font-weight: 600; margin: 0 0 12px; }
+.quote .who { font-family: var(--font-body); font-size: var(--caption); font-weight: 400;
+              color: var(--charcoal-black); margin: 0; }
+
+/* ---- The day at a glance -------------------------------------------------- */
+/* The columns keep the widths set on the header cells, whatever is in them: a long
+   label wraps inside its cell and the table stays as wide as the slide. */
+.rows { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.rows th { text-align: left; font-family: var(--font-display); font-size: var(--caption);
+           font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+           color: var(--ink-soft); padding: 0 24px 10px 0;
+           border-bottom: 2px solid var(--charcoal-black); }
+.rows td { vertical-align: top; padding: 12px 24px 12px 0;
+           border-bottom: 1px solid var(--rule); }
+.rows td:first-child { font-family: var(--font-display); font-weight: 700; }
+.rows td:last-child, .rows th:last-child { padding-right: 0; }
+
+/* ---- Where this leads ----------------------------------------------------- */
+.stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.stage { background: var(--paper-deep); padding: 24px 24px 20px; border-top: 6px solid var(--rule); }
+.stage.now { border-top-color: var(--orange-peel); }
+.stage .when { font-size: var(--caption); font-weight: 700; letter-spacing: 0.1em;
+               text-transform: uppercase; color: var(--ink-soft); margin: 0 0 8px; }
+.stage.now .when { color: var(--orange-peel); }
+.stage p { font-size: calc(var(--body) * 0.86); margin: 0; }
+.aside { font-size: var(--caption); color: var(--ink-soft); margin: 20px 0 0; max-width: 70ch; }
+
+/* ---- Closing slide -------------------------------------------------------- */
+.dark { background: var(--charcoal-black); color: var(--paper-beige); }
+.dark h2 { max-width: 20ch; }
+.dark .eyebrow { color: var(--sky-blue); }
+.dark .contact { font-size: var(--body); line-height: 1.5; margin: 28px 0 0; }
+.dark .contact strong { font-weight: 700; }
+
+/* ---- Shape: one a slide at most, behind the content, cropped at the edge --- */
+.art { position: absolute; top: 0; left: 0; width: 1280px; height: 720px;
+       overflow: hidden; pointer-events: none; z-index: -1; }
+.art img { position: absolute; }
+
+/* ---- Wordmark: the real file, once, never stretched or recoloured ---------- */
+.wm { display: block; aspect-ratio: 6501 / 3126;
+      background: url("../adaptig-brand/logo/adaptig-wordmark.png") center / contain no-repeat; }
+
+/* ---- Footer: the same on every slide -------------------------------------- */
+.foot { position: absolute; left: 76px; right: 76px; top: 652px; height: 40px; margin: 0;
+        display: flex; align-items: center; justify-content: space-between;
+        font-size: 15px; color: var(--ink-soft); max-width: none; }
+.foot .wm { height: 40px; margin-left: -12px; }
+.foot .n::after { content: counter(slide); }
+.dark .foot { color: var(--paper-beige); }
+/* The wordmark ships in charcoal only and is never recoloured: on the dark slide it
+   sits on a paper plate. */
+.dark .foot .wm { background-color: var(--paper-beige); border-radius: 8px; margin-left: 0; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title. The client's name, what this is, who it is from. -->
+<section class="slide title">
+  <div class="art"><img src="../adaptig-brand/shapes/light-blue/quatrefoil.png"
+       style="width:560px; right:-170px; top:-150px; opacity:.7;" alt=""></div>
+  <span class="wm" role="img" aria-label="Adaptig"></span>
+  <p class="eyebrow">{{DECK_KIND}}</p>
+  <h1>{{DECK_TITLE}} <span class="accent">{{DECK_ACCENT}}</span></h1>
+  <p class="standfirst">{{STANDFIRST}}</p>
+  <p class="byline"><strong>{{TRAINER_NAME}}</strong> · {{TRAINER_ROLE}}<br>{{CLIENT}} · {{DATE_LONG}}</p>
+</section>
+
+<!-- 2. What we heard. The client's situation in their own words, from the notes card. -->
+<section class="slide">
+  <p class="eyebrow">{{HEARD_EYEBROW}}</p>
+  <h2>{{HEARD_TITLE}}</h2>
+  <div class="heard">
+    <ul class="points">
+      <li>{{HEARD_1}}</li>
+      <li>{{HEARD_2}}</li>
+      <li>{{HEARD_3}}</li>
+    </ul>
+    <div class="quote">
+      <p data-quote>{{HEARD_QUOTE}}</p>
+      <p class="who">{{HEARD_QUOTE_WHO}}</p>
+    </div>
+  </div>
+  <p class="foot"><span class="wm" role="img" aria-label="Adaptig"></span><span>{{FOOT}} · <span class="n"></span></span></p>
+</section>
+
+<!-- 3. What people will be able to do. Three or four outcomes from the proposal. -->
+<section class="slide">
+  <p class="eyebrow">{{OUTCOMES_EYEBROW}}</p>
+  <h2>{{OUTCOMES_TITLE}}</h2>
+  <ul class="points">
+    <li>{{OUTCOME_1}}</li>
+    <li>{{OUTCOME_2}}</li>
+    <li>{{OUTCOME_3}}</li>
+    <li>{{OUTCOME_4}}</li>
+  </ul>
+  <p class="foot"><span class="wm" role="img" aria-label="Adaptig"></span><span>{{FOOT}} · <span class="n"></span></span></p>
+</section>
+
+<!-- 4. How it runs. Four to six rows from the proposal's programme. -->
+<section class="slide">
+  <p class="eyebrow">{{PROGRAMME_EYEBROW}}</p>
+  <h2>{{PROGRAMME_TITLE}}</h2>
+  <table class="rows">
+    <thead><tr><th style="width:24%">{{COL_1}}</th><th style="width:28%">{{COL_2}}</th><th style="width:48%">{{COL_3}}</th></tr></thead>
+    <tbody>
+      <!-- <tr><td>…</td><td>…</td><td>…</td></tr>
+           Two time zones in the first cell: one on each line, with a <br> between. -->
+      {{PROGRAMME_ROWS}}
+    </tbody>
+  </table>
+  <p class="foot"><span class="wm" role="img" aria-label="Adaptig"></span><span>{{FOOT}} · <span class="n"></span></span></p>
+</section>
+
+<!-- 5. Where this leads. This offer first, then only the programmes that are not in this
+     proposal, not already bought and not declined. Delete the slide when nothing is
+     left, or when the trainer asks. -->
+<section class="slide">
+  <p class="eyebrow">{{JOURNEY_EYEBROW}}</p>
+  <h2>{{JOURNEY_TITLE}}</h2>
+  <div class="stages">
+    <div class="stage now"><p class="when">{{STAGE_1_WHEN}}</p><h3>{{STAGE_1_NAME}}</h3><p>{{STAGE_1_TEXT}}</p></div>
+    <div class="stage"><p class="when">{{STAGE_2_WHEN}}</p><h3>{{STAGE_2_NAME}}</h3><p>{{STAGE_2_TEXT}}</p></div>
+    <div class="stage"><p class="when">{{STAGE_3_WHEN}}</p><h3>{{STAGE_3_NAME}}</h3><p>{{STAGE_3_TEXT}}</p></div>
+  </div>
+  <p class="aside">{{JOURNEY_NOTE}}</p>
+  <p class="foot"><span class="wm" role="img" aria-label="Adaptig"></span><span>{{FOOT}} · <span class="n"></span></span></p>
+</section>
+
+<!-- 6. Next step. One decision, one date, and how to reach the trainer. -->
+<section class="slide dark">
+  <div class="art"><img src="../adaptig-brand/shapes/light-blue/asterisk.png"
+       style="width:500px; right:-150px; top:-210px; opacity:.9;" alt=""></div>
+  <p class="eyebrow">{{NEXT_EYEBROW}}</p>
+  <h2>{{NEXT_STEP}}</h2>
+  <ul class="points">
+    <li>{{NEXT_1}}</li>
+    <li>{{NEXT_2}}</li>
+  </ul>
+  <p class="contact"><strong>{{TRAINER_NAME}}</strong><br>{{TRAINER_CONTACT}}</p>
+  <p class="foot"><span class="wm" role="img" aria-label="Adaptig"></span><span>{{FOOT}} · <span class="n"></span></span></p>
+</section>
+
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 How a trainer turns one Spark workshop into the longer journey. The steps that touch
 the client read this page: the first message, the discovery call, the proposal, the
-workshop plan and the follow-up after the day. It holds no prices and no client names.
+client deck, the workshop plan, the client report and the follow-up after the day. It holds no prices and no client names.
 
 ## Why there is a next step
 
@@ -26,15 +26,17 @@ the client whether it is true for them; do not tell them it is.
 
 Take lengths, rhythm and group sizes from that page, never from memory.
 
-## Where it comes up in the eight steps
+## Where it comes up in the ten steps
 
 | Step | What to do |
 |---|---|
 | 1. Win the client | Present the workshop as the first step. One sentence on what usually follows. Do not unload the catalogue. |
 | 2. Discovery call | Listen for signs of a later stage and write them on the notes card. Do not pitch them yet. |
-| 4. Proposal | End with Possible next steps: the later stages this offer does not include, one line each, marked as not part of this offer and priced separately. Leave out a programme the client already has or declined. |
-| 6. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
-| 7. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
+| 4. Proposal | End with Possible next steps: only the programmes that are not in this proposal, not already bought and not declined, one line each, marked as not part of this offer and priced separately. When nothing is left, leave the list out. |
+| 5. Client deck | One slide, "Where this leads": this offer first, then only the programmes that are not in this proposal, not already bought and not declined, marked as not part of this offer. When nothing is left, drop the slide. |
+| 7. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
+| 8. Client report | The survey results show which next step fits. The plugin says so in a private note in the chat, never in the report. |
+| 9. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
 
 ## What you saw decides what you offer
 
@@ -74,7 +76,21 @@ Keep it short enough to read on a phone: up to about 150 words.
   workshop or from current approved Adaptig material.
 - **People by role, not by name,** unless the trainer says the client already knows who
   they are: "three people from finance", not their names.
-- **Never the programme they just finished, already have or declined.** After a Shift
+- **Survey results in the follow-up**, and in a later proposal to the same client, keep
+  the rules of the client report (the `survey-report` skill). A score is given as the
+  report gives it, with its number of answers, and never a result the report left out
+  (fewer than five different people answered). No participant is named or singled out by what they answered, and
+  "the people clearly ahead" come from what the trainer saw in the room, not from who
+  wrote which answer. A comment is quoted only under the report's three rules:
+  no name; at least five distinct respondents in the workshop it came from,
+  shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless those participants agreed to be
+  quoted; and nothing in its own words that would let the client work out who wrote it.
+  Otherwise give the theme in your own words, a theme too only from a workshop with at least five different people. A client's
+  results go to that client only: one client's score or comment never goes to another
+  client, into a referral message or into a public post without that client's yes.
+- **Never the programme the same team just finished or already has, never one the
+  client declined,** and never one that is in a proposal they already have. More Spark for
+  other teams that asked is fine. After a Shift
   or a Shape, offer only what the client does not have yet, or the check-in.
 - **Do not push.** A client who is not ready gets the 30-day check-in, not a second ask.
 

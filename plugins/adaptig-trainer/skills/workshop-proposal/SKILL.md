@@ -105,8 +105,10 @@ workshop. The programme holds only what this offer delivers. Later stages go in 
 optional **Possible next steps** list (`proposal.possibleNextSteps`), after the programme
 and price, unnumbered, one short line each: who it is for and what changes for them,
 with the plain clause above, and that it is not part of this offer. Never put a later
-stage in the numbered programme or the price table. Leave the list out when the trainer
-asks for that, or when the client has already said no to it.
+stage in the numbered programme or the price table. The list never holds a programme
+this proposal offers, one the client has already bought or one the client declined: a
+proposal for Shift does not list Shift as a next step. Leave the list out when nothing
+is left, or when the trainer asks for that.
 
 Price only what the trainer delivers and has given a fee for. A later stage the trainer
 would deliver with a certified trainer or with Adaptig gets no figure: write "not part of
@@ -157,7 +159,7 @@ Check both the draft and any generated file:
 | Learning and scope | Each component has an observable outcome, appropriate practice, an output/check, inclusions and clear client/trainer responsibilities. Proposed exercise/material scope is feasible and not described as already built. |
 | Commercials | The trainer's prices, units and currency agree; totals match tool results; taxes, expenses, assumptions, payment and validity are sourced or explicitly absent from an unpriced scope draft. |
 | Buyer read | A decision maker can understand what they get, why it matters, what they must provide and what decisions remain. Fix wording; never alter price or scope just to remove a blocker. |
-| Privacy and proof | No other client's names, fees, quotes or materials; only permissioned claims. No invented testimonial, participant count or credential. |
+| Privacy and proof | No other client's names, fees, quotes or materials; only permissioned claims. No invented testimonial, participant count or credential. This client's own survey results keep the client report's rules: a score with the number of answers to that question, no participant named, a quote only from a workshop with at least five distinct respondents (shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless those participants agreed), and no quote whose own words would let the client work out who wrote it. |
 | Output | All requested sections exist; sender, date and signature are present; no bracketed slots, review status, "draft"/"for discussion" labels, "unconfirmed" cells, private notes or unsupported attachment claims in the client copy. If rendered, inspect every page/slide for clipping and collisions; otherwise say layout was not reviewed. |
 | Plain words | Adaptig, Spark, Shift and Shape each get their plain clause at first mention; no unsourced claim about how other organisations buy. |
 | Trainer review | The trainer has read this version. A changed price or scope is shown to them again before it reaches the client. |
