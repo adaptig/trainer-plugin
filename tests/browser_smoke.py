@@ -56,8 +56,9 @@ def run(draft, output):
 
     def deck(path, text, rows=None, foot=None, words=None, style=None, change=None):
         source = deck_source.read_text(encoding="utf-8")
-        if rows is not None:
-            source = source.replace("{{PROGRAMME_ROWS}}", rows)
+        # The rows slot takes table rows, as the skill fills it; loose text there is refused.
+        source = source.replace("{{PROGRAMME_ROWS}}", rows if rows is not None else
+                                "<tr><td>09:00</td><td>{{ROW_TEXT}}</td><td>{{ROW_TEXT}}</td></tr>")
         if foot is not None:
             source = source.replace("{{FOOT}}", foot)
         if style is not None:
@@ -244,7 +245,9 @@ def run(draft, output):
     # The client report is the one-pager layout with its own page: one A4 page, or nothing.
     report_source = PUBLISHER.parents[2] / "survey-report/assets/report.html"
     def report_page(path, **words):
-        words = dict(words, LANG="en")
+        words = dict({"SCORE_ROWS": '<tr><td>How useful was the workshop for your work?</td>'
+                                    '<td class="result">4.4 of 5</td><td class="answers">14 answers</td></tr>'},
+                     **words, LANG="en")
         path.write_text(re.sub(r"\{\{(\w+)\}\}", lambda match: words.get(match[1], "Check the facts"),
                                report_source.read_text(encoding="utf-8")), encoding="utf-8")
         return path

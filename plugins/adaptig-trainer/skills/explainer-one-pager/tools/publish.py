@@ -1184,6 +1184,14 @@ def template_problems(page: Page, shipped: Page) -> list[str]:
             found.append(f'a link that is not a web or mail address: <a href="{node.attrs["href"][:60]}">')
         if "art" in node.classes() and (node.loose_text() or any(part.tag != "img" for part in node.walk())):
             found.append(f'something other than the shape in <{node.tag} class="art">')
+        # A table keeps its shape: rows in its body, cells in its rows. Text or another
+        # element loose there is moved out of the table by the browser, so the header is
+        # left over an empty body and the score lands above it.
+        if node.tag == "tbody" and (node.loose_text() or any(row.tag != "tr" for row in node.elements())):
+            found.append("text or markup loose in a table body: each result is a <tr> row of <td> cells")
+        if node.tag == "tr" and (node.loose_text() or any(cell.tag not in ("td", "th")
+                                                          for cell in node.elements())):
+            found.append("text or markup loose in a table row: everything in a row is in a <td> cell")
     return list(dict.fromkeys(found))
 
 

@@ -178,13 +178,16 @@ answers to questions such as "What will you do differently?" or "What will you t
 week?". Group them into two or three plain points with a count: "Eleven of 14 answers
 named a task they will try this week, most often reports." Requests and worries count
 too: more practice time, unclear rules, a tool they cannot use. With no such question in
-the survey, leave this part out and say so in the chat.
+the survey, leave this part out and say so in the chat. The same rule as for scores holds
+here: a question that fewer than five different people answered, counted the same way, gets
+no count, no summary and no recommendation built on it, since "1 of 1 said they will try
+reports" says what that person answered. Say in the chat what was left out.
 
 ## The recommendation
 
 One recommendation, for the client, that follows from these results: what to do in the
-next weeks so that people keep using what they learned. Name the result it rests on. Do
-not promise an outcome. Give no price.
+next weeks so that people keep using what they learned. Name the result it rests on,
+never on a result the report left out. Do not promise an outcome. Give no price.
 
 A later programme may be named in one plain sentence when the results point to it, as
 [next-programme.md](../warm-outreach/references/next-programme.md) says: Shift is a

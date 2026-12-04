@@ -3653,7 +3653,9 @@ class ClientDeckTest(unittest.TestCase):
         """A filled copy of the template, cut down or padded to `slides` slides."""
         import re
         text = re.sub(r"<!--.*?-->", "", self.TEMPLATE.read_text(encoding="utf-8"), flags=re.DOTALL)
-        text = re.sub(r"\{\{(\w+)\}\}", lambda slot: words.get(slot[1], "Checked text"), text)
+        row = "<tr><td>09:00</td><td>Checked text</td><td>Checked text</td></tr>"
+        text = re.sub(r"\{\{(\w+)\}\}", lambda slot: words.get(
+            slot[1], row if slot[1].endswith("_ROWS") else "Checked text"), text)
         head, *sections = re.split(r"(?=<section\b)", text)
         tail = sections[-1].split("</section>", 1)[1]
         sections[-1] = sections[-1].split("</section>", 1)[0] + "</section>"
@@ -4417,10 +4419,13 @@ class ClientReportTest(unittest.TestCase):
     def flat(path):
         return " ".join(path.read_text(encoding="utf-8").split())
 
+    ROW = '<tr><td>How useful was it?</td><td class="result">4.4 of 5</td><td class="answers">14 answers</td></tr>'
+
     def report(self):
         """A filled copy of the report template."""
         import re
-        text = re.sub(r"\{\{\w+\}\}", "Checked text", self.TEMPLATE.read_text(encoding="utf-8"))
+        text = re.sub(r"\{\{(\w+)\}\}", lambda slot: self.ROW if slot[1].endswith("_ROWS") else "Checked text",
+                      self.TEMPLATE.read_text(encoding="utf-8"))
         page = self.root / "report.html"
         page.write_text(text, encoding="utf-8")
         return page
@@ -4428,7 +4433,8 @@ class ClientReportTest(unittest.TestCase):
     def filled(self, **words):
         """A copy of the report template with the given slots filled and the rest checked text."""
         import re
-        text = re.sub(r"\{\{(\w+)\}\}", lambda slot: words.get(slot[1], "Checked text"),
+        text = re.sub(r"\{\{(\w+)\}\}", lambda slot: words.get(
+            slot[1], self.ROW if slot[1].endswith("_ROWS") else "Checked text"),
                       self.TEMPLATE.read_text(encoding="utf-8"))
         page = self.root / "report.html"
         page.write_text(text, encoding="utf-8")
@@ -4476,6 +4482,36 @@ class ClientReportTest(unittest.TestCase):
             with self.subTest(flags=flags), patch.object(sys, "stderr", new_callable=io.StringIO) as said:
                 code, report = self.run_main(page, self.one_page, *flags)
                 self.assertEqual(code, 1, report + said.getvalue())
+
+    def test_a_table_holds_rows_and_cells_not_loose_text(self):
+        # Text loose in a <tbody> is moved above the table by the browser and the header
+        # is left over an empty body; it was saved (Codex, round 18 of #10).
+        def never(*args, **options):
+            raise AssertionError("no browser runs for a page that breaks its table")
+        for rows, because in (("4.4 of 5, 14 answers", "loose in a table"),
+                              ("<p>4.4 of 5</p>", "loose in a table"),
+                              ("<tr>How useful was it?<td>4.4 of 5</td></tr>", "loose in a table row"),
+                              ("<tr><p>4.4 of 5</p></tr>", "loose in a table row")):
+            with self.subTest(rows=rows):
+                code, report = self.run_main(self.filled(SCORE_ROWS=rows), never, "--report")
+                self.assertEqual(code, 3, report)
+                self.assertIn(because, report)
+        code, report = self.run_main(self.filled(), self.one_page, "--report")
+        self.assertEqual(code, 0, report)
+        two = self.ROW + '<tr><td colspan="2">Asked after the day</td><td class="answers">9 answers</td></tr>'
+        code, report = self.run_main(self.filled(SCORE_ROWS=two), self.one_page, "--report")
+        self.assertEqual(code, 0, report)
+
+    def test_what_they_will_do_next_counts_people_too(self):
+        # "1 of 1 said they will try reports" gives away an optional answer (Codex,
+        # round 18 of #10).
+        section = self.flat(self.SKILL).split("## What changed, and what they will do next", 1)[1]
+        section = section.split("## The private note", 1)[0]
+        for needed in ("The same rule as for scores", "fewer than five different people",
+                       "no count, no summary and no recommendation built on it",
+                       "never on a result the report left out"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, section)
 
     def test_a_report_keeps_the_templates_one_page_wrapper(self):
         # The brand styles hang on <div class="page">. A report without it, with two, or
