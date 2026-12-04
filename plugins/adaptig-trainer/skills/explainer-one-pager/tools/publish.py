@@ -1404,6 +1404,31 @@ class _Pack:
         return _data_uri(target) if target else None
 
 
+# Attributes a browser reads as an address. An address is a local file when its scheme
+# is "file:", read the way a browser reads it (see _plain_link); in any other attribute,
+# alt text included, "file://" is words.
+_URL_ATTRIBUTES = frozenset(("href", "src", "srcset", "imagesrcset", "poster", "data", "action",
+                             "formaction", "xlink:href", "background", "cite", "longdesc",
+                             "manifest", "ping"))
+
+
+def _bare(address: str) -> str:
+    return "".join(ch for ch in address if ord(ch) > 32 and ch != "\x7f").lower()
+
+
+def _loads_a_file(name: str, value: str) -> bool:
+    """Does this attribute make the browser load a local file?"""
+    if name == "style":
+        return bool(re.search(r"""file:\s*[/\\]""", html_parser.unescape(value), re.IGNORECASE))
+    if name not in _URL_ATTRIBUTES:
+        return False
+    if name.endswith("srcset"):
+        addresses = [part.split()[0] for part in value.split(",") if part.split()]
+    else:
+        addresses = value.split() if name == "ping" else [value]
+    return any(_bare(address).startswith("file:") for address in addresses)
+
+
 def _no_file_urls(text: str) -> str:
     # Reject leftover file URLs in links and unsupported resource attributes such as srcset.
     if re.search(r"""file:\s*[/\\]""", html_parser.unescape(text), re.IGNORECASE):
@@ -1472,12 +1497,12 @@ def render_copy(page: Page, html: Path, photos: Sequence[Path] = (), check: str 
         return node.tag, attrs, None
 
     def checked(node: Node) -> tuple[str, dict[str, str], str | None]:
-        # A local file URL is refused where it loads something: an attribute, a style
-        # sheet, a script. In the page's words it is text: "I learned what a file:// URL
-        # is" is somebody's words.
+        # A local file URL is refused where it loads something: an address in an
+        # attribute, a style, a style sheet, a script. In the page's words and in alt
+        # text it is text: "I learned what a file:// URL is" is somebody's words.
         tag, attrs, raw = packed(node)
-        for value in attrs.values():
-            _no_file_urls(value)
+        if any(_loads_a_file(name, value) for name, value in attrs.items()):
+            raise ValueError("a local file URL is still present; use --photo for an approved image")
         _no_file_urls(raw if raw is not None else node.text() if tag in _RAW_TEXT else "")
         return tag, attrs, raw
 

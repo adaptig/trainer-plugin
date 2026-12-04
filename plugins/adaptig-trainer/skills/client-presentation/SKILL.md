@@ -53,9 +53,10 @@ the call has happened and there is no proposal yet. It shows only facts that hav
 source, and nothing the brief marked "not found". What the trainer does not know yet,
 such as the problem, who takes part and who decides, is written on the slide as a
 question for the client to answer in the meeting, never as a fact about the client. It
-describes the workshop in the standard format from
-[programme-formats.md](../brand-voice/references/programme-formats.md). Say in the chat
-that it holds no agreed programme yet.
+describes the workshop in the format, length and group size the notes or the transcript
+record as agreed with the client; only where they record none, the standard format from
+[programme-formats.md](../brand-voice/references/programme-formats.md), said in one line
+as that page asks. Say in the chat that it holds no proposal yet.
 
 Read [deck-spine.md](references/deck-spine.md) for the slides, what goes on each and
 where it comes from.

@@ -2815,6 +2815,16 @@ class StartOnboardingTest(unittest.TestCase):
         self.assertLess(table.index("client-deck"), table.index("contract"))
         self.assertLess(table.index("contract"), table.index(":agenda"))
 
+    def test_a_written_recap_moves_the_trainer_on_to_pricing(self):
+        # The transcript stays in the chat after the recap; "what's next" then is step 3
+        # (Codex, round 13 of #10).
+        for path in (PLUGIN / "commands/start.md", PLUGIN / "steps/start/SKILL.md"):
+            with self.subTest(path=path.parent.name):
+                start = " ".join(path.read_text(encoding="utf-8").split())
+                self.assertIn("has notes or a transcript but no recap or notes card yet", start)
+                self.assertIn("Once the recap and the notes card are written, a trainer who asks "
+                              "what's next is at step 3", start)
+
     def test_a_finished_report_moves_the_trainer_on_to_sharing(self):
         # After the report is written the survey results are still in the chat; having
         # them must not send the trainer back to step 8 (Codex, round 6 of #10).
@@ -3652,6 +3662,16 @@ class ClientDeckTest(unittest.TestCase):
         self.assertFalse(self.out.exists(), "a refused deck reached the folder")
         return report
 
+    def test_a_deck_from_the_call_notes_keeps_what_was_agreed(self):
+        # An agreed two-hour Spark stays two hours on the slides; the standard format is
+        # only for what the notes do not record (programme-formats.md; Codex, round 13 of #10).
+        skill = self.flat(PLUGIN / "skills/client-presentation/SKILL.md")
+        self.assertNotIn("It describes the workshop in the standard format from", skill)
+        for needed in ("the format, length and group size the notes or the transcript record as agreed",
+                       "only where they record none, the standard format from"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, skill)
+
     def test_a_first_meeting_deck_leads_back_to_the_call_not_to_the_contract(self):
         # A deck from the prospect brief alone has no agreed scope or price yet, so its
         # next step is the call recap, the price and the proposal (Codex, round 9 of #10).
@@ -4407,6 +4427,19 @@ class ClientReportTest(unittest.TestCase):
                         encoding="utf-8")
         with self.assertRaises(ValueError):
             PUB["render_copy"](PUB["Page"].read(page), page)
+        # Alt text and an address that only carries the words in its query are words too
+        # (Codex, round 13 of #10); an address that is a local file is refused.
+        for words in (text.replace('alt="Adaptig"', 'alt="Adaptig, not a file:///C:/logo path"', 1),
+                      text.replace("</h1>", '</h1><p><a href="https://example.com/?from=file:///C:/x">Read</a></p>', 1)):
+            with self.subTest(words=words[:0] or "text"):
+                page.write_text(words, encoding="utf-8")
+                PUB["render_copy"](PUB["Page"].read(page), page)
+        for loads in ('<p><img src=" FILE:///C:/photo.png" alt="Room"></p>',
+                      '<p><a href="fi&#9;le:///C:/notes.html">Notes</a></p>'):
+            with self.subTest(loads=loads):
+                page.write_text(text.replace("</h1>", "</h1>" + loads, 1), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    PUB["render_copy"](PUB["Page"].read(page), page)
 
     def test_other_teams_may_still_get_more_spark(self):
         # "More Spark for other teams" and "never the programme they just finished" no
@@ -4417,6 +4450,12 @@ class ClientReportTest(unittest.TestCase):
         reference = self.flat(PLUGIN / "skills/warm-outreach/references/next-programme.md")
         self.assertIn("More Spark for other teams that asked is fine", reference)
         self.assertNotIn("Never the programme they just finished, already have or declined", reference)
+        for path in (PLUGIN / "commands/share-workshop.md", PLUGIN / "steps/share-workshop/SKILL.md"):
+            with self.subTest(path=path.name):
+                share = self.flat(path)
+                self.assertNotIn("Never offer the programme the client has just finished", share)
+                self.assertIn("Never offer the programme the same team has just finished or already has", share)
+                self.assertIn("more Spark for other teams that asked is fine", share)
 
     def test_shift_candidates_come_from_the_room_not_from_the_survey(self):
         # A named survey export must not pick people for Shift: candidates are the ones
