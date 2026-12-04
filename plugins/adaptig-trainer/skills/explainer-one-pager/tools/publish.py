@@ -314,7 +314,7 @@ _PHRASE = re.compile(_PHRASES, re.IGNORECASE)
 # somebody's words: neither is read here.
 _DRAFT_LABEL = re.compile(
     r"(?:^|[\[(（【])\s*(?P<a>draft)\b(?=\s*(?:[:：–—\])）】]|-\s|$))"
-    r"|[—–(:（：]\s*(?P<b>draft)(?=\s*[)）]?[.。\s]*$)"
+    r"|(?:[—–(:（：]|\s-)\s*(?P<b>draft)(?=\s*[)）]?[.。\s]*$)"
     r"|(?-i:\b(?P<c>DRAFT)\b)", re.IGNORECASE)
 
 

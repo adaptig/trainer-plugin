@@ -173,7 +173,7 @@ class PublisherTest(unittest.TestCase):
                      "<p>[Draft] Workshop results</p>", "<p>Workshop results (draft)</p>",
                      "<p>Status: draft</p>", '<p class="eyebrow">DRAFT</p>',
                      "<p>Workshop results DRAFT v2</p>", "<td>Draft</td>",
-                     "<p>Draft – workshop results</p>",
+                     "<p>Draft – workshop results</p>", "<h1>Workshop results - draft</h1>",
                      "<title>DRAFT: Workshop results</title><p>Results</p>"):
             with self.subTest(body=body):
                 found = self.problems(body)
@@ -181,6 +181,7 @@ class PublisherTest(unittest.TestCase):
         for body in ("<li>Draft your first prompt</li>",
                      "<p>A draft is a first version: check it before it goes out.</p>",
                      "<p>We reviewed the draft proposal together.</p>",
+                     "<p>Two hours - then a re-draft</p>", "<p>Our first-draft habit</p>",
                      "<blockquote data-quote>DRAFT: my first prompt was far too long.</blockquote>",
                      "<blockquote data-quote>I wrote a draft with AI and fixed it.</blockquote>"):
             with self.subTest(body=body):
@@ -3694,6 +3695,22 @@ class ClientDeckTest(unittest.TestCase):
         self.assertFalse(self.out.exists(), "a refused deck reached the folder")
         return report
 
+    def test_a_deck_from_an_unpriced_proposal_goes_back_to_pricing(self):
+        # A scope draft has no fee, so the contract cannot be filled in; the deck sends the
+        # trainer to step 3 and a priced proposal first (Codex, round 16 of #10).
+        self.assertIn("For a deck made from an unpriced scope draft, end with: \"Before the service "
+                      "agreement, step 3, price it: `/adaptig-trainer:price-workshop`, then step 4 "
+                      "again for the priced proposal: `/adaptig-trainer:proposal`\"", self.flat(self.COMMAND))
+        step = self.flat(PLUGIN / "steps/client-deck/SKILL.md")
+        for needed in ("For a deck made from an unpriced scope draft, end with: \"Before the service "
+                       "agreement, step 3, price it:", "then step 4 again for the priced proposal:",
+                       "For a deck made from a priced proposal, end with"):
+            with self.subTest(step=needed):
+                self.assertIn(needed, step)
+        for path in (PLUGIN / "commands/start.md", PLUGIN / "steps/start/SKILL.md"):
+            with self.subTest(path=path.parent.name):
+                self.assertIn("agreed to an unpriced scope draft is at step 3 first", self.flat(path))
+
     def test_a_deck_from_the_call_notes_keeps_what_was_agreed(self):
         # An agreed two-hour Spark stays two hours on the slides; the standard format is
         # only for what the notes do not record (programme-formats.md; Codex, round 13 of #10).
@@ -3723,7 +3740,7 @@ class ClientDeckTest(unittest.TestCase):
                  '"After the meeting, paste your notes or the transcript into step 2 for the recap '
                  'and the notes card: `/adaptig-trainer:discovery-call`, then step 3, price it: '
                  '`/adaptig-trainer:price-workshop`, and step 4, the proposal: `/adaptig-trainer:proposal`".')
-        after = ('For a deck made from the proposal, end with: "Once they say yes: the service '
+        after = ('For a deck made from a priced proposal, end with: "Once they say yes: the service '
                  'agreement, `/adaptig-trainer:contract`')
         notes = ('For a deck made from the call notes before there is a proposal, end with: '
                  '"Next, step 3, price it: `/adaptig-trainer:price-workshop`, then step 4, the '
@@ -4507,6 +4524,18 @@ class ClientReportTest(unittest.TestCase):
                 page.write_text(text.replace("</h1>", "</h1>" + loads, 1), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     PUB["render_copy"](PUB["Page"].read(page), page)
+
+    def test_a_total_or_the_full_table_never_gives_back_a_result_left_out(self):
+        # "9 of 10" for one workshop and "9 of 11" for all of them tells the client what the
+        # lone answer in the other was; the full table sent from the chat is read by the
+        # client too (Codex, round 16 of #10).
+        skill = self.flat(self.SKILL)
+        spine = self.flat(PLUGIN / "skills/survey-report/references/report-spine.md")
+        rule = "no total for that question either"
+        for name, text in (("skill", skill), ("spine", spine)):
+            with self.subTest(text=name):
+                self.assertIn(rule, text)
+        self.assertIn("holding only what passed the same rules as the page", skill)
 
     def test_no_result_gives_away_one_persons_answer(self):
         # "0 of 1 found it useful" after a one-to-one session names nobody and still says

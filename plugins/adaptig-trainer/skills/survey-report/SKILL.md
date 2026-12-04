@@ -113,7 +113,10 @@ profile or in any other file.
 - **Several workshops stay apart.** Each workshop has its own row, its own score and its
   own number of answers. A figure for all of them together is given only when the
   question and the scale were the same in each. It is calculated from all the answers
-  together, never an average of averages, and it is labelled as the total.
+  together, never an average of averages, and it is labelled as the total. When one
+  workshop's result for a question was left out (fewer than five answers), give no total for that question either:
+  "9 of 10" for one workshop and "9 of 11" for all of them tells the client what the
+  other one answered.
 - **A change needs two measurements.** "Confidence went from 2.6 to 3.9" needs a before
   and an after answer in the results. Give both numbers of answers. One score after the
   day shows no change.
@@ -277,7 +280,8 @@ This skill adds only the report page, [assets/report.html](assets/report.html).
 
 More than fits on one page, for example four workshops with six questions each: put the
 two or three questions that matter most on the page and give the full table in the
-chat for the trainer to send with it.
+chat for the trainer to send with it, holding only what passed the same rules as the page: a
+result the report left out stays out of the table, and so does a total that would give it back.
 
 ## The private note
 
