@@ -283,11 +283,12 @@ After the report, give the trainer a private note in the chat only. It never goe
 report or in any file the client can open. Four short parts:
 
 1. **What the results point to.** Follow the table "What you saw decides what you
-   offer" in `next-programme.md`: people who are clearly ahead or ask how to go further
-   point to Shift, with them as the first candidates; questions about rules, risk, tools
-   or direction point to Shape; both point to both; high scores and other teams asking
-   point to more Spark workshops; none of these points to the 30-day check-in only.
-   Name the answers it rests on. Offer never the programme the client already has or
+   offer" in `next-programme.md`: answers asking how to go further point to Shift;
+   questions about rules, risk, tools or direction point to Shape; both point to both;
+   high scores and other teams asking point to more Spark workshops; none of these points
+   to the 30-day check-in only. Name the answers it rests on, never a person: candidates
+   for Shift come only from what the trainer saw in the room (the people clearly ahead),
+   never from who wrote an answer, a named survey export included. Offer never the programme the client already has or
    declined, and never one that is in a proposal they already have.
 2. **How to hand the report over.** Suggest a short call with the person who hired the
    trainer to walk them through the results, in place of only sending the file. That

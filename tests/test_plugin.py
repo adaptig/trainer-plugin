@@ -123,12 +123,16 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(self.problems("<blockquote data-quote>TBD / TODO</blockquote>"), ["TBD", "TODO"])
 
     def test_a_real_quote_may_begin_with_a_marker_word(self):
-        # A label is an unmistakable instruction about the page itself: the marker and
-        # then "add/insert/fill in/replace/paste … quote|here|name|text", "quote …", or
-        # three words at most. Somebody's words that start with "TODO:" are kept as
-        # written, an action item included (Codex, rounds 6 to 9 of #10).
+        # A label is the marker alone, or the marker and an explicit instruction to fill
+        # in the quote itself ("add a quote", "insert the client's words", "fill in
+        # here"). Somebody's words that start with "TODO:" are kept as written, a short
+        # action item and one that mentions writing included (Codex, rounds 6 to 10 of #10).
         for words in ("TODO: I will check AI summaries against the original before sending them.",
                       "TODO: Check AI citations against the original sources.",
+                      "TODO: Verify source links.",
+                      "TODO: write the summary text for my manager before Friday.",
+                      "TODO: fill in the expense report later.",
+                      "TODO: replace my old prompts with the new ones.",
                       "TODO: verify every number the assistant gives me.",
                       "TODO: Check the source before sharing. The workshop helped me make that a habit.",
                       "TBD: that was every second line of my notes. Now I decide on the spot."):
@@ -136,13 +140,35 @@ class PublisherTest(unittest.TestCase):
                          f'<div class="quote"><p data-quote>{words}</p></div>'):
                 with self.subTest(body=body):
                     self.assertEqual(self.problems(body), [])
-        for words, found in (("TODO: quote", "TODO"), ("TBD: Head of sales", "TBD"),
+        for words, found in (("TODO", "TODO"), ("[TBD]", "TBD"), ("TODO: quote", "TODO"),
                              ("TODO: insert the quote here", "TODO"), ("TODO: fill in later", "TODO"),
+                             ("TODO: add here", "TODO"),
                              ("TBD: add a quote from the room", "TODO".replace("TODO", "TBD")),
                              ("TODO: replace with the client's words", "TODO"),
                              ("TODO: a quote from the sales team", "TODO")):
             with self.subTest(words=words):
                 self.assertEqual(self.problems(f"<blockquote data-quote>{words}</blockquote>"), [found])
+
+    def test_a_draft_label_is_refused_in_the_pages_own_text(self):
+        # The skills tell the trainer the page carries no "draft"; a heading that says so
+        # was handed over (Codex, round 10 of #10). Ordinary uses of the word, and any in
+        # a marked quote, stay.
+        for body in ("<h1>DRAFT: Workshop results</h1>", "<h1>Draft: Workshop results</h1>",
+                     "<p>[Draft] Workshop results</p>", "<p>Workshop results (draft)</p>",
+                     "<p>Status: draft</p>", '<p class="eyebrow">DRAFT</p>',
+                     "<p>Workshop results DRAFT v2</p>", "<td>Draft</td>",
+                     "<p>Draft – workshop results</p>",
+                     "<title>DRAFT: Workshop results</title><p>Results</p>"):
+            with self.subTest(body=body):
+                found = self.problems(body)
+                self.assertTrue(found and all(item.casefold() == "draft" for item in found), found)
+        for body in ("<li>Draft your first prompt</li>",
+                     "<p>A draft is a first version: check it before it goes out.</p>",
+                     "<p>We reviewed the draft proposal together.</p>",
+                     "<blockquote data-quote>DRAFT: my first prompt was far too long.</blockquote>",
+                     "<blockquote data-quote>I wrote a draft with AI and fixed it.</blockquote>"):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(body), [])
 
     def test_a_mark_covers_one_quote_or_one_name_and_nothing_around_it(self):
         long = "I used AI for my TODO list and it helped. " * 12
@@ -3605,6 +3631,10 @@ class ClientDeckTest(unittest.TestCase):
                  '`/adaptig-trainer:price-workshop`, and step 4, the proposal: `/adaptig-trainer:proposal`".')
         after = ('For a deck made from the proposal, end with: "Once they say yes: the service '
                  'agreement, `/adaptig-trainer:contract`')
+        notes = ('For a deck made from the call notes before there is a proposal, end with: '
+                 '"Next, step 3, price it: `/adaptig-trainer:price-workshop`, then step 4, the '
+                 'proposal: `/adaptig-trainer:proposal`".')
+        self.assertIn(notes, command)
         self.assertIn(first, command)
         self.assertIn(after, command)
         self.assertEqual(command.count("/adaptig-trainer:contract"), 1)
@@ -4295,6 +4325,41 @@ class ClientReportTest(unittest.TestCase):
             with self.subTest(flags=flags), patch.object(sys, "stderr", new_callable=io.StringIO) as said:
                 code, report = self.run_main(page, self.one_page, *flags)
                 self.assertEqual(code, 1, report + said.getvalue())
+
+    def test_a_report_keeps_the_templates_one_page_wrapper(self):
+        # The brand styles hang on <div class="page">. A report without it, with two, or
+        # with text beside it was handed over (Codex, round 10 of #10).
+        def never(*args, **options):
+            raise AssertionError("a browser was started for a report without its page wrapper")
+        text = self.report().read_text(encoding="utf-8")
+        start, end = text.index("<body>") + len("<body>"), text.index("</body>")
+        wrapper = text[start:end]
+        page = self.root / "unwrapped.html"
+        for name, body in (("no wrapper", "\n<p>10 responses</p>\n"),
+                           ("two wrappers", wrapper + wrapper),
+                           ("text beside it", "\nResults" + wrapper)):
+            with self.subTest(name):
+                page.write_text(text[:start] + body + text[end:], encoding="utf-8")
+                code, report = self.run_main(page, never, "--report")
+                self.assertEqual(code, 3, report)
+                self.assertIn('the template\'s one <div class="page">', report)
+                self.assertFalse(self.out.exists(), "a refused report reached the folder")
+        # Unused sections inside the wrapper may still go.
+        inner = wrapper[:wrapper.index('<div class="sources">')] + "</div>\n"
+        page.write_text(text[:start] + inner + text[end:], encoding="utf-8")
+        code, report = self.run_main(page, self.one_page, "--report")
+        self.assertEqual(code, 0, report)
+
+    def test_shift_candidates_come_from_the_room_not_from_the_survey(self):
+        # A named survey export must not pick people for Shift: candidates are the ones
+        # the trainer saw in the room (next-programme.md; Codex, round 10 of #10).
+        skill = self.flat(self.SKILL)
+        self.assertNotIn("people who are clearly ahead or ask how to go further point to Shift, "
+                         "with them as the first candidates", skill)
+        for needed in ("candidates for Shift come only from what the trainer saw in the room",
+                       "never from who wrote an answer, a named survey export included"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, skill)
 
     def test_a_link_in_a_report_is_a_web_or_mail_address(self):
         def never(*args, **options):

@@ -306,6 +306,18 @@ _PHRASES = (r"ready for your review|review before use|\bdraft material\b|"
 # is an unfilled venue. A trainer whose own line needs such a word rewords it.
 _REVIEW_WORDING = re.compile(rf"{_PHRASES}|lorem ipsum|\b(?:TBD|TODO)\b", re.IGNORECASE)
 _PHRASE = re.compile(_PHRASES, re.IGNORECASE)
+# A draft label in the page's own text: "DRAFT: Results", "[Draft]", "Results (draft)",
+# "Status: draft", a cell that says only "Draft", or DRAFT in capitals anywhere. "Draft
+# your first prompt" and "the draft proposal" are ordinary words, and a marked quote is
+# somebody's words: neither is read here.
+_DRAFT_LABEL = re.compile(
+    r"(?:^|[\[(（【])\s*(?P<a>draft)\b(?=\s*(?:[:：–—\])）】]|-\s|$))"
+    r"|[—–(:（：]\s*(?P<b>draft)(?=\s*[)）]?[.。\s]*$)"
+    r"|(?-i:\b(?P<c>DRAFT)\b)", re.IGNORECASE)
+
+
+def _drafts(text: str) -> list[str]:
+    return [m.group("a") or m.group("b") or m.group("c") for m in _DRAFT_LABEL.finditer(text)]
 _STATUS = r"unconfirmed|not supplied|not confirmed|to be confirmed|待確認|未確認|待定|待确认|未确认"
 _STATUS_LINE = re.compile(
     rf"^\s*(?:{_STATUS})[.。\s]*$|[—–(:（：]\s*(?:{_STATUS})\s*[)）]?[.。\s]*$",
@@ -334,17 +346,21 @@ NAME_LENGTH = 60
 QUOTE_LENGTH = 400
 _WORD = r"(?:TBD|TODO)"
 _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|find|decide|remove|fix)"
-# A whole quote that is a label for whoever fills the page in: "TODO: add a quote",
-# "[TBD: quote from the room]", "TODO: insert the client's words here", "TBD: Head of
-# sales". That is the marker, then an instruction about the page itself in one sentence
-# (a quote, a placeholder, or adding, inserting, filling in or replacing a quote, words,
-# a name or text), or no more than three words. Somebody's words that begin with the
-# marker are a quote, an action item included ("TODO: Check AI citations against the
-# original sources."). Group 1: the marker; "rest": what follows it.
+# A whole quote that is a label for whoever fills the page in: the marker alone ("TBD",
+# "[TODO]"), or the marker and, in one sentence, an instruction to fill in the quote
+# itself: "TODO: quote", "TODO: a quote from the sales team", "TBD: add a quote from the
+# room", "TODO: replace with the client's words", "TODO: fill in later". Anything else
+# that begins with the marker is somebody's words, a short action item included ("TODO:
+# Verify source links.", "TODO: fill in the expense report later."). Group 1: the
+# marker; "rest": what follows it.
 _LABEL = re.compile(rf"^\W*({_WORD})\b\s*[:：]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
-_LABEL_START = re.compile(r"(?:(?:an?\s+)?quotes?|placeholder|here)\b"
-                          r"|(?:add|insert|fill(?:\s+in)?|replace|paste|put|write)\b[^.!?]{0,60}?"
-                          r"\b(?:quotes?|words|name|text|comment|here|later)\b", re.IGNORECASE)
+_FILL = r"(?:add|insert|fill(?:\s+(?:it\s+)?in)?|replace|paste|put)"
+_LABEL_START = re.compile(
+    r"(?:(?:an?|the)\s+)?(?:quotes?|placeholder)\b"
+    rf"|{_FILL}\s+(?:(?:it|this|one)\s+)?(?:here|later)\W*$"
+    rf"|{_FILL}\b[^.!?]{{0,60}}?\b(?:quotes?|comment|placeholder"
+    r"|(?:client|participant|person|someone|their)(?:'s|’s|s'|s)?\s+(?:own\s+)?words)\b",
+    re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?。！？]\s+\w")
 
 
@@ -354,7 +370,7 @@ def _label(whole: str) -> str | None:
     if found is None:
         return None
     rest = found.group("rest").strip()
-    if len(re.findall(r"\w+", rest)) <= 3:
+    if not re.search(r"\w", rest):
         return found.group(1)
     if _LABEL_START.match(rest) and not _SENTENCE_END.search(rest):
         return found.group(1)
@@ -786,6 +802,7 @@ def _plain_problems(shown: str, names: Sequence[str], where: str, markup: bool =
         shown = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", shown)
     found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(shown))
     found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(shown))
+    found.extend(_drafts(shown))
     return found
 
 
@@ -867,6 +884,7 @@ def _scan_page(page: Page) -> tuple[list[str], list[str]]:
         found.extend(slot.group(0) for slot in _SLOT.finditer(line))
         found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))
+        found.extend(_drafts(line))
     for quote in quotes:
         inside = [part for part in quote.walk() if NAME_MARK in part.attrs]
         found.extend(f"{NAME_MARK} on <{part.tag}>" for part in inside if not _name_place(part))
@@ -1107,6 +1125,15 @@ def template_problems(page: Page, shipped: Page) -> list[str]:
         found.append("the head is not in the template's order")
     if head.loose_text() or any(node.elements() for node in head.elements()):
         found.append("text or markup in the head that the template does not have")
+    # A template made of one frame (the report's <div class="page">, which the brand
+    # styles hang on) keeps that one frame and nothing beside it; inside it, a section
+    # the page does not need may go.
+    frame_of = [(node.tag, node.classes()) for node in model_body.elements()]
+    if len(frame_of) == 1 and ([(node.tag, node.classes()) for node in body.elements()] != frame_of
+                               or body.loose_text()):
+        tag, classes = frame_of[0]
+        found.append(f'the body is not the template\'s one <{tag} class="{" ".join(classes)}"> '
+                     f"with nothing beside it")
     # The body: the template's elements and attributes, and its style attributes in their places.
     tags = {node.tag for node in model_body.walk()} | _CONTENT_TAGS
     attributes: dict[str, set[str]] = {}
