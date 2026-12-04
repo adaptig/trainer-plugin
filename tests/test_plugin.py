@@ -123,10 +123,13 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(self.problems("<blockquote data-quote>TBD / TODO</blockquote>"), ["TBD", "TODO"])
 
     def test_a_real_quote_may_begin_with_a_marker_word(self):
-        # A label is the marker and then an order or the word "quote", in one short
-        # sentence. Somebody's words that start with "TODO:" are kept as written
-        # (Codex, rounds 6 to 8 of #10).
+        # A label is an unmistakable instruction about the page itself: the marker and
+        # then "add/insert/fill in/replace/paste … quote|here|name|text", "quote …", or
+        # three words at most. Somebody's words that start with "TODO:" are kept as
+        # written, an action item included (Codex, rounds 6 to 9 of #10).
         for words in ("TODO: I will check AI summaries against the original before sending them.",
+                      "TODO: Check AI citations against the original sources.",
+                      "TODO: verify every number the assistant gives me.",
                       "TODO: Check the source before sharing. The workshop helped me make that a habit.",
                       "TBD: that was every second line of my notes. Now I decide on the spot."):
             for body in (f"<blockquote data-quote>{words}</blockquote>",
@@ -134,7 +137,9 @@ class PublisherTest(unittest.TestCase):
                 with self.subTest(body=body):
                     self.assertEqual(self.problems(body), [])
         for words, found in (("TODO: quote", "TODO"), ("TBD: Head of sales", "TBD"),
-                             ("TODO: check the wording with the client", "TODO"),
+                             ("TODO: insert the quote here", "TODO"), ("TODO: fill in later", "TODO"),
+                             ("TBD: add a quote from the room", "TODO".replace("TODO", "TBD")),
+                             ("TODO: replace with the client's words", "TODO"),
                              ("TODO: a quote from the sales team", "TODO")):
             with self.subTest(words=words):
                 self.assertEqual(self.problems(f"<blockquote data-quote>{words}</blockquote>"), [found])
@@ -3289,6 +3294,15 @@ class CallResearchAndRecapTest(unittest.TestCase):
         self.assertIn("never add, convert, round or correct a price", command)
 
 
+    def test_the_card_alone_is_honoured_after_the_call_too(self):
+        # The closing rule gave all three parts even when the trainer asked for only the
+        # card (Codex, round 9 of #10).
+        for path in (PLUGIN / "commands/discovery-call.md", PLUGIN / "steps/discovery-call/SKILL.md"):
+            with self.subTest(file=path.parent.name + "/" + path.name):
+                flat = self.flat(path)
+                self.assertIn("After the call, give the recap, the email draft and the notes card in one "
+                              "reply, unless the trainer asked for only the card.", flat)
+
     def test_a_pasted_transcript_has_one_default_route(self):
         rows = [row for row in self.OUTREACH.read_text(encoding="utf-8").splitlines()
                 if row.startswith("|") and row.count("|") >= 3]
@@ -3581,6 +3595,22 @@ class ClientDeckTest(unittest.TestCase):
         self.assertFalse(self.out.exists(), "a refused deck reached the folder")
         return report
 
+    def test_a_first_meeting_deck_leads_back_to_the_call_not_to_the_contract(self):
+        # A deck from the prospect brief alone has no agreed scope or price yet, so its
+        # next step is the call recap, the price and the proposal (Codex, round 9 of #10).
+        command = self.flat(self.COMMAND)
+        first = ('For a deck made from the prospect brief alone, before a first meeting, end with: '
+                 '"After the meeting, paste your notes or the transcript into step 2 for the recap '
+                 'and the notes card: `/adaptig-trainer:discovery-call`, then step 3, price it: '
+                 '`/adaptig-trainer:price-workshop`, and step 4, the proposal: `/adaptig-trainer:proposal`".')
+        after = ('For a deck made from the proposal, end with: "Once they say yes: the service '
+                 'agreement, `/adaptig-trainer:contract`')
+        self.assertIn(first, command)
+        self.assertIn(after, command)
+        self.assertEqual(command.count("/adaptig-trainer:contract"), 1)
+        step = self.flat(PLUGIN / "steps/client-deck/SKILL.md")
+        self.assertIn("For a deck made from the prospect brief alone, before a first meeting", step)
+
     def test_an_emptied_slide_is_refused_before_any_browser(self):
         # A slide whose content was cleared still prints as a page: the footer and the
         # shape are not content (Codex, round 8 of #10).
@@ -3602,7 +3632,7 @@ class ClientDeckTest(unittest.TestCase):
             with self.subTest(href=href):
                 changed = text.replace("</section>", f'<p><a href="{href}">More</a></p></section>', 1)
                 self.assertNotEqual(changed, text)
-                self.refused_before_any_browser(changed, "a link that is not a web address")
+                self.refused_before_any_browser(changed, "a link that is not a web or mail address")
 
     def test_the_browsers_copy_is_refused_from_its_first_byte(self):
         # A comment that mentions the end of the body, after it and inside it, moves nothing:
@@ -4273,15 +4303,14 @@ class ClientReportTest(unittest.TestCase):
         page = self.root / "linked.html"
         for href in ("javascript:alert(1)", "JaVaScRiPt:alert(1)", "java&#9;script:alert(1)",
                      "&#32;javascript:alert(1)", "data:text/html,alert(1)", "vbscript:x",
-                     "file:///etc/passwd", "notes.html"):
+                     "file:///etc/passwd", "notes.html", "#scores"):
             with self.subTest(href=href):
                 page.write_text(text.replace("</h1>", f'</h1><p><a href="{href}">Read more</a></p>', 1),
                                 encoding="utf-8")
                 code, report = self.run_main(page, never, "--report")
                 self.assertEqual(code, 3, report)
-                self.assertIn("a link that is not a web address", report)
-        for href in ("https://example.com/survey", "http://example.com", "mailto:hello@example.com",
-                     "#scores"):
+                self.assertIn("a link that is not a web or mail address", report)
+        for href in ("https://example.com/survey", "http://example.com", "mailto:hello@example.com"):
             with self.subTest(href=href):
                 page.write_text(text.replace("</h1>", f'</h1><p><a href="{href}">Read more</a></p>', 1),
                                 encoding="utf-8")

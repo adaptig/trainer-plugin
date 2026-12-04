@@ -335,12 +335,16 @@ QUOTE_LENGTH = 400
 _WORD = r"(?:TBD|TODO)"
 _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|find|decide|remove|fix)"
 # A whole quote that is a label for whoever fills the page in: "TODO: add a quote",
-# "[TBD: quote from the room]", "TODO add a quote here", "TBD: Head of sales". That is the
-# marker, then an order or the word "quote" in one sentence, or no more than three words.
-# Somebody's words that begin with the marker ("TODO: I check every summary now.") are
-# a quote. Group 1: the marker; "rest": what follows it.
+# "[TBD: quote from the room]", "TODO: insert the client's words here", "TBD: Head of
+# sales". That is the marker, then an instruction about the page itself in one sentence
+# (a quote, a placeholder, or adding, inserting, filling in or replacing a quote, words,
+# a name or text), or no more than three words. Somebody's words that begin with the
+# marker are a quote, an action item included ("TODO: Check AI citations against the
+# original sources."). Group 1: the marker; "rest": what follows it.
 _LABEL = re.compile(rf"^\W*({_WORD})\b\s*[:：]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
-_LABEL_START = re.compile(rf"(?:{_ORDER}|(?:an?\s+)?quotes?|here|placeholder)\b", re.IGNORECASE)
+_LABEL_START = re.compile(r"(?:(?:an?\s+)?quotes?|placeholder|here)\b"
+                          r"|(?:add|insert|fill(?:\s+in)?|replace|paste|put|write)\b[^.!?]{0,60}?"
+                          r"\b(?:quotes?|words|name|text|comment|here|later)\b", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?。！？]\s+\w")
 
 
@@ -995,8 +999,8 @@ def own_title(html: Path) -> str:
 #   - an element carries only the attributes the template gives that element, and a
 #     few that hold content (a link's address, a cell's span). So no `hidden`, `width`
 #     or `height`, and no handler;
-#   - a link goes to a web address, a mail address or a place on the page, never to
-#     anything that runs (javascript:, data:) or to a file beside the page;
+#   - a link goes to a web or a mail address, never to anything that runs
+#     (javascript:, data:), to a file beside the page, or to a place on the page;
 #   - a `style` attribute stands only where the template has one, with its value;
 #   - the box for the shape (class "art") holds the shape and nothing else, because the
 #     slide check leaves that box alone: the shape is cropped at the slide's edge;
@@ -1015,14 +1019,17 @@ _LINK_SCHEMES = ("https:", "http:", "mailto:")
 
 
 def _plain_link(href: str) -> bool:
-    """A web address, a mail address or a place on the page; never one that runs something.
+    """A web or a mail address; never one that runs something, a file, or a place on the page.
+
+    A deck or a report ends as a PDF, so there is no place on the page to jump to, and
+    the templates give no element an id to jump to.
 
     A browser drops tabs and line ends anywhere in an address and spaces and control
     characters around it, so "java&#9;script:" is still script: they are taken out
     before the scheme is read.
     """
     bare = "".join(ch for ch in href if ord(ch) > 32 and ch != "\x7f").lower()
-    return bare.startswith(_LINK_SCHEMES) or bare.startswith("#")
+    return bare.startswith(_LINK_SCHEMES)
 
 
 def shipped_template(kind: str) -> Page:
@@ -1120,8 +1127,7 @@ def template_problems(page: Page, shipped: Page) -> list[str]:
             elif name not in allowed:
                 found.append(f"an attribute the template does not have: <{node.tag} {name}>")
         if node.tag == "a" and "href" in node.attrs and not _plain_link(node.attrs["href"]):
-            found.append(f"a link that is not a web address, a mail address or a place on the "
-                         f'page: <a href="{node.attrs["href"][:60]}">')
+            found.append(f'a link that is not a web or mail address: <a href="{node.attrs["href"][:60]}">')
         if "art" in node.classes() and (node.loose_text() or any(part.tag != "img" for part in node.walk())):
             found.append(f'something other than the shape in <{node.tag} class="art">')
     return list(dict.fromkeys(found))

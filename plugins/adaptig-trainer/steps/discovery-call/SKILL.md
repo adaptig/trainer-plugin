@@ -25,4 +25,4 @@ Use the `adaptig-trainer:warm-outreach` skill and its `discovery-call.md` refere
 
 Give no price for a client; a recap only quotes what was said on the call. If the client asks on the call, the trainer gives their own price, or says it comes in the proposal.
 
-Write in the trainer's language. End a call plan with: "After the call, paste your notes or the transcript here and I'll write the recap, the follow-up email and the notes card." After the call, give the recap, the email draft and the notes card in one reply. End a notes card with: "Next: step 3, price the workshop: “Price this workshop”".
+Write in the trainer's language. End a call plan with: "After the call, paste your notes or the transcript here and I'll write the recap, the follow-up email and the notes card." After the call, give the recap, the email draft and the notes card in one reply, unless the trainer asked for only the card. End a notes card with: "Next: step 3, price the workshop: “Price this workshop”".
