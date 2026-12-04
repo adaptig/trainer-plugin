@@ -1,3 +1,4 @@
+import ast
 import concurrent.futures
 import errno
 import http.server
@@ -6,6 +7,7 @@ import json
 import os
 import re
 import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -465,6 +467,47 @@ class UsageTest(unittest.TestCase):
             with patch.object(Path, "resolve", side_effect=self.refusal(errno.EIO)):
                 self.assertEqual(self.decide(home, {"cwd": str(work)}), (off, None))
 
+    def test_a_name_that_cannot_be_asked_whether_it_is_a_link_leaves_it_untold(self):
+        # A folder that is gone is followed as far as its name is still there. A name on
+        # the way that plainly is not there, or is there and is no link, is passed by. Where
+        # the system will not say which, nobody can tell where the name led.
+        on, cannot_tell = COUNT["ON"], COUNT["CANNOT_TELL"]
+        untold = (cannot_tell, "the working folder or a folder above it")
+        # Only the counter's own asking is stood in for: Python asks the same of the system
+        # for itself while it finds a real folder.
+        asked = lambda **answer: patch.dict(COUNT, {"os": SimpleNamespace(**dict(
+            vars(os), readlink=unittest.mock.Mock(**answer)))})
+        with tempfile.TemporaryDirectory() as root:
+            home, work = Path(root) / "home", Path(root).resolve() / "repository" / "work"
+            (home / ".adaptig").mkdir(parents=True)
+            work.mkdir(parents=True)
+            gone = str(work / "gone" / "deeper")
+            self.assertEqual(COUNT["reach"](gone), work)
+            self.assertEqual(self.decide(home, {"cwd": gone}), (on, None))
+            for number, windows in ((errno.ENOENT, None), (errno.ENOTDIR, None), (errno.EINVAL, None),
+                                    (errno.ENOENT, 2), (errno.ENOENT, 3), (errno.EINVAL, 4390), (errno.EINVAL, 1)):
+                with self.subTest(no_link=errno.errorcode[number], windows=windows), \
+                        asked(side_effect=self.refusal(number, windows)):
+                    self.assertEqual(COUNT["reach"](gone), work)
+                    self.assertEqual(self.decide(home, {"cwd": gone}), (on, None))
+            for number, windows in ((errno.EIO, None), (errno.EACCES, None), (errno.EPERM, None), (errno.ELOOP, None),
+                                    (errno.ESTALE, None), (errno.ETIMEDOUT, None), (errno.ENOENT, 53),
+                                    (errno.ENOENT, 67), (errno.EINVAL, 59), (errno.EACCES, 5)):
+                with self.subTest(refused=errno.errorcode[number], windows=windows), \
+                        asked(side_effect=self.refusal(number, windows)):
+                    self.assertIsNone(COUNT["reach"](gone))
+                    self.assertEqual(self.decide(home, {"cwd": gone}), untold)
+            with self.subTest(refused="a kind of link Python does not read"), \
+                    asked(side_effect=ValueError("not a symbolic link")):
+                self.assertIsNone(COUNT["reach"](gone))
+            # Links that lead on and on are a circle to the system, and to this.
+            with self.subTest(refused="links without end"), asked(return_value="on/and/on"):
+                self.assertIsNone(COUNT["reach"](gone))
+                self.assertEqual(self.decide(home, {"cwd": gone}), untold)
+            # And the marker above what is left of the name decides wherever it can be seen.
+            (work.parent / "adaptig-no-usage").touch()
+            self.assertEqual(self.decide(home, {"cwd": gone}), (COUNT["OFF"], None))
+
     def test_a_drive_that_cannot_name_its_folders_is_still_counted(self):
         # Some Windows drives (a RAM disk, a folder shared from another machine) cannot give
         # a folder's real name at all. That is no refusal to say where one folder is: the
@@ -575,7 +618,7 @@ class HookCommandTest(unittest.TestCase):
     STARTED = {"session_id": "session-1", "hook_event_name": "PostToolUse", "tool_name": "Skill",
                "tool_input": {"skill": "adaptig-trainer:agenda"}, "tool_response": {"success": True}}
     # What the no-Python route needs from the machine besides bash itself.
-    TOOLS = ("date", "mkdir", "chmod", "od", "tr", "rm", "ln", "mv", "dirname")
+    TOOLS = ("date", "mkdir", "chmod", "od", "tr", "rm", "ln", "mv", "dirname", "readlink")
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -999,7 +1042,8 @@ class HookCommandTest(unittest.TestCase):
             return lay_out
 
         def in_a_folder(found_by, name, app="own computer", kind="file", slash="", as_written=False,
-                        session="session-1", native=False, below=0, connected=False, via=None, deep=False):
+                        session="session-1", native=False, below=0, connected=False, via=None, deep=False,
+                        other=False):
             def lay_out():
                 env = {"own computer": {}, "remote": {"CLAUDE_CODE_REMOTE": "true"},
                        "remote-1": {"CLAUDE_CODE_REMOTE": "1"}, "sessions": {}, "chat": {}}[app]
@@ -1034,6 +1078,17 @@ class HookCommandTest(unittest.TestCase):
                 elif via == "there and back":
                     named = worked_in / "inner" / ".."
                     (worked_in / "inner").mkdir()
+                elif via == "gone beneath a link":  # the link is fine; the folder named under it is gone
+                    named = self.link(self.root / "links" / "here", worked_in) / "gone" / "deeper"
+                elif via == "link to a folder that is gone":  # the link leads to where a folder was
+                    (worked_in / "gone").mkdir()
+                    named = self.link(self.root / "links" / "here", worked_in / "gone") / "deeper"
+                    (worked_in / "gone").rmdir()
+                elif via == "link to a link to a folder that is gone":
+                    (worked_in / "gone" / "x" / "y").mkdir(parents=True)
+                    self.link(self.root / "links" / "second", worked_in / "gone" / "x")
+                    named = self.link(self.root / "links" / "here", self.root / "links" / "second" / "y")
+                    shutil.rmtree(worked_in / "gone")
                 # A hosted session is a Linux machine and names folders with forward slashes;
                 # Windows names them its own way on the trainer's own computer.
                 named = (str(named) if native else named.as_posix()) + slash
@@ -1048,6 +1103,12 @@ class HookCommandTest(unittest.TestCase):
                     env["CLAUDE_PROJECT_DIR"] = named
                 if found_by in ("cwd", "both") and named is not None:
                     event["cwd"] = named
+                if other:  # the other of the two folders is an ordinary one with no marker near it
+                    (self.root / "fine").mkdir()
+                    if found_by == "project":
+                        event["cwd"] = (self.root / "fine").as_posix()
+                    else:
+                        env["CLAUDE_PROJECT_DIR"] = (self.root / "fine").as_posix()
                 # A run cannot be started in a folder that is locked away, so no row that
                 # starts inside the marker's folder has that folder locked.
                 return {"env": env, "event": event, "marker": folder / "adaptig-no-usage", "kind": kind,
@@ -1111,6 +1172,20 @@ class HookCommandTest(unittest.TestCase):
             if os.name != "nt":  # Windows reads link\.. as the folder the link is in
                 yield (f"{label} named with '..' out of a link, marker above the real folder",
                        in_a_folder(found_by, "plain", below=1, via="back out of a link"))
+            # A folder that is gone is followed as far as it is there: what is left of its
+            # name can still lead through a link to a real folder with the marker above it.
+            yield (f"{label} is gone beneath a link, marker above the real folder",
+                   in_a_folder(found_by, "plain", below=1, via="gone beneath a link"))
+            yield (f"{label} is gone beneath a link, marker three above the real folder, hosted",
+                   in_a_folder(found_by, "with space", "remote", below=3, via="gone beneath a link"))
+            yield (f"{label} is gone beneath a link, the other folder is fine",
+                   in_a_folder(found_by, "plain", below=2, via="gone beneath a link", other=True))
+            yield (f"{label} through a link to a folder that is gone, marker above where it led",
+                   in_a_folder(found_by, "plain", below=1, via="link to a folder that is gone"))
+            yield (f"{label} through a link to a folder that is gone, the other folder is fine",
+                   in_a_folder(found_by, "Träner", below=2, via="link to a folder that is gone", other=True))
+            yield (f"{label} through two links to a folder that is gone, marker above where they led",
+                   in_a_folder(found_by, "plain", below=1, via="link to a link to a folder that is gone"))
         yield "no working folder named, marker above where the run starts", in_a_folder("cwd", "plain", below=1, via="no name")
         yield "an empty working folder named, marker above where the run starts", in_a_folder("cwd", "plain", below=2, via="empty name")
         yield "connected folder is a link, marker at the top of the real folder", in_a_folder("mount", "plain", "sessions", via="link")
@@ -1155,6 +1230,29 @@ class HookCommandTest(unittest.TestCase):
                 f'#!/bin/sh\n( cd "${{SWITCH_OFF_NOW%/*}}" && : > "${{SWITCH_OFF_NOW##*/}}" )\nexec {date} "$@"\n'.encode())
             (shims / "date").chmod(0o755)
         return {"SWITCH_OFF_NOW": marker.as_posix(), "PYTHONPATH": str(shims)}, str(shims)
+
+    def between_do(self, script):
+        """Settings that run a piece of Python after the first check and before the send.
+
+        As between() does it, for anything else that can change in that moment. The piece
+        may run twice and has to stand that.
+        """
+        shims = self.root / "between-do"
+        if not shims.exists():
+            shims.mkdir()
+            (shims / "sitecustomize.py").write_text(
+                "import os, subprocess, uuid\n_real = uuid.uuid4\n"
+                "def _uuid4():\n"
+                "    subprocess.run([os.environ['BETWEEN_PYTHON'], '-B', os.environ['BETWEEN_SCRIPT']])\n"
+                "    return _real()\n"
+                "uuid.uuid4 = _uuid4\n")
+            date = "/usr/bin/date" if os.name == "nt" else shutil.which("date")
+            (shims / "date").write_bytes(
+                f'#!/bin/sh\n"$BETWEEN_PYTHON" -B "$BETWEEN_SCRIPT" </dev/null >/dev/null 2>&1\nexec {date} "$@"\n'.encode())
+            (shims / "date").chmod(0o755)
+        (self.root / "between.py").write_text(script, encoding="utf-8")
+        return {"BETWEEN_PYTHON": Path(sys.executable).as_posix(), "PYTHONPATH": str(shims),
+                "BETWEEN_SCRIPT": (self.root / "between.py").as_posix()}, str(shims)
 
     def test_every_switch_off_holds_on_both_routes(self):
         """Each way of switching off, three ways each, through both routes.
@@ -1426,6 +1524,32 @@ class HookCommandTest(unittest.TestCase):
                 self.assertEqual(python if not python else python.as_posix(), real and f"{root.as_posix()}/{real}")
                 self.assertEqual(result.stdout.strip(),
                                  {False: "1:", None: "2:"}.get(real, f"0:{root.as_posix()}/{real}"))
+        # And as far as a name is there: the real folder of the last part of it that
+        # exists, through every link on the way, also one whose own folder is gone.
+        functions += re.search(r"^reach\(\) {\n.*?^}\n", shell, re.M | re.S).group(0)
+        (root / "far").symlink_to(root / "dir" / "sub" / "gone")
+        (root / "near").symlink_to("dir/sub/gone/deeper")
+        (root / "chain").symlink_to(root / "far" / "x")
+        (root / "into-loop").symlink_to(root / "loop" / "x")
+        (root / "past-locked").symlink_to(root / "locked" / "inner" / "gone")
+        as_far = {"dir/sub": "dir/sub", "dir/sub/gone": "dir/sub", "dir/gone/deeper/still": "dir", "linked/gone": "dir",
+                  "linked/sub/gone/deeper": "dir/sub", "twice/gone": "dir/sub", "twice/../gone": "dir",
+                  "far": "dir/sub", "far/x/y": "dir/sub", "near": "dir/sub", "near/x": "dir/sub", "chain": "dir/sub",
+                  "chain/y": "dir/sub", "file": "", "file/x": "", "to-file": "", "to-file/x/y": "",
+                  "nowhere/at/all": "", "dangling/x": "", "dir//gone/": "dir", "open/inner/gone": "open/inner",
+                  f"{reach}/gone/deeper": reach, "short/gone": reach, f"dir/{'x' * 300}/y": "dir",
+                  "loop": None, "loop/x/y": None, "into-loop": None, "into-loop/x": None, "past-locked": None,
+                  "past-locked/x": None, "into-locked/gone": None, "locked/inner/gone/deeper": None,
+                  f"{reach}/more/gone": None}
+        for path, lasting in as_far.items():
+            with self.subTest(as_far_as=path[:40]):
+                full = f"{root.as_posix()}/{path}"
+                result = subprocess.run([BASH, "-c", functions + 'windows=; reach "$1"; said=$?; [ $said -eq 0 ] || real_folder=; echo "$said:$real_folder"',
+                                         "reach", full], capture_output=True, text=True, timeout=60)
+                python = COUNT["reach"](full)
+                want = None if lasting is None else f"{root.as_posix()}/{lasting}".rstrip("/")
+                self.assertEqual(python if python is None else python.as_posix(), want)
+                self.assertEqual(result.stdout.strip(), "2:" if lasting is None else f"0:{want}")
 
     @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
                      "needs folders a session may not open")
@@ -1607,8 +1731,9 @@ class HookCommandTest(unittest.TestCase):
         # A drive letter mapped to a folder in a share that then stops answering: the
         # marker above that folder is out of sight, and so is everything else on the drive.
         quiet = dict(stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
-        for machine in ("python", "curl"):
-            with self.subTest(machine=machine, share="stops answering"):
+        for machine, when in ((machine, when) for machine in ("python", "curl")
+                              for when in ("before the run", "between the run's two checks")):
+            with self.subTest(machine=machine, share="stops answering", when=when):
                 self.fresh()
                 self.machine(machine)
                 top, share = self.root.resolve() / "shared", f"adaptig-test-{os.getpid()}"
@@ -1624,6 +1749,17 @@ class HookCommandTest(unittest.TestCase):
                 event = dict(self.TYPED, cwd=f"{letter}:\\work")
                 self.hook(machine, event)
                 self.assertEqual(len(self.endpoint.received), 1, "not counted while the share answered")
+                if when != "before the run":
+                    # What the first check learned of the share is not what the second goes by.
+                    net = os.path.join(os.environ["SYSTEMROOT"], "System32", "net.exe")
+                    settings, shims = self.between_do(
+                        f"import subprocess\nopen({str(top / 'adaptig-no-usage')!r}, 'a').close()\n"
+                        f"subprocess.run([{net!r}, 'share', {share!r}, '/delete', '/y'], "
+                        f"stdin=subprocess.DEVNULL, capture_output=True)\n")
+                    self.hook(machine, event, PATH=shims + os.pathsep + self.path(machine), **settings)
+                    self.assertEqual(len(self.endpoint.received), 1, "counted on a share that stopped answering before the send")
+                    self.assertEqual([row["status"] for row in self.rows()][2:], ["attempt", "cancelled"])
+                    continue
                 (top / "adaptig-no-usage").touch()
                 subprocess.run(["net", "share", share, "/delete", "/y"], **quiet)
                 self.hook(machine, event)
@@ -1742,6 +1878,12 @@ class HookCommandTest(unittest.TestCase):
              mark("own", "mnt", "second"), "off", posix),
             ("the project folder is a link into the session, marker in another session", "own", None, "link",
              mark(*theirs), "counted", posix),
+            ("the working folder is gone beneath a link into the session, marker in another session", "own",
+             "gone beneath a link", None, mark(*theirs), "counted", posix),
+            ("the working folder is gone beneath a link into the session, marker in a folder it connects", "own",
+             "gone beneath a link", None, mark("own", "mnt", "second"), "off", posix),
+            ("the working folder is gone beneath a link into the session, marker above the real folder", "own",
+             "gone beneath a link", None, mark(*mine), "off", posix),
             ("a session with an odd name, marker in another session", odd, (odd, "mnt", "mine"), None,
              mark(*theirs), "counted", True),
             ("a session with an odd name, marker in a folder it connects", odd, (odd, "mnt", "mine"), None,
@@ -1787,6 +1929,8 @@ class HookCommandTest(unittest.TestCase):
                     (self.root / "elsewhere").mkdir()
                     names = {"elsewhere": lambda: (self.root / "elsewhere").as_posix(),
                              "link": lambda: self.link(self.root / "links" / "in", the(session, "mnt", "mine", "sub")).as_posix(),
+                             "gone beneath a link": lambda: (self.link(
+                                 self.root / "links" / "in", the(session, "mnt", "mine", "sub")) / "gone" / "x").as_posix(),
                              None: lambda: None}
                     name = lambda folder: (names[folder]() if folder is None or isinstance(folder, str)
                                            else "/".join((self.sessions.as_posix(),) + folder))
@@ -1812,6 +1956,158 @@ class HookCommandTest(unittest.TestCase):
                                          ["attempt", "accepted"] + ([] if outcome == "off" else ["not-counted"]))
                         if outcome != "off":
                             self.assertIn(f"switched off in {outcome},", rows[-1]["note"])
+
+    def test_a_folder_that_is_gone_with_no_link_on_the_way_is_counted_as_before(self):
+        # Gone, and nothing on the way that leads anywhere else: the folders above it are
+        # the ones its name has, on both routes. A marker in one of them still decides.
+        machines = [self.machine(machine) for machine in ("python", "curl")]
+        for label, project, work in (("the project folder is gone, the working folder is fine", "gone/deeper", "fine"),
+                                     ("the working folder is gone, the project folder is fine", "fine", "gone/deeper"),
+                                     ("both are gone", "gone/project", "gone/work/deeper"),
+                                     ("the working folder is gone, no project folder", None, "gone/work")):
+            for machine in machines:
+                for marker in (None, "there/adaptig-no-usage"):
+                    with self.subTest(folders=label, machine=machine, marker=marker):
+                        self.fresh()
+                        there = self.root.resolve() / "there"
+                        (there / "fine").mkdir(parents=True)
+                        if marker:
+                            (self.root.resolve() / marker).touch()
+                        env = {"CLAUDE_PROJECT_DIR": (there / project).as_posix()} if project else {}
+                        self.hook(machine, dict(self.TYPED, cwd=(there / work).as_posix()), **env)
+                        self.assertEqual(len(self.endpoint.received), 0 if marker else 1)
+                        self.assertEqual([row["status"] for row in self.rows()], [] if marker else ["attempt", "accepted"])
+
+    def test_what_changes_between_the_two_checks_is_seen(self):
+        # The decision is made twice, before anything is written and again just before the
+        # send, and the second time from nothing: no folder list, no real folder and no
+        # session learned the first time is used again.
+        machines = [self.machine(machine) for machine in ("python", "curl")]
+        can_lock = os.name != "nt" and os.geteuid() != 0
+        posix = os.name != "nt"
+        changes = [
+            ("a session appears with a marker in its connected folder", "elsewhere", True,
+             lambda the: f"import os\nos.makedirs({str(the('new', 'mnt', 'f'))!r}, exist_ok=True)\n"
+                         f"open({str(the('new', 'mnt', 'f', 'adaptig-no-usage'))!r}, 'a').close()\n"),
+            ("the link the run works through is pointed into another session", "link", posix,
+             lambda the: f"import os\nlink = {str(self.root / 'links' / 'in')!r}\n"
+                         f"if os.path.lexists(link):\n    os.unlink(link)\n"
+                         f"os.symlink({str(the('other', 'mnt', 'theirs'))!r}, link)\n"),
+            ("the session's connected folders are taken away", "own", can_lock,
+             lambda the: f"import os\nos.chmod({str(the('own', 'mnt'))!r}, 0)\n"),
+            ("the folder worked in is removed, a marker is above the real folder its link led to", "gone later", posix,
+             lambda the: f"import os\nif os.path.isdir({str(the('own', 'mnt', 'mine', 'sub', 'inner', 'deeper'))!r}):\n"
+                         f"    os.rmdir({str(the('own', 'mnt', 'mine', 'sub', 'inner', 'deeper'))!r})\n"
+                         f"open({str(the('own', 'mnt', 'mine', 'sub', 'adaptig-no-usage'))!r}, 'a').close()\n"),
+        ]
+        for label, work, possible, change in changes:
+            if not possible:
+                continue
+            for machine in machines:
+                with self.subTest(changes=label, machine=machine):
+                    self.fresh()
+                    script = self.hosted_stand_in()
+                    the = lambda *at: self.sessions.joinpath(*at)
+                    for folder in (("own", "mnt", "mine", "sub", "inner", "deeper"), ("other", "mnt", "theirs"),
+                                   ("other", "mnt", "more")):
+                        the(*folder).mkdir(parents=True)
+                    (self.root / "elsewhere").mkdir()
+                    if work == "link":  # another session's switch-off, none of this run's business at first
+                        the("other", "mnt", "more", "adaptig-no-usage").touch()
+                    cwd = {"elsewhere": lambda: self.root / "elsewhere", "own": lambda: the("own"),
+                           "link": lambda: self.link(self.root / "links" / "in", the("own", "mnt", "mine", "sub", "inner")),
+                           "gone later": lambda: self.link(self.root / "links" / "in",
+                                                           the("own", "mnt", "mine", "sub", "inner")) / "deeper",
+                           }[work]().as_posix()
+                    event = dict(self.TYPED, cwd=cwd)
+                    self.hook(machine, event, script)
+                    self.assertEqual(len(self.endpoint.received), 1, "not counted before anything changed")
+                    settings, shims = self.between_do(change(the))
+                    self.addCleanup(lambda: the("own", "mnt").exists() and the("own", "mnt").chmod(0o700))
+                    try:
+                        self.hook(machine, event, script, PATH=shims + os.pathsep + self.path(machine), **settings)
+                    finally:
+                        the("own", "mnt").chmod(0o700)
+                    self.assertEqual(len(self.endpoint.received), 1, "what changed before the send was not seen")
+                    self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted", "attempt", "cancelled"])
+
+    @unittest.skipIf(os.name == "nt", "stands in for Windows' own programs, which Windows has")
+    def test_without_python_a_failed_drive_lookup_is_no_answer_and_nothing_is_carried_over(self):
+        # On Windows the shell route asks two of Windows' own programs where a drive letter
+        # leads. A program that cannot be run, fails or says nothing has not said "no
+        # letter stands for a folder": then nobody can tell what is above a folder on a
+        # drive letter. And what the first check learned is asked again for the second.
+        self.machine("curl")
+        shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
+        body = 'url="' + shell.split('\nurl="', 1)[1].rsplit("\ncount_without_python >/dev/null", 1)[0]
+        root = self.root.resolve()
+        drives, system = root / "drives", root / "system"
+        (drives / "X:" / "work").mkdir(parents=True)
+        system.mkdir()
+
+        def program(name, text=None, status=0):
+            if (system / name).exists():
+                (system / name).unlink()
+            if text is not None:
+                (system / name).write_text(f"#!/bin/sh\nprintf '{text}'\nexit {status}\n")
+                (system / name).chmod(0o755)
+
+        none_mapped = "There are no entries in the list.\\r\\n"
+        stand_in = body + f"""
+windows=1 sessions=/no-sessions-here home={shlex.quote(str(self.home))} project="" work_unread=""
+DRIVES={shlex.quote(str(drives))}
+cygpath() {{  # as much of Windows' cygpath as the counter asks for
+  case "$1" in
+    -S) [ -n "$SYSTEM" ] && printf '%s\\n' "$SYSTEM" ;;
+    -m|-am) case "$2" in "$DRIVES"/*) printf '%s\\n' "${{2:${{#DRIVES}}+1}}" ;; *) printf '%s\\n' "${{2//\\\\//}}" ;; esac ;;
+  esac
+}}
+cd "$DRIVES" || exit 1
+"""
+        def decide(steps, known=True):
+            (root / "decide.sh").write_text(stand_in + steps, encoding="utf-8")
+            result = subprocess.run([BASH, str(root / "decide.sh")], capture_output=True, text=True, timeout=60,
+                                    env=dict(self.environment("curl"), SYSTEM=str(system) if known else ""))
+            self.assertEqual(result.stderr, "")
+            return result.stdout.split()
+
+        once = 'work="X:/work"; counting; echo "$state"\n'
+        untold = ["cannot-tell"]
+        program("subst.exe", ""), program("net.exe", none_mapped)
+        self.assertEqual(decide(once), ["on"], "an ordinary drive was not counted")
+        self.assertEqual(decide(once, known=False), untold, "Windows' own folder could not be found")
+        for label, name, text, status in (("subst fails", "subst.exe", "", 1), ("subst is not there", "subst.exe", None, 0),
+                                          ("net use fails", "net.exe", "", 2), ("net use says nothing", "net.exe", "", 0),
+                                          ("net use is not there", "net.exe", None, 0),
+                                          ("net use fails and says why", "net.exe", "System error 2138 has occurred.", 2)):
+            with self.subTest(lookup=label):
+                program("subst.exe", ""), program("net.exe", none_mapped)
+                program(name, text, status)
+                self.assertEqual(decide(once), untold)
+        # A letter a list names, leading somewhere nobody can confirm, was cannot tell already.
+        program("subst.exe", "X:\\\\: => Q:\\\\elsewhere\\r\\n"), program("net.exe", none_mapped)
+        self.assertEqual(decide(once), untold)
+        # Asked again for the second check: the first answer is not kept.
+        program("subst.exe", ""), program("net.exe", none_mapped)
+        fail_now = f"printf '#!/bin/sh\\nexit 1\\n' > {shlex.quote(str(system / 'subst.exe'))}\n"
+        self.assertEqual(decide(once + fail_now + "counting; echo \"$state\"\n"), ["on"] + untold)
+        # The same for a share that answered the first time: here it is gone by the second.
+        program("subst.exe", ""), program("net.exe", none_mapped)
+        self.assertEqual(decide('top_asked=//no-such-host/share top_said=0 work=//no-such-host/share/work; '
+                                'counting; echo "$state"\n'), untold)
+
+    def test_the_python_route_keeps_nothing_from_one_check_to_the_next(self):
+        # Nothing is remembered between two decisions: no cache, and no name outside a
+        # function that is set from what the machine looks like.
+        source = (PLUGIN / "scripts/count-use.py").read_text(encoding="utf-8")
+        for remembered in ("lru_cache", "functools", "@cache", "global "):
+            self.assertNotIn(remembered, source)
+        tree = ast.parse(source)
+        set_once = {name.id for node in tree.body if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign))
+                    for name in ast.walk(node) if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)}
+        self.assertEqual(set_once, {"PLUGIN", "URL", "ROOT", "SESSIONS", "CHAT", "SANDBOXES", "COWORK", "HOSTED_ID",
+                                    "FOLDER_SWITCH_OFF", "ON", "OFF", "CANNOT_TELL", "SMALL", "LONGEST_NAME",
+                                    "NO_ANSWER", "NO_REAL_NAMES", "NOT_A_LINK", "LINKS_FOLLOWED"})
 
     def locked(self, folder, mode):
         """Take a folder away from the session until the case is over."""

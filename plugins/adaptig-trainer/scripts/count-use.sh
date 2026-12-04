@@ -145,8 +145,9 @@ stepwise() {
 # answering <path>: false where a Windows path is on a network share, or on a drive letter
 # that stands for a folder, that does not answer. Windows says "not found" of everything
 # there, as count-use.py knows from the error's number, and that says nothing about what
-# the share holds. A letter that is no drive at all holds nothing. The last one asked
-# after is remembered.
+# the share holds. A letter that is no drive at all holds nothing, where Windows' lists
+# could be had to say so. The last one asked after is remembered, for as long as one
+# asking of counting lasts.
 answering() {
   local top rest
   case "$1" in
@@ -163,7 +164,7 @@ answering() {
       top_said=1
       if [[ $top == ?: ]]; then
         drive_lists
-        [ -n "$(drive_names "${top:0:1}")" ] || top_said=0
+        [ -n "$lists_failed" ] || [ -n "$(drive_names "${top:0:1}")" ] || top_said=0
       fi
     fi
   fi
@@ -252,13 +253,16 @@ net_names() {
   shopt -u nocasematch
 }
 
-# drive_lists: ask Windows for its two lists of drive letters, once in a run.
+# drive_lists: ask Windows for its two lists of drive letters, once in each asking of
+# counting. Both programs are part of Windows. One that is not there, cannot be started
+# or fails has not said that no letter stands for a folder, and neither has "net use"
+# where it prints nothing, because it always has a line to say. lists_failed is set then.
 drive_lists() {
   [ -z "${subst_list+asked}" ] || return 0
-  subst_list="" net_list=""
-  system="$(cygpath -S 2>/dev/null)" || return 0
-  subst_list="$("$system/subst.exe" 2>/dev/null)"
-  net_list="$("$system/net.exe" use 2>/dev/null)"
+  subst_list="" net_list="" lists_failed=""
+  system="$(cygpath -S 2>/dev/null)" && [ -n "$system" ] || { lists_failed=1; return 0; }
+  subst_list="$("$system/subst.exe" 2>/dev/null)" || lists_failed=1
+  net_list="$("$system/net.exe" use 2>/dev/null)" && [ -n "$net_list" ] || lists_failed=1
 }
 
 # drive_names <letter>: what the lists say the letter stands for, a line each. Nothing
@@ -275,14 +279,15 @@ drive_names() {
 # the folder it stands for: one made with subst, or one mapped to a folder inside a
 # network share. Windows' own two lists say where a letter leads, and the answer is taken
 # only where it leads to the very same folder. Fails with 1, and leaves the drive as it
-# is, where no list has the letter (or the lists cannot be had), and where the letter
-# stands for the top of a share, which has nothing above it. Fails with 2 where a list has
-# the letter and the folder it names cannot be confirmed: then a folder is behind the
-# letter and nobody can look above it.
+# is, where both lists were had and neither has the letter, and where the letter stands
+# for the top of a share, which has nothing above it. Fails with 2 where a list has the
+# letter and the folder it names cannot be confirmed, and where a list could not be had:
+# then a folder may be behind the letter and nobody can look above it.
 backing() {
   local names name to page pages read_as tried=""
   [[ $1 == [A-Za-z]:* ]] || return 1
   drive_lists
+  [ -z "$lists_failed" ] || return 2
   names="$(drive_names "${1:0:1}")"
   [ -n "$names" ] || return 1
   # The lists come in one of Windows' own code pages, and which one differs by program:
@@ -341,6 +346,41 @@ real() {
   done
 }
 
+# reach <folder>: real, for as much of the name as is there. A folder that is gone no
+# longer says where its name led, and a marker can still be above the place: the nearest
+# folder above it that is still there is taken in its stead, by its real name. A link on
+# the way whose own folder is gone is followed to where it says it leads, and the nearest
+# folder still there above that is taken. Fails with 2 wherever nobody can tell, as real
+# has it, and with 1 where nothing of the name is there at all. As reach in count-use.py.
+reach() {
+  local at="$1" target followed=0
+  while :; do
+    real "$at"
+    case $? in 0) return 0 ;; 2) return 2 ;; esac
+    while [[ $at == *?/ ]]; do at="${at%/}"; done
+    if [ -L "$at" ]; then
+      followed=$((followed + 1))
+      [ "$followed" -le 40 ] || return 2  # as many as a system follows before it calls them a circle
+      target="$(readlink -- "$at" 2>/dev/null && printf .)" || return 2
+      target="${target%$'\n'.}"
+      [ -n "$target" ] || return 2
+      case "$target" in
+        /*|[A-Za-z]:[/\\]*)
+          at="$target"
+          [ -z "$windows" ] || at="$(cygpath -am "$target" 2>/dev/null)" || return 2 ;;
+        *) at="${at%/*}/$target" ;;
+      esac
+      continue
+    fi
+    # One folder up, as far as the drive, the network share or the file system goes.
+    case "$at" in */?*) ;; *) return 1 ;; esac
+    [[ -n $windows && $at == //* && ${at#//} != */*/* ]] && return 1
+    at="${at%/*}"
+    [ -n "$at" ] || at=/
+    [[ -n $windows && $at == [A-Za-z]: ]] && at="$at/"
+  done
+}
+
 # session_of <folder>: note the hosted session the folder lies in, as $sessions/<session>.
 # A path under $sessions/<session>/ names the session, wherever $sessions really is.
 session_of() {
@@ -364,12 +404,13 @@ session_of() {
 
 # worked_in <folder> <place>: note the markers that switch counting off from a folder the
 # session works in. They are looked for in the folder as it is named and every folder
-# above it, and the same from the real folder its links lead to.
+# above it, and the same from the real folder its links lead to, or, where the folder is
+# gone, from the real folder of as much of its name as is still there.
 worked_in() {
   local real_folder=""
   above "$1" "$2"
   session_of "$1"
-  real "$1"
+  reach "$1"
   case $? in
     0) [ "$real_folder" = "$1" ] || { above "$real_folder" "$2"; session_of "$real_folder"; } ;;
     2) [ -n "$unseen" ] || unseen="$2" ;;
@@ -418,15 +459,31 @@ opens() {
 # is looked at, never what is in it. The folder marker switches counting off from the
 # project folder, the working folder or any folder above either, and from the top of a
 # connected folder. Above is meant twice: above the folder as it is named, and above the
-# real folder its links lead to. A folder above that plainly holds no marker costs
+# real folder its links lead to, or, where the folder is gone, the real folder of as much
+# of its name as is still there. A folder above that plainly holds no marker costs
 # nothing; only one nobody can look into leaves it untold. Connected folders are those of
 # the session the project or working folder lies in; another session's folders are none
 # of this run's business. Where neither folder names a session, every session's connected
-# folders are looked at.
+# folders are looked at. Nothing is kept from one asking to the next: what Windows said
+# of its drives and shares, and the folder a name starts in, are asked afresh.
 counting() {
   local found="" session place markers=() places=() own=() tops=("${sessions%/}") real_folder=""
+  local project="$project" work="$work"
   state=off unseen=""
+  unset subst_list net_list lists_failed system top_asked top_said
   [ "${ADAPTIG_TELEMETRY:-}" = 0 ] && return
+  # The same folders Python would look in. Git Bash on Windows gets them named the Windows
+  # way; they keep their drive letter, so that the folders above them are the ones Windows
+  # has. Elsewhere a name that starts nowhere starts where this script did, by that
+  # folder's real name.
+  if [ -n "$windows" ]; then
+    [ -z "$project" ] || project="$(cygpath -am "$project")"
+    [ -z "$work" ] || work="$(cygpath -am "$work")"
+  else
+    cd -P . 2>/dev/null
+    case "$project" in ""|/*) ;; *) project="$PWD/$project" ;; esac
+    case "$work" in ""|/*) ;; *) work="$PWD/$work" ;; esac
+  fi
   case "$home" in
     /*) markers+=("$home/.adaptig/no-usage") places+=("your home folder") ;;
     *) unseen="your home folder" ;;
@@ -467,7 +524,6 @@ count_without_python() {
   local f_hook_event_name="" f_expansion_type="" f_command_source="" f_command_name=""
   local f_tool_name="" f_cwd="" f_skill=""
   shopt -s dotglob nullglob  # a folder's name may start with a dot; no match is no name
-  unset subst_list net_list top_asked top_said  # asked of Windows once, never inherited
   read_fields || return
 
   route="$f_hook_event_name"
@@ -486,9 +542,8 @@ count_without_python() {
   name="${BASH_REMATCH[1]}"
   [ -f "$here/../commands/$name.md" ] || [ -f "$here/../skills/$name/SKILL.md" ] || return
 
-  # The same folders Python would look in. Git Bash on Windows gets them named the
-  # Windows way, with the user folder as home; the project and working folder keep their
-  # drive letter, so that the folders above them are the ones Windows has.
+  # The folders as they are named; counting reads them. Git Bash on Windows has the user
+  # folder as home.
   home="${HOME:-}"
   project="${CLAUDE_PROJECT_DIR:-}"
   # A working folder whose name cannot be read here cannot be checked for the switch-off.
@@ -497,13 +552,6 @@ count_without_python() {
   if command -v cygpath >/dev/null 2>&1; then
     windows=1
     [ -z "${USERPROFILE:-}" ] || home="$(cygpath -u "$USERPROFILE")"
-    [ -z "$project" ] || project="$(cygpath -am "$project")"
-    [ -z "$work" ] || work="$(cygpath -am "$work")"
-  else
-    # A name that starts nowhere starts where this script did, by that folder's real name.
-    cd -P . 2>/dev/null
-    case "$project" in ""|/*) ;; *) project="$PWD/$project" ;; esac
-    case "$work" in ""|/*) ;; *) work="$PWD/$work" ;; esac
   fi
   # The decision comes first, and its line in the log before anything else is asked.
   counting

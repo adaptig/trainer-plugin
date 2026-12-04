@@ -23,11 +23,13 @@ every switch-off and is asked before anything is written and again before the se
 new switch goes there and into `test_every_switch_off_holds_on_both_routes`, never beside
 it. The `adaptig-no-usage` file switches counting off from the project folder, the
 working folder or any folder above it, as named and from the real folder its links lead
-to (on Windows also a drive letter that stands for a folder), and from the top of a folder
+to (on Windows also a drive letter that stands for a folder; where the folder is gone, the
+real folder of as much of its name as is still there), and from the top of a folder
 connected to the session: its own session's folders where the project or working folder
 lies under `/sessions/<session>/`, every session's where neither does; a folder
 the session cannot look into answers "cannot tell", which sends nothing, and a folder
-that plainly has no file must never do so. Tests post to a local endpoint with a temporary home folder; never send a test count
+that plainly has no file must never do so. The second asking uses nothing the first
+learned; keep no cache outside one `counting` call. Tests post to a local endpoint with a temporary home folder; never send a test count
 to the real endpoint.
 
 gstack:verify: python3 -B -m unittest discover -s tests -v

@@ -41,6 +41,8 @@ NO_ANSWER = {53, 67}
 # What Windows says where a drive cannot give a folder's real name at all (a RAM disk, a
 # folder shared from another machine): incorrect function, not supported, wrong parameter.
 NO_REAL_NAMES = {1, 50, 87}
+NOT_A_LINK = {4390}  # Windows of a name that is there and is no link
+LINKS_FOLLOWED = 40  # as many as a system follows before it calls them a circle
 
 
 def event_name(payload):
@@ -225,6 +227,54 @@ def real(folder):
         return None  # links that lead round in a circle; a name no system takes
 
 
+def leads_to(path):
+    """Where a link by this name says it leads, as written in the link.
+
+    False where the name is no link, or plainly is not there; None where nobody can tell.
+    """
+    try:
+        return os.readlink(whole(path))
+    except OSError as error:
+        if gone(error):
+            return False
+        number = getattr(error, "winerror", None)
+        if number in NOT_A_LINK | NO_REAL_NAMES or (number is None and error.errno == errno.EINVAL):
+            return False
+        # Too long a name to ask of: only one that plainly is not there is no link.
+        return False if error.errno == errno.ENAMETOOLONG and look(path) is False else None
+    except ValueError:
+        return None  # a name no system takes; on Windows, a kind of link Python does not read
+
+
+def reach(folder):
+    """real(), for as much of a name as is there.
+
+    A folder that is gone no longer says where its name led, and a marker can still be
+    above the place: the nearest folder above it that is still there is taken in its
+    stead, by its real name. A link on the way whose own folder is gone is followed to
+    where it says it leads, and the nearest folder still there above that is taken.
+    None wherever nobody can tell, as real() has it. False where nothing of the name is
+    there at all.
+    """
+    at, followed = Path(folder), 0
+    while True:
+        found = real(at)
+        if found is not False:
+            return found
+        target = leads_to(at)
+        if target is None:
+            return None
+        if target is not False:
+            followed += 1
+            if followed > LINKS_FOLLOWED:
+                return None
+            at = at.parent / target
+        elif at.parent == at:
+            return False
+        else:
+            at = at.parent
+
+
 def sessions_of(folders):
     """The hosted sessions these folders lie in, each as <SESSIONS>/<session>.
 
@@ -256,8 +306,10 @@ def counting(payload):
     Only a marker's name is looked at, never what is in it. The folder marker switches
     counting off from the project folder, the working folder or any folder above either,
     and from the top of a connected folder. Above is meant twice: above the folder as it
-    is named, and above the real folder its links lead to. A folder above that plainly
+    is named, and above the real folder its links lead to, or, where the folder is gone,
+    the real folder of as much of its name as is still there. A folder above that plainly
     holds no marker costs nothing; only one nobody can look into leaves it untold.
+    Nothing is kept from one asking to the next: the second is made from nothing.
     Connected folders are those of the session the project or working folder lies in;
     another session's folders are none of this run's business. Where neither folder names
     a session, every session's connected folders are looked at.
@@ -275,7 +327,7 @@ def counting(payload):
         if not folder:
             continue
         path = named(folder)
-        found = real(path)
+        found = reach(path)
         if found is None:
             seen.append((what, None))
         lies_in += [path] + ([found] if found and found != path else [])
