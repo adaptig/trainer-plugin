@@ -25,7 +25,8 @@ skill reads this page. It holds no prices, no client names and no real results.
   usable comment. It holds a quote only from a workshop in which at least five distinct
   respondents answered, shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless
   the trainer says those participants agreed to be quoted. A comment whose own words
-  would let the client work out who wrote it is left out and its theme summarised.
+  would let the client work out who wrote it is left out and its theme summarised, a theme
+  only from a workshop with at least five different people.
 - The page says nothing about a price, a fee or a contract.
 
 ## How much fits on the page
@@ -60,7 +61,7 @@ any difference.
   rate for all of them together.
 - A total across workshops is its own row, labelled "All workshops", and only for a
   question asked the same way in each. It is made from all the answers together. When
-  one workshop's result for a question was left out (fewer than five different people), give no total for that question either,
+  one workshop's result for a question was left out, for any reason (too few different people, or a result only one person or one role could have given), give no total for that question either,
   since the total and the other rows would give it back.
 - The rule of five distinct respondents for quotes is applied to each workshop on its
   own, not to the total. A workshop with under five, or one where the number of

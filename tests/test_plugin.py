@@ -3784,6 +3784,14 @@ class ClientDeckTest(unittest.TestCase):
         self.assertEqual(code, 3, report)
         self.assertIn("slide 2 is empty", report)
         self.assertFalse(self.out.exists(), "a refused deck reached the folder")
+        # An image with its source cleared paints nothing either (Codex, round 19 of #10).
+        for img in ('<img alt="">', '<img src="" alt="Team photo">', '<img src="  " alt="">'):
+            with self.subTest(img=img):
+                page.write_text(text[:start] + f'<section class="slide">\n  {img}\n  '
+                                + text[text.index('<p class="foot">', start):], encoding="utf-8")
+                code, report = self.run_main(page, never, "--deck")
+                self.assertEqual(code, 3, report)
+                self.assertIn("slide 2 is empty", report)
 
     def test_a_link_on_a_slide_is_a_web_or_mail_address(self):
         text = self.deck(6).read_text(encoding="utf-8")
@@ -4498,9 +4506,38 @@ class ClientReportTest(unittest.TestCase):
                 self.assertIn(because, report)
         code, report = self.run_main(self.filled(), self.one_page, "--report")
         self.assertEqual(code, 0, report)
+        # The header and the table itself too (Codex, round 19 of #10).
+        text = self.filled().read_text(encoding="utf-8")
+        for old, new in (("<thead>", "<thead>4.4 of 5"), ("<table class=\"matrix\">", "<table class=\"matrix\">4.4 of 5"),
+                         ("<thead>", "<thead><p>4.4 of 5</p>")):
+            with self.subTest(table=new):
+                page = self.root / "loose.html"
+                page.write_text(text.replace(old, new, 1), encoding="utf-8")
+                code, report = self.run_main(page, never, "--report")
+                self.assertEqual(code, 3, report)
+                self.assertIn("loose in a table", report)
         two = self.ROW + '<tr><td colspan="2">Asked after the day</td><td class="answers">9 answers</td></tr>'
         code, report = self.run_main(self.filled(SCORE_ROWS=two), self.one_page, "--report")
         self.assertEqual(code, 0, report)
+
+    def test_a_theme_follows_the_same_count_as_a_quote(self):
+        # Paraphrasing the one attendee's comment still says what they wrote (Codex,
+        # round 19 of #10).
+        skill = self.flat(self.SKILL)
+        self.assertIn("there is no quote and no theme from that workshop either", skill)
+        self.assertNotIn("the same holds: themes, no quote", skill)
+        for path in (self.SKILL, self.SPINE, self.COMMAND,
+                     PLUGIN / "skills/linkedin-workshop-post/SKILL.md",
+                     PLUGIN / "skills/warm-outreach/references/next-programme.md"):
+            with self.subTest(path=path.parent.name + "/" + path.name):
+                self.assertIn("only from a workshop with at least five different people", self.flat(path))
+
+    def test_any_result_left_out_takes_its_total_with_it(self):
+        # A result left out because it singles out a role is given back by the total as
+        # surely as one left out for too few people (Codex, round 19 of #10).
+        for path in (self.SKILL, self.SPINE):
+            with self.subTest(path=path.name):
+                self.assertIn("was left out, for any reason", self.flat(path))
 
     def test_what_they_will_do_next_counts_people_too(self):
         # "1 of 1 said they will try reports" gives away an optional answer (Codex,

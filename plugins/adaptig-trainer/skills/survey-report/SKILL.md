@@ -114,7 +114,7 @@ profile or in any other file.
   own number of answers. A figure for all of them together is given only when the
   question and the scale were the same in each. It is calculated from all the answers
   together, never an average of averages, and it is labelled as the total. When one
-  workshop's result for a question was left out (fewer than five different people), give no total for that question either:
+  workshop's result for a question was left out, for any reason (too few different people, or a result only one person or one role could have given), give no total for that question either:
   "9 of 10" for one workshop and "9 of 11" for all of them tells the client what the
   other one answered.
 - **A change needs two measurements.** "Confidence went from 2.6 to 3.9" needs a before
@@ -142,7 +142,7 @@ profile or in any other file.
   quote goes in, read it for anything that would let the client work out who wrote it:
   a role, a shift, a team of one, a location, a project, an event, or any other detail
   that only one or a few people share ("I was the only one on the night shift"). Leave
-  that quote out and summarise its theme in your own words. Do not cut the detail out to
+  that quote out and summarise its theme in your own words, a theme too only from a workshop with at least five different people. Do not cut the detail out to
   save the quote.
 - **Their own words.** A quote is written as the participant wrote it. Shorten it only
   with "…". Correct nothing but an obvious typing error. A translated quote is marked as
@@ -159,9 +159,10 @@ profile or in any other file.
   more different people, noted before the identifying columns were taken out; or when
   the trainer confirms one answer per person. An anonymous export gives every
   submission its own response ID, so six submissions from three people look like six
-  respondents. With neither, use no quote from that workshop and give the themes in
-  your own words. Ask the trainer once whether each person could answer only once.
-  When it cannot be verified, or it is under five, the same holds: themes, no quote.
+  respondents. With neither, use no quote from that workshop. Ask the trainer once whether each person could answer only once.
+  When it cannot be verified, or it is under five, there is no quote and no theme from that workshop either:
+  a theme in your own words still tells the client what the one or two people there wrote.
+  Say in the chat that its comments were left out and why.
   The one exception: the trainer says
   those participants agreed to be quoted. Count each workshop on its own, never the
   report's total: in a report on one workshop with three people and one with twelve,

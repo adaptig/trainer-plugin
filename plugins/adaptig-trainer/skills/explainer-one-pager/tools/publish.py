@@ -1004,7 +1004,8 @@ def _says(slide: Node) -> bool:
             continue
         if any(_NOT_CONTENT & set(above.classes()) for above in _ancestors(node, slide)):
             continue
-        if node.tag == "img" or node.loose_text():
+        # An image paints only with a source: one whose src was cleared is not content.
+        if (node.tag == "img" and node.attrs.get("src", "").strip()) or node.loose_text():
             return True
     return False
 
@@ -1187,8 +1188,12 @@ def template_problems(page: Page, shipped: Page) -> list[str]:
         # A table keeps its shape: rows in its body, cells in its rows. Text or another
         # element loose there is moved out of the table by the browser, so the header is
         # left over an empty body and the score lands above it.
-        if node.tag == "tbody" and (node.loose_text() or any(row.tag != "tr" for row in node.elements())):
+        if node.tag in ("thead", "tbody", "tfoot") and (node.loose_text() or any(
+                row.tag != "tr" for row in node.elements())):
             found.append("text or markup loose in a table body: each result is a <tr> row of <td> cells")
+        if node.tag == "table" and (node.loose_text() or any(
+                part.tag not in ("thead", "tbody", "tfoot", "tr", "caption") for part in node.elements())):
+            found.append("text or markup loose in a table: a table holds its header and its rows only")
         if node.tag == "tr" and (node.loose_text() or any(cell.tag not in ("td", "th")
                                                           for cell in node.elements())):
             found.append("text or markup loose in a table row: everything in a row is in a <td> cell")

@@ -85,7 +85,7 @@ Keep it short enough to read on a phone: up to about 150 words.
   no name; at least five distinct respondents in the workshop it came from,
   shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless those participants agreed to be
   quoted; and nothing in its own words that would let the client work out who wrote it.
-  Otherwise give the theme in your own words. A client's
+  Otherwise give the theme in your own words, a theme too only from a workshop with at least five different people. A client's
   results go to that client only: one client's score or comment never goes to another
   client, into a referral message or into a public post without that client's yes.
 - **Never the programme the same team just finished or already has, never one the
