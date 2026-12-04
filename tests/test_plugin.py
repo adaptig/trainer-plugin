@@ -186,6 +186,19 @@ class PublisherTest(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual(self.problems(body), [])
 
+    def test_a_draft_status_phrase_is_refused(self):
+        # "Draft for discussion" is a status, as "ready for your review" is (Codex, round
+        # 14 of #10). "A first draft for the client" is ordinary words.
+        for body in ("<h1>Workshop results — draft for discussion</h1>", "<p>Discussion draft</p>",
+                     "<p>Working draft: results</p>", "<p>For discussion only</p>",
+                     "<p>Results, draft for review</p>"):
+            with self.subTest(body=body):
+                self.assertTrue(self.problems(body), body)
+        for body in ("<p>We wrote a first draft for the client together.</p>",
+                     "<li>Draft for the team: one prompt each</li>"):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(body), [])
+
     def test_a_draft_label_alone_is_refused_in_a_quote_and_in_a_name(self):
         # A mark exempts somebody's words, not a label standing where they should be
         # (Codex, round 12 of #10).
@@ -2823,7 +2836,8 @@ class StartOnboardingTest(unittest.TestCase):
                 start = " ".join(path.read_text(encoding="utf-8").split())
                 self.assertIn("has notes or a transcript but no recap or notes card yet", start)
                 self.assertIn("Once the recap and the notes card are written, a trainer who asks "
-                              "what's next is at step 3", start)
+                              "what's next is at step 3 while the price is open, and at step 4 once "
+                              "they have settled a price and there is no proposal yet", start)
 
     def test_a_finished_report_moves_the_trainer_on_to_sharing(self):
         # After the report is written the survey results are still in the chat; having
@@ -3671,6 +3685,9 @@ class ClientDeckTest(unittest.TestCase):
                        "only where they record none, the standard format from"):
             with self.subTest(needed=needed):
                 self.assertIn(needed, skill)
+        spine = self.flat(PLUGIN / "skills/client-presentation/references/deck-spine.md")
+        self.assertNotIn("Slide 4 shows how the standard programme runs", spine)
+        self.assertIn("the format, length and group size the call notes record as agreed", spine)
 
     def test_a_first_meeting_deck_leads_back_to_the_call_not_to_the_contract(self):
         # A deck from the prospect brief alone has no agreed scope or price yet, so its
@@ -4450,6 +4467,10 @@ class ClientReportTest(unittest.TestCase):
         reference = self.flat(PLUGIN / "skills/warm-outreach/references/next-programme.md")
         self.assertIn("More Spark for other teams that asked is fine", reference)
         self.assertNotIn("Never the programme they just finished, already have or declined", reference)
+        outreach = self.flat(PLUGIN / "skills/warm-outreach/SKILL.md")
+        self.assertNotIn("Never a programme the client just finished", outreach)
+        self.assertIn("Never a programme the same team just finished or already has", outreach)
+        self.assertIn("more Spark for other teams that asked is fine", outreach)
         for path in (PLUGIN / "commands/share-workshop.md", PLUGIN / "steps/share-workshop/SKILL.md"):
             with self.subTest(path=path.name):
                 share = self.flat(path)

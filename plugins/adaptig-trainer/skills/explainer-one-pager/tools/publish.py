@@ -298,6 +298,8 @@ MIN_ATTEMPT_SECONDS = 4
 # reply to the trainer.
 _SLOT = re.compile(r"\{\{\s*[A-Za-z0-9_]+\s*\}\}")
 _PHRASES = (r"ready for your review|review before use|\bdraft material\b|"
+            r"\bdraft for (?:discussion|review|comments?|feedback|approval|sign-?off)\b|"
+            r"\b(?:discussion|working|internal) draft\b|\bfor discussion only\b|"
             r"\b(?:priced|scope|unpriced) draft\b|not approved (?:adaptig )?curriculum|"
             r"供審閱|草稿版|供审阅")
 # In the page's own text these are refused wherever they stand. "TBD", "TODO" and "lorem

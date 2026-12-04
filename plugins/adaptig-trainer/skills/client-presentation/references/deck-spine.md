@@ -45,9 +45,11 @@ A deck for a first meeting uses slides 1, 2, 4, 5 and 6.
   to answer in the meeting ("Who would take part?"), never as a fact, and nothing the
   brief marked "not found" is filled in. A note or a question for the trainer stays in
   the chat.
-- Slide 4 shows how the standard programme runs, from
-  [programme-formats.md](../../brand-voice/references/programme-formats.md), and says
-  that the plan for this client follows the call.
+- Slide 4 shows how the workshop runs. With call notes, it uses the format, length and
+  group size the call notes record as agreed. Where they record none, or before the call,
+  it shows the standard programme from
+  [programme-formats.md](../../brand-voice/references/programme-formats.md) and says that
+  the plan for this client follows the call.
 - Slide 3 is left out until the outcomes have been agreed.
 - Slide 5 follows the same rule with the offer under discussion in place of the
   proposal: it lists only programmes that are not part of what the trainer is offering,
