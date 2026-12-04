@@ -405,6 +405,98 @@ class UsageTest(unittest.TestCase):
                         finally:
                             locked.chmod(0o700)
 
+    def decide(self, home, event, **stand_ins):
+        """The one decision, in-process, with nothing of this machine's own settings in it."""
+        clean = {key: value for key, value in os.environ.items()
+                 if not key.startswith(("CLAUDE", "ADAPTIG_"))}
+        with patch.object(Path, "home", return_value=Path(home)), \
+                patch.dict(os.environ, clean, clear=True), \
+                patch.dict(COUNT, dict({"SESSIONS": "/nowhere"}, **stand_ins)):
+            return COUNT["counting"](event)
+
+    @staticmethod
+    def refusal(number, windows=None):
+        """What the system raises for an error number, and on Windows for one of its own."""
+        error = OSError(number, os.strerror(number))
+        if windows is not None:
+            error.winerror = windows
+        return error
+
+    def test_only_a_folder_that_plainly_is_not_there_is_taken_by_its_name_alone(self):
+        # Where the system does not say where a folder really is, a marker above the real
+        # folder cannot be ruled out: nobody can tell, and nothing is sent. Only an answer
+        # that establishes there is no such folder leaves the name alone to go by.
+        on, off, cannot_tell = COUNT["ON"], COUNT["OFF"], COUNT["CANNOT_TELL"]
+        untold = (cannot_tell, "the working folder or a folder above it")
+        refused = [getattr(errno, name) for name in (
+            "EIO", "EACCES", "EPERM", "ELOOP", "ESTALE", "ETIMEDOUT", "EINVAL", "ENOMEM", "EBUSY",
+            "ENXIO", "EHOSTDOWN", "ENOTCONN", "EOVERFLOW") if hasattr(errno, name)]
+        with tempfile.TemporaryDirectory() as root:
+            home, work = Path(root) / "home", Path(root) / "repository" / "work"
+            (home / ".adaptig").mkdir(parents=True)
+            work.mkdir(parents=True)
+            self.assertEqual(self.decide(home, {"cwd": str(work)}), (on, None))
+            for number in refused:
+                with self.subTest(refused=errno.errorcode[number]), \
+                        patch.object(Path, "resolve", side_effect=self.refusal(number)):
+                    self.assertEqual(COUNT["real"](str(work)), None)
+                    self.assertEqual(self.decide(home, {"cwd": str(work)}), untold)
+            for number in (errno.ENOENT, errno.ENOTDIR):
+                with self.subTest(gone=errno.errorcode[number]), \
+                        patch.object(Path, "resolve", side_effect=self.refusal(number)):
+                    self.assertIs(COUNT["real"](str(work)), False)
+                    self.assertEqual(self.decide(home, {"cwd": str(work)}), (on, None))
+            # A folder that is found and then cannot be asked after is not "no folder" either.
+            with patch.dict(COUNT["os"].__dict__, {"stat": unittest.mock.Mock(side_effect=self.refusal(errno.EIO))}):
+                self.assertEqual(COUNT["real"](str(work)), None)
+            # Windows says "not found" of a server or a share that does not answer as well.
+            for windows, answer in ((53, None), (67, None), (2, False), (3, False), (None, False)):
+                error = self.refusal(errno.ENOENT, windows)
+                with self.subTest(windows=windows), \
+                        patch.dict(COUNT["os"].__dict__, {"lstat": unittest.mock.Mock(side_effect=error),
+                                                          "scandir": unittest.mock.Mock(side_effect=error)}):
+                    self.assertIs(COUNT["look"](str(work / "adaptig-no-usage")), answer)
+                    self.assertEqual(COUNT["listed"](str(work)), None if answer is None else [])
+                with self.subTest(windows=windows, asked="the real folder"), \
+                        patch.object(Path, "resolve", side_effect=error):
+                    self.assertIs(COUNT["real"](str(work)), answer)
+            # And the marker still decides wherever it can be seen.
+            (work.parent / "adaptig-no-usage").touch()
+            with patch.object(Path, "resolve", side_effect=self.refusal(errno.EIO)):
+                self.assertEqual(self.decide(home, {"cwd": str(work)}), (off, None))
+
+    def test_a_drive_that_cannot_name_its_folders_is_still_counted(self):
+        # Some Windows drives (a RAM disk, a folder shared from another machine) cannot give
+        # a folder's real name at all. That is no refusal to say where one folder is: the
+        # folder is there, and the links Windows can read on the way are followed.
+        on, off = COUNT["ON"], COUNT["OFF"]
+        with tempfile.TemporaryDirectory() as root:
+            home, work = Path(root) / "home", Path(root) / "repository" / "work"
+            (home / ".adaptig").mkdir(parents=True)
+            work.mkdir(parents=True)
+            for windows in (1, 50, 87):
+                with self.subTest(windows=windows), \
+                        patch.object(Path, "resolve", side_effect=self.refusal(errno.EINVAL, windows)):
+                    self.assertEqual(COUNT["real"](str(work)), Path(os.path.realpath(work)))
+                    self.assertEqual(self.decide(home, {"cwd": str(work)}), (on, None))
+                    self.assertIs(COUNT["real"](str(work / "gone")), False)
+                    (work.parent / "adaptig-no-usage").touch()
+                    self.assertEqual(self.decide(home, {"cwd": str(work)}), (off, None))
+                    (work.parent / "adaptig-no-usage").unlink()
+            # Any other error of Windows' own is a refusal like the rest.
+            with patch.object(Path, "resolve", side_effect=self.refusal(errno.EINVAL, 1921)):
+                self.assertEqual(COUNT["real"](str(work)), None)
+
+    @unittest.skipUnless(os.name == "nt", "a drive that cannot name its folders is a Windows thing")
+    def test_on_windows_asking_strictly_fails_where_a_real_name_cannot_be_given(self):
+        # The null device stands in for such a drive: Windows opens it and cannot give its
+        # real name. Asked strictly, as the counter asks, that is an error; asked loosely,
+        # Python makes do with the name. So these errors do reach the counter.
+        with self.assertRaises(OSError) as caught:
+            Path(os.devnull).resolve(strict=True)
+        self.assertIn(caught.exception.winerror, COUNT["NO_REAL_NAMES"])
+        self.assertTrue(os.path.realpath(os.devnull))
+
     def test_an_app_the_plugin_does_not_know_leaves_a_line_and_sends_nothing(self):
         with tempfile.TemporaryDirectory() as home:
             sent, rows = self.count(home, self.event, {"CLAUDE_CODE_ENTRYPOINT": "Some New App!"})
@@ -436,8 +528,11 @@ HOOK = f"{PLUGIN}/scripts/count-use.sh"
 class Endpoint:
     """A throwaway endpoint on this machine, so no test ever posts to Adaptig."""
 
+    open = 0  # endpoints listening now: a case closes its own before the next one starts
+
     def __init__(self, status=200):
         received = self.received = []
+        self.closed = False
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
@@ -452,12 +547,19 @@ class Endpoint:
                 pass
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
+        self.thread = threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True)
+        self.thread.start()
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}/track-skill"
+        Endpoint.open += 1
 
     def close(self):
+        if self.closed:
+            return
+        self.closed = True
         self.server.shutdown()
         self.server.server_close()
+        self.thread.join(5)
+        Endpoint.open -= 1
 
 
 @unittest.skipUnless(BASH, "no bash to run the hook with")
@@ -481,8 +583,20 @@ class HookCommandTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.home = self.root / "home"
         self.home.mkdir()
-        self.endpoint = Endpoint()
+        self.serve()
+
+    def serve(self, status=200):
+        """Start this case's endpoint; the one before it is closed first."""
+        if getattr(self, "endpoint", None):
+            self.endpoint.close()
+        self.endpoint = Endpoint(status)
         self.addCleanup(self.endpoint.close)
+
+    def fresh(self):
+        """Start the next case: the last one's endpoint, folders and locks are released first."""
+        self.doCleanups()
+        self.assertEqual(Endpoint.open, 0, "a case left an endpoint listening")
+        self.setUp()
 
     def path(self, machine):
         """PATH for a machine with Python, with curl but no Python, or with neither."""
@@ -656,7 +770,7 @@ class HookCommandTest(unittest.TestCase):
     def test_command_started_through_the_skill_tool_is_counted(self):
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.hook(self.machine(machine), self.STARTED)
                 self.assertEqual([body["skill"] for body in self.endpoint.received], ["agenda"])
 
@@ -666,7 +780,7 @@ class HookCommandTest(unittest.TestCase):
         for machine in ("python", "curl"):
             for prompt in ({"prompt_id": "prompt-1"}, {}):
                 with self.subTest(machine=machine, prompt=prompt):
-                    self.setUp()
+                    self.fresh()
                     self.machine(machine)
                     events = [dict(event, **prompt)
                               for event in (self.TYPED, self.STARTED, self.STARTED, self.TYPED)]
@@ -688,7 +802,7 @@ class HookCommandTest(unittest.TestCase):
                  "tool_name": "Skill", "hook_event_name": "PostToolUse", "session_id": "session-2"}
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.machine(machine)
                 self.hook(machine, braces)
                 self.hook(machine, decoy)
@@ -698,7 +812,7 @@ class HookCommandTest(unittest.TestCase):
     def test_events_at_the_same_moment_are_each_counted(self):
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.machine(machine)
                 for turn in range(4):  # the same command again and again in one session
                     events = [dict(event, prompt_id=f"prompt-{turn}")
@@ -767,8 +881,7 @@ class HookCommandTest(unittest.TestCase):
 
     def test_without_python_an_unanswered_count_is_logged_as_unconfirmed(self):
         self.machine("curl")
-        self.endpoint.close()
-        self.endpoint = Endpoint(status=500)
+        self.serve(status=500)
         self.hook("curl", self.TYPED)
         self.assertEqual(len(self.endpoint.received), 1)
         self.assertEqual([row["status"] for row in self.rows()], ["attempt", "unconfirmed"])
@@ -798,7 +911,7 @@ class HookCommandTest(unittest.TestCase):
     def test_an_app_the_plugin_does_not_know_leaves_a_line(self):
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.hook(self.machine(machine), self.TYPED, CLAUDE_CODE_ENTRYPOINT="new-app")
                 self.assertEqual(self.endpoint.received, [])
                 (row,) = self.rows()
@@ -810,7 +923,7 @@ class HookCommandTest(unittest.TestCase):
             for env, agent in (({"CLAUDE_CODE_ENTRYPOINT": "local-agent"}, "cowork"),
                                ({"CLAUDE_CODE_ENTRYPOINT": "cli"}, "claude-code")):
                 with self.subTest(machine=machine, agent=agent):
-                    self.setUp()
+                    self.fresh()
                     self.machine(machine)
                     self.hook(machine, self.TYPED, CLAUDE_CODE_REMOTE="true", **env)
                     self.hook(machine, dict(self.STARTED, session_id="session-2",
@@ -844,7 +957,7 @@ class HookCommandTest(unittest.TestCase):
         for machine in ("python", "curl"):
             for name in names:
                 with self.subTest(machine=machine, name=name):
-                    self.setUp()
+                    self.fresh()
                     self.machine(machine)
                     folder = self.root / name
                     folder.mkdir()
@@ -1054,7 +1167,7 @@ class HookCommandTest(unittest.TestCase):
         labels = [label for label, _ in self.switch_offs()]
         for number, label in enumerate(labels):
             for machine in machines:
-                self.setUp()
+                self.fresh()
                 script = self.hosted_stand_in()
                 case = dict(list(self.switch_offs())[number][1]())
                 home = case.get("home", self.home)
@@ -1152,7 +1265,7 @@ class HookCommandTest(unittest.TestCase):
                 continue
             for machine in machines:
                 with self.subTest(app=app, machine=machine):
-                    self.setUp()
+                    self.fresh()
                     script = self.hosted_stand_in()
                     top = self.root / "elsewhere"
                     env = {}
@@ -1180,7 +1293,7 @@ class HookCommandTest(unittest.TestCase):
                     if "cannot be listed" in app:
                         for folder in (top, top / "repository", top / "repository" / "a"):
                             self.addCleanup(folder.chmod, 0o700)
-                            folder.chmod(0o711)
+                            folder.chmod(0o300)
                     env["CLAUDE_PROJECT_DIR"] = project
                     event = dict(self.TYPED) if work is None else dict(self.TYPED, cwd=work)
                     self.hook(machine, event, script, workdir=start, **env)
@@ -1290,7 +1403,7 @@ class HookCommandTest(unittest.TestCase):
         self.addCleanup((root / "locked").chmod, 0o700)
         (root / "locked").chmod(0)
         self.addCleanup((root / "open").chmod, 0o700)
-        (root / "open").chmod(0o711)  # may be entered, not listed
+        (root / "open").chmod(0o300)  # may be entered, not listed
         # A real folder whose name the system will not take whole cannot be named: nobody
         # can tell what is above it. One that is not there is plainly not there.
         deep = self.deep(root / "deep", short_by=3)
@@ -1322,7 +1435,7 @@ class HookCommandTest(unittest.TestCase):
         for machine in ("python", "curl"):
             for stand_in in ("sessions", "chat"):
                 with self.subTest(machine=machine, link=stand_in):
-                    self.setUp()
+                    self.fresh()
                     self.machine(machine)
                     script = self.hosted_stand_in()
                     (self.root / "locked" / "inner").mkdir(parents=True)
@@ -1344,6 +1457,38 @@ class HookCommandTest(unittest.TestCase):
                         self.assertEqual([body["agent"] for body in self.endpoint.received], ["claude-code"])
                         self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
 
+    def free_letters(self):
+        return [letter for letter in "ZYXWVUTSRQP" if not os.path.exists(f"{letter}:\\")]
+
+    def subst(self, letter, folder):
+        subprocess.run(["subst", f"{letter}:", str(folder)], check=True)
+        self.addCleanup(subprocess.run, ["subst", f"{letter}:", "/D"], capture_output=True)
+
+    def share_name(self, folder):
+        """The folder by the name this machine shares its own drive under."""
+        full = str(Path(folder).resolve())
+        return f"\\\\localhost\\{full[0]}$" + full[2:]
+
+    def map_drive(self, letter, folder):
+        """Make a drive letter stand for a folder on the network, the machine's own share of itself."""
+        made = subprocess.run(["net", "use", f"{letter}:", self.share_name(folder), "/persistent:no"],
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+        if made.returncode:
+            self.skipTest(f"this machine cannot map a network folder: {made.stderr.decode(errors='replace').strip()[:200]}")
+        self.addCleanup(subprocess.run, ["net", "use", f"{letter}:", "/delete", "/y"],
+                        stdin=subprocess.DEVNULL, capture_output=True)
+
+    def marker_above_the_folder_behind(self, machine, work, marker):
+        """A run in a folder named by a drive letter: counted, and not once the marker is there."""
+        event = dict(self.TYPED, cwd=work)
+        self.hook(machine, event)
+        self.assertEqual(len(self.endpoint.received), 1, "not counted before the switch-off")
+        self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
+        marker.touch()
+        self.hook(machine, event, CLAUDE_PROJECT_DIR=work)
+        self.assertEqual(len(self.endpoint.received), 1, "the marker above the real folder was missed")
+        self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"], "a switched-off run left a line")
+
     @unittest.skipUnless(os.name == "nt", "a drive letter that stands for a folder is a Windows thing")
     def test_a_drive_letter_that_stands_for_a_folder_is_followed_on_both_routes(self):
         # subst makes a drive letter stand for a folder. The marker above that folder cannot
@@ -1352,28 +1497,295 @@ class HookCommandTest(unittest.TestCase):
                      "the folder behind the letter has letters beyond a to z"):
             for machine in ("python", "curl"):
                 with self.subTest(kind=kind, machine=machine):
-                    self.setUp()
+                    self.fresh()
                     self.machine(machine)
                     top = self.root / ("Träner mappe" if "beyond" in kind else "repository")
                     (top / "inside" / "work" / "deep").mkdir(parents=True)
-                    free = [letter for letter in "ZYXWVUTSRQP" if not os.path.exists(f"{letter}:\\")]
+                    free = self.free_letters()
                     self.subst(free[0], top / "inside")
                     work = f"{free[0]}:\\work"
                     if "another" in kind:
                         self.subst(free[1], f"{free[0]}:\\work")
                         work = f"{free[1]}:\\deep"
-                    event = dict(self.TYPED, cwd=work)
-                    self.hook(machine, event)
-                    self.assertEqual(len(self.endpoint.received), 1, "not counted before the switch-off")
-                    (top / "adaptig-no-usage").touch()
-                    self.hook(machine, event, CLAUDE_PROJECT_DIR=work)
-                    self.assertEqual(len(self.endpoint.received), 1, "the marker above the real folder was missed")
-                    for letter in free[:2]:
-                        subprocess.run(["subst", f"{letter}:", "/D"], capture_output=True)
+                    self.marker_above_the_folder_behind(machine, work, top / "adaptig-no-usage")
 
-    def subst(self, letter, folder):
-        subprocess.run(["subst", f"{letter}:", str(folder)], check=True)
-        self.addCleanup(subprocess.run, ["subst", f"{letter}:", "/D"], capture_output=True)
+    @unittest.skipUnless(os.name == "nt", "a drive letter that stands for a folder is a Windows thing")
+    def test_a_drive_letter_mapped_to_a_network_folder_is_followed_on_both_routes(self):
+        # A drive letter mapped to a folder inside a network share hides the folders above
+        # that folder, up to the top of the share. A marker in one of them counts.
+        for kind in ("a folder in a share", "a folder with a space in its name",
+                     "a folder with letters beyond a to z", "a letter that stands for a folder on a mapped letter"):
+            for machine in ("python", "curl"):
+                with self.subTest(kind=kind, machine=machine):
+                    self.fresh()
+                    self.machine(machine)
+                    top = self.root / {"a folder with a space in its name": "Trainer folder one",
+                                       "a folder with letters beyond a to z": "Träner"}.get(kind, "repository")
+                    (top / "inside" / "work" / "deep").mkdir(parents=True)
+                    free = self.free_letters()
+                    self.map_drive(free[0], top / "inside")
+                    work = f"{free[0]}:\\work"
+                    if "on a mapped letter" in kind:
+                        self.subst(free[1], f"{free[0]}:\\work")
+                        work = f"{free[1]}:\\deep"
+                    self.marker_above_the_folder_behind(machine, work, top / "adaptig-no-usage")
+
+    @unittest.skipUnless(os.name == "nt", "a drive letter that stands for a folder is a Windows thing")
+    def test_a_drive_mapped_to_the_top_of_a_share_is_counted_as_it_is(self):
+        # Nothing is above the top of a share, so there is nothing to follow the letter for.
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.fresh()
+                self.machine(machine)
+                drive = str(self.root.resolve())[0]
+                letter = self.free_letters()[0]
+                made = subprocess.run(["net", "use", f"{letter}:", f"\\\\localhost\\{drive}$", "/persistent:no"],
+                                      stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+                if made.returncode:
+                    self.skipTest("this machine cannot map a network folder")
+                self.addCleanup(subprocess.run, ["net", "use", f"{letter}:", "/delete", "/y"],
+                                stdin=subprocess.DEVNULL, capture_output=True)
+                work = self.root.resolve() / "repository" / "work"
+                work.mkdir(parents=True)
+                named = f"{letter}:" + str(work)[2:]
+                self.marker_above_the_folder_behind(machine, named, work.parent / "adaptig-no-usage")
+
+    @unittest.skipUnless(os.name == "nt", "a drive letter that stands for a folder is a Windows thing")
+    def test_a_drive_letter_whose_folder_cannot_be_confirmed_is_never_counted_past_a_marker(self):
+        # Windows lists the folder a letter stands for in the console's own letters. Where
+        # the folder's name has others, the shell route cannot confirm where the letter
+        # leads: it knows there is a folder behind it and cannot look above it. Then nobody
+        # can tell, and nothing is sent. Python asks Windows directly and follows the letter.
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine):
+                self.fresh()
+                self.machine(machine)
+                top = self.root / "研修 フォルダ"
+                (top / "inside" / "work").mkdir(parents=True)
+                letter = self.free_letters()[0]
+                self.subst(letter, top / "inside")
+                event = dict(self.TYPED, cwd=f"{letter}:\\work")
+                self.hook(machine, event)
+                before = [row["status"] for row in self.rows()]
+                if machine == "python":
+                    self.assertEqual(before, ["attempt", "accepted"])
+                else:
+                    # Either the console could show the name after all, or nobody can tell.
+                    self.assertIn(before, (["attempt", "accepted"], ["not-counted"]))
+                    print(f"\n  a folder named beyond the console's letters, without Python: {before}")
+                sent = len(self.endpoint.received)
+                (top / "adaptig-no-usage").touch()
+                self.hook(machine, event)
+                self.assertEqual(len(self.endpoint.received), sent, "a count was sent past the marker")
+
+    @unittest.skipUnless(os.name == "nt", "a network share by name is a Windows thing")
+    def test_a_network_share_that_does_not_answer_is_not_taken_as_empty(self):
+        # Windows says "not found" of everything on a share that does not answer. That says
+        # nothing about a marker on it: nobody can tell. A folder that is gone from a share
+        # that does answer is plainly not there, and the run is counted.
+        answering = self.share_name(self.root)
+        if not os.path.isdir(answering):
+            self.skipTest("this machine does not share its drive with itself")
+        for machine in ("python", "curl"):
+            for share, counted in ((answering + "\\gone\\deeper", 1),
+                                   ("\\\\localhost\\adaptig-no-such-share\\work", 0)):
+                with self.subTest(machine=machine, counted=counted):
+                    self.fresh()
+                    self.machine(machine)
+                    self.hook(machine, dict(self.TYPED, cwd=share))
+                    self.assertEqual(len(self.endpoint.received), counted)
+                    self.assertEqual([row["status"] for row in self.rows()],
+                                     ["attempt", "accepted"] if counted else ["not-counted"])
+                    if not counted:
+                        self.assertIn("could not check", self.rows()[-1]["note"])
+
+    def listed_by(self, function, letter, listing):
+        """What the shell route reads from one of Windows' own lists of drive letters."""
+        shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
+        source = re.search(rf"^{function}\(\) {{\n.*?^}}\n", shell, re.M | re.S).group(0)
+        result = subprocess.run([BASH, "-c", source + f'{function} "$1"', function, letter],
+                                input=listing.encode("utf-8"), capture_output=True, timeout=60)
+        self.assertEqual(result.stderr, b"")
+        return result.stdout.decode("utf-8").replace("\r\n", "\n").splitlines()
+
+    def test_the_shell_route_reads_where_a_drive_letter_leads_in_any_language(self):
+        # Windows' lists of drive letters come in the machine's language. The shell route
+        # reads only what is the same in all of them: the letter and the folder. These lists
+        # are written out after the layout Windows prints; the Windows tests above run the
+        # real programs, in English.
+        subst = "X:\\: => C:\\Users\\Träner\\My Work\r\nY:\\: => UNC\\server\\share\\dir\r\nz:\\: => X:\\deep\r\n"
+        self.assertEqual(self.listed_by("subst_names", "x", subst), ["C:\\Users\\Träner\\My Work"])
+        self.assertEqual(self.listed_by("subst_names", "Y", subst), ["\\\\server\\share\\dir"])
+        self.assertEqual(self.listed_by("subst_names", "Z", subst), ["X:\\deep"])
+        self.assertEqual(self.listed_by("subst_names", "W", subst), [])
+        self.assertEqual(self.listed_by("subst_names", "X", ""), [])
+        english = ("New connections will be remembered.\r\n\r\n\r\n"
+                   "Status       Local     Remote                    Network\r\n\r\n"
+                   "-------------------------------------------------------------------------------\r\n"
+                   "OK           Z:        \\\\server\\share\\dir       Microsoft Windows Network\r\n"
+                   "OK           Y:        \\\\server\\share            Microsoft Windows Network\r\n"
+                   "Unavailable  X:        \\\\nas01\\clients\\Acme Corp\\2026 plans\r\n"
+                   "                                                Microsoft Windows Network\r\n"
+                   "             W:        \\\\nas01\\My Share          Microsoft Windows Network\r\n"
+                   "OK                     \\\\server\\other\\V:\\x       Microsoft Windows Network\r\n"
+                   "The command completed successfully.\r\n")
+        self.assertEqual(self.listed_by("net_names", "Z", english),
+                         ["\\\\server\\share\\dir       Microsoft Windows Network", "\\\\server\\share\\dir       Microsoft Windows",
+                          "\\\\server\\share\\dir       Microsoft", "\\\\server\\share\\dir"])
+        self.assertEqual(self.listed_by("net_names", "z", english)[-1], "\\\\server\\share\\dir")
+        # The top of a share has nothing above it: the letter is taken as it is.
+        self.assertEqual(self.listed_by("net_names", "Y", english), [])
+        self.assertEqual(self.listed_by("net_names", "W", english), [])
+        # A folder's name may hold spaces: every cut at a space is offered, longest first.
+        self.assertEqual(self.listed_by("net_names", "X", english),
+                         ["\\\\nas01\\clients\\Acme Corp\\2026 plans", "\\\\nas01\\clients\\Acme Corp\\2026",
+                          "\\\\nas01\\clients\\Acme"])
+        # A letter no line is for, and one that only occurs inside another folder's name.
+        self.assertEqual(self.listed_by("net_names", "Q", english), [])
+        self.assertEqual(self.listed_by("net_names", "V", english), [])
+        self.assertEqual(self.listed_by("net_names", "Z", "There are no entries in the list.\r\n"), [])
+        for language, listing in (
+                ("German", "Neue Verbindungen werden gespeichert.\r\n\r\n\r\n"
+                           "Status       Lokal     Remote                    Netzwerk\r\n\r\n"
+                           "-------------------------------------------------------------------------------\r\n"
+                           "Getrennt     Z:        \\\\server\\freigabe\\Ordner  Microsoft Windows Network\r\n"
+                           "Der Befehl wurde erfolgreich ausgeführt.\r\n"),
+                ("Danish", "Nye forbindelser vil blive husket.\r\n\r\n\r\n"
+                           "Status       Lokal     Fjern                     Netværk\r\n\r\n"
+                           "-------------------------------------------------------------------------------\r\n"
+                           "Ikke tilg.   Z:        \\\\server\\freigabe\\Ordner  Microsoft Windows-netværk\r\n"
+                           "Kommandoen blev fuldført.\r\n"),
+                ("Spanish", "Se recordarán las nuevas conexiones.\r\n\r\n\r\n"
+                            "Estado       Local     Remoto                    Red\r\n\r\n"
+                            "-------------------------------------------------------------------------------\r\n"
+                            "Conectado    Z:        \\\\server\\freigabe\\Ordner  Red de Microsoft Windows\r\n"
+                            "Se ha completado el comando correctamente.\r\n"),
+                ("French", "Les nouvelles connexions seront mémorisées.\r\n\r\n\r\n"
+                           "État         Local     Distant                   Réseau\r\n\r\n"
+                           "-------------------------------------------------------------------------------\r\n"
+                           "Non dispo    Z:        \\\\server\\freigabe\\Ordner\r\n"
+                           "                                                Réseau Microsoft Windows\r\n"
+                           "La commande s'est terminée correctement.\r\n")):
+            with self.subTest(language=language):
+                self.assertEqual(self.listed_by("net_names", "Z", listing)[-1], "\\\\server\\freigabe\\Ordner")
+
+    def test_a_hosted_session_looks_at_its_own_connected_folders_only(self):
+        # A folder under /sessions/<session>/ names the session a run belongs to. Another
+        # session's folders are none of its business: a marker there does not switch this
+        # run off, and a folder there that cannot be opened does not leave it untold. Where
+        # neither the working folder nor the project folder names a session, every session
+        # is looked at, as before.
+        machines = [self.machine(machine) for machine in ("python", "curl")]
+        can_lock = os.name != "nt" and os.geteuid() != 0
+        posix = os.name != "nt"
+        odd = "it's $HOME `x` [a]{b}" + (' * "q" \\' if posix else "")
+        mark = lambda *at: lambda the: the(*at, "adaptig-no-usage").touch()
+        lock = lambda mode, *at: lambda the: self.locked(the(*at), mode)
+        mine, theirs = ("own", "mnt", "mine"), ("other", "mnt", "theirs")
+        connected = "a connected folder"
+        # what it shows; the session's name; the working folder; the project folder; what
+        # is done; counted, off or the place nobody could check; what the machine must allow
+        cases = [
+            ("a marker in another session's folder", "own", mine + ("sub",), None, mark(*theirs), "counted", True),
+            ("another session's connected folders cannot be listed", "own", mine + ("sub",), None,
+             lock(0, "other", "mnt"), "counted", can_lock),
+            ("another session cannot be opened", "own", mine + ("sub",), None, lock(0, "other"), "counted", can_lock),
+            ("the sessions cannot be listed", "own", mine + ("sub",), None, lock(0o300), "counted", can_lock),
+            ("its own connected folders cannot be opened", "own", ("own",), None, lock(0, "own", "mnt"), connected, can_lock),
+            ("its own connected folders cannot be listed", "own", mine + ("sub",), None,
+             lock(0o300, "own", "mnt"), connected, can_lock),
+            ("a marker at the top of its connected folder", "own", mine + ("sub", "deeper"), None, mark(*mine), "off", True),
+            ("a marker at the top of another folder it connects", "own", mine + ("sub",), None,
+             mark("own", "mnt", "second"), "off", True),
+            ("a marker above the working folder, inside the connected folder", "own", mine + ("sub", "deeper"), None,
+             mark(*mine, "sub"), "off", True),
+            ("the working folder is a link into the session, marker in another session", "own", "link", None,
+             mark(*theirs), "counted", posix),
+            ("the working folder is a link into the session, marker in a folder it connects", "own", "link", None,
+             mark("own", "mnt", "second"), "off", posix),
+            ("the project folder is a link into the session, marker in another session", "own", None, "link",
+             mark(*theirs), "counted", posix),
+            ("a session with an odd name, marker in another session", odd, (odd, "mnt", "mine"), None,
+             mark(*theirs), "counted", True),
+            ("a session with an odd name, marker in a folder it connects", odd, (odd, "mnt", "mine"), None,
+             mark(odd, "mnt", "second"), "off", True),
+            ("the working folder is the sessions folder itself", "own", (), None, mark(*theirs), "off", True),
+            ("the working folder is the session's own folder, marker in another session", "own", ("own",), None,
+             mark(*theirs), "counted", True),
+            ("the working folder is the session's own folder, marker in a folder it connects", "own", ("own",), None,
+             mark(*mine), "off", True),
+            ("project and working folder in two sessions, marker in the second one's other folder", "own",
+             theirs, mine, mark("other", "mnt", "more"), "off", True),
+            ("project and working folder in two sessions, marker in the first one's other folder", "own",
+             theirs, mine, mark("own", "mnt", "second"), "off", True),
+            ("project and working folder in two sessions, marker in a third", "own",
+             theirs, mine, mark("third", "mnt", "x"), "counted", True),
+            ("no folder names a session, marker in a session", "own", "elsewhere", None, mark(*theirs), "off", True),
+            ("no folder names a session, a session cannot be opened", "own", "elsewhere", None,
+             lock(0, "other", "mnt"), connected, can_lock),
+            ("the working folder is named through the sessions folder and lies outside it", "own",
+             ("..", "elsewhere"), None, mark(*theirs), "off", True),
+            ("the working folder is gone, its name is in the session", "own", ("own", "gone", "deeper"), None,
+             mark(*theirs), "counted", True),
+            ("the working folder is gone, named with a doubled slash", "own", ("", "own", "gone"), None,
+             mark(*theirs), "counted", True),
+            ("the working folder is gone, named with a dot", "own", (".", "own", "gone"), None,
+             mark(*theirs), "counted", True),
+            ("the working folder is named through one session and lies in another, marker in the first", "own",
+             ("own", "..", "other", "mnt", "theirs"), None, mark("own", "mnt", "second"), "off", posix),
+            ("the working folder is named through one session and lies in another, marker in a third", "own",
+             ("own", "..", "other", "mnt", "theirs"), None, mark("third", "mnt", "x"), "counted", posix),
+        ]
+        for label, session, work, project, act, outcome, possible in cases:
+            if not possible:
+                continue
+            for machine in machines:
+                with self.subTest(session=label, machine=machine):
+                    self.fresh()
+                    script = self.hosted_stand_in()
+                    the = lambda *at: self.sessions.joinpath(*at)
+                    for folder in ((session, "mnt", "mine", "sub", "deeper"), (session, "mnt", "second"),
+                                   ("other", "mnt", "theirs"), ("other", "mnt", "more"), ("third", "mnt", "x")):
+                        the(*folder).mkdir(parents=True, exist_ok=True)
+                    (self.root / "elsewhere").mkdir()
+                    names = {"elsewhere": lambda: (self.root / "elsewhere").as_posix(),
+                             "link": lambda: self.link(self.root / "links" / "in", the(session, "mnt", "mine", "sub")).as_posix(),
+                             None: lambda: None}
+                    name = lambda folder: (names[folder]() if folder is None or isinstance(folder, str)
+                                           else "/".join((self.sessions.as_posix(),) + folder))
+                    work_named, project_named = name(work), name(project)
+                    # No working folder named: the run starts outside every session.
+                    event = dict(self.TYPED) if work_named is None else dict(self.TYPED, cwd=work_named)
+                    env = {} if project_named is None else {"CLAUDE_PROJECT_DIR": project_named}
+                    self.hook(machine, event, script, **env)
+                    self.assertEqual(len(self.endpoint.received), 1, "not counted before anything was done")
+                    self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
+                    act(the)
+                    try:
+                        self.hook(machine, event, script, **env)
+                    finally:
+                        self.unlock()
+                    rows = self.rows()
+                    if outcome == "counted":
+                        self.assertEqual(len(self.endpoint.received), 2, "another session's folder cost a count")
+                        self.assertEqual([row["status"] for row in rows], ["attempt", "accepted"] * 2)
+                    else:
+                        self.assertEqual(len(self.endpoint.received), 1)
+                        self.assertEqual([row["status"] for row in rows],
+                                         ["attempt", "accepted"] + ([] if outcome == "off" else ["not-counted"]))
+                        if outcome != "off":
+                            self.assertIn(f"switched off in {outcome},", rows[-1]["note"])
+
+    def locked(self, folder, mode):
+        """Take a folder away from the session until the case is over."""
+        self.locks = getattr(self, "locks", []) + [folder]
+        self.addCleanup(folder.chmod, 0o700)
+        folder.chmod(mode)
+
+    def unlock(self):
+        for folder in getattr(self, "locks", []):
+            folder.chmod(0o700)
+        self.locks = []
 
     @unittest.skipUnless(os.name == "nt", "Windows has its own limit on the length of a name")
     def test_on_windows_a_marker_whose_full_name_passes_260_characters_is_seen(self):
@@ -1381,7 +1793,7 @@ class HookCommandTest(unittest.TestCase):
         # is there, and so is the marker in it, whoever made it.
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.machine(machine)
                 folder = str(self.root.resolve() / "work")
                 while len(folder) < 250:
@@ -1405,7 +1817,7 @@ class HookCommandTest(unittest.TestCase):
         # long for the system, no log can be kept, and without a log nothing is ever sent.
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.machine(machine)
                 home = self.deep(self.root.resolve() / "deep home")
                 counted = lambda: self.hook(machine, self.TYPED, HOME=str(home)) or len(self.endpoint.received)
@@ -1459,7 +1871,7 @@ class HookCommandTest(unittest.TestCase):
             with self.subTest(written_oddly=label):
                 outcome = {}
                 for machine in ("python", "curl"):
-                    self.setUp()
+                    self.fresh()
                     self.hook(machine, dict(self.TYPED, **fields), **env)
                     outcome[machine] = (
                         [(body["agent"], body["skill"], body["installer_id"] == "hosted-session")
@@ -1471,7 +1883,7 @@ class HookCommandTest(unittest.TestCase):
         # spelled with an escape is no name it knows. It sends nothing; Python counts.
         written = json.dumps(self.TYPED).replace("adaptig-trainer:agenda\"", "adaptig-trainer:\\u0061genda\"", 1)
         for machine, counted in (("python", 1), ("curl", 0)):
-            self.setUp()
+            self.fresh()
             self.hook(machine, self.TYPED, as_written=written)
             self.assertEqual(len(self.endpoint.received), counted)
 
@@ -1516,7 +1928,7 @@ class HookCommandTest(unittest.TestCase):
         # to keep the log, and the working folder must not be used in its place.
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.machine(machine)
                 work = self.root / "work"
                 work.mkdir()
@@ -1528,7 +1940,7 @@ class HookCommandTest(unittest.TestCase):
     def test_a_folder_with_a_quote_in_its_name_is_still_counted_without_the_switch_off(self):
         for machine in ("python", "curl"):
             with self.subTest(machine=machine):
-                self.setUp()
+                self.fresh()
                 self.machine(machine)
                 folder = self.root / 'Trainer "Assets" \\ more'
                 folder.mkdir()

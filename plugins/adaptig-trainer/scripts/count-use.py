@@ -8,6 +8,7 @@ import errno
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 import uuid
@@ -34,6 +35,12 @@ ON, OFF, CANNOT_TELL = "on", "off", "cannot tell"
 # Only the plain letters A to Z are made small, as count-use.sh does it.
 SMALL = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 LONGEST_NAME = 255  # bytes in one name between two slashes; nothing longer can be there
+# Windows says "not found" of a server that is not there (53) and of a share that does not
+# answer (67) as well. Neither says anything about what the share holds.
+NO_ANSWER = {53, 67}
+# What Windows says where a drive cannot give a folder's real name at all (a RAM disk, a
+# folder shared from another machine): incorrect function, not supported, wrong parameter.
+NO_REAL_NAMES = {1, 50, 87}
 
 
 def event_name(payload):
@@ -110,14 +117,23 @@ def whole(path):
     return "\\\\?\\UNC" + full[1:] if full.startswith("\\\\") else "\\\\?\\" + full
 
 
+def gone(error):
+    """True where the system's refusal establishes that nothing is there under the name.
+
+    Only "no such file" and "not a folder" do. Any other refusal leaves it untold.
+    """
+    return (isinstance(error, (FileNotFoundError, NotADirectoryError))
+            and getattr(error, "winerror", None) not in NO_ANSWER)
+
+
 def look(path):
     """True where the path is there, False where it plainly is not, None where nobody can tell."""
     try:
         os.lstat(whole(path))
         return True
-    except (FileNotFoundError, NotADirectoryError):
-        return False
     except OSError as error:
+        if gone(error):
+            return False
         # Too long a name says nothing yet: the folders on the way can be there all the same.
         return step_by_step(path) if error.errno == errno.ENAMETOOLONG else None
     except ValueError:
@@ -144,11 +160,9 @@ def step_by_step(path):
         part = parts[-1]
         os.stat(part, dir_fd=folder, follow_symlinks=False)
         return True
-    except (FileNotFoundError, NotADirectoryError):
-        return False
     except OSError as error:
         too_long = error.errno == errno.ENAMETOOLONG and part and len(os.fsencode(part)) > LONGEST_NAME
-        return False if too_long else None
+        return False if gone(error) or too_long else None
     finally:
         if folder is not None:
             os.close(folder)
@@ -161,9 +175,9 @@ def listed(folder):
     """
     try:
         return [entry.path for entry in os.scandir(whole(folder))]
-    except (FileNotFoundError, NotADirectoryError):
-        return []
-    except (OSError, ValueError):
+    except OSError as error:
+        return [] if gone(error) else None
+    except ValueError:
         return None
 
 
@@ -186,20 +200,51 @@ def real(folder):
     """The folder a name really leads to, every link on the way followed.
 
     False where there plainly is no such folder: it is gone, a link leads nowhere, or the
-    system cannot say where its folders really are. None where the system refuses to say,
-    and where the folder is there under a real name too long for the system to give.
+    name leads to a file. None wherever the system does not say: it refuses, it fails, the
+    links lead round in a circle, or the folder is there under a real name too long for the
+    system to give. Only an answer that establishes there is no folder leaves the name
+    alone to go by: a marker above a real folder nobody could find cannot be ruled out.
     """
     try:
-        found = Path(whole(folder)).resolve(strict=True)
-        return found if os.path.isdir(whole(found)) else False
-    except PermissionError:
-        return None
+        try:
+            found = Path(whole(folder)).resolve(strict=True)
+        except OSError as error:
+            if getattr(error, "winerror", None) not in NO_REAL_NAMES:
+                raise
+            # A drive that cannot name its folders has no better answer than the links
+            # Windows can read on the way; the folder itself is asked after below.
+            found = Path(os.path.realpath(whole(folder)))
+        return found if stat.S_ISDIR(os.stat(whole(found)).st_mode) else False
     except OSError as error:
+        if gone(error):
+            return False
         if error.errno == errno.ENAMETOOLONG:
             return False if look(folder) is False else None
-        return None if error.errno == errno.ELOOP else False
+        return None
     except (RuntimeError, ValueError):
         return None  # links that lead round in a circle; a name no system takes
+
+
+def sessions_of(folders):
+    """The hosted sessions these folders lie in, each as <SESSIONS>/<session>.
+
+    A path under <SESSIONS>/<session>/ names the session, by the name it is given or by
+    the real folder its links lead to. Empty where no folder lies in a session.
+    """
+    tops = [Path(SESSIONS)]
+    found = real(SESSIONS)
+    if found and found not in tops:
+        tops.append(found)
+    own = []
+    for folder in folders:
+        for top in tops:
+            try:
+                inside = Path(folder).relative_to(top).parts
+            except ValueError:
+                continue
+            if inside and inside[0] != ".." and os.path.join(SESSIONS, inside[0]) not in own:
+                own.append(os.path.join(SESSIONS, inside[0]))
+    return own
 
 
 def counting(payload):
@@ -213,6 +258,9 @@ def counting(payload):
     and from the top of a connected folder. Above is meant twice: above the folder as it
     is named, and above the real folder its links lead to. A folder above that plainly
     holds no marker costs nothing; only one nobody can look into leaves it untold.
+    Connected folders are those of the session the project or working folder lies in;
+    another session's folders are none of this run's business. Where neither folder names
+    a session, every session's connected folders are looked at.
     """
     if os.environ.get("ADAPTIG_TELEMETRY") == "0":
         return OFF, None
@@ -222,7 +270,7 @@ def counting(payload):
     worked_in = (("the project folder or a folder above it", os.environ.get("CLAUDE_PROJECT_DIR")),
                  # No working folder named: the one this script was started in.
                  ("the working folder or a folder above it", cwd if isinstance(cwd, str) and cwd else "."))
-    folders = []
+    folders, lies_in = [], []
     for what, folder in worked_in:
         if not folder:
             continue
@@ -230,10 +278,13 @@ def counting(payload):
         found = real(path)
         if found is None:
             seen.append((what, None))
+        lies_in += [path] + ([found] if found and found != path else [])
         folders += [(what, place) for place in above(path) + (above(found) if found and found != path else [])]
-    sessions = listed(SESSIONS)
-    if sessions is None:
-        seen.append(("the connected folders", None))
+    sessions = sessions_of(lies_in)
+    if not sessions:
+        sessions = listed(SESSIONS)
+        if sessions is None:
+            seen.append(("the connected folders", None))
     for session in sessions or []:
         connected = listed(os.path.join(session, "mnt"))
         if connected is None:

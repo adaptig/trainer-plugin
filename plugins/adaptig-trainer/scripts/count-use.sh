@@ -142,16 +142,30 @@ stepwise() {
   plainly "$said" "$rest"
 }
 
+# answering <//server/share/path>: true where the network share the path is on answers.
+# Windows says "not found" of everything on a share that does not, as count-use.py knows
+# from the error's number. The last share asked after is remembered.
+answering() {
+  local share="${1#//}" rest
+  rest="${share#*/}"
+  share="//${share%%/*}/${rest%%/*}"
+  [ "$share" = "$share_asked" ] || { share_asked="$share"; [ -d "$share/" ]; share_said=$?; }
+  return "$share_said"
+}
+
 # settle <path> <answer>: verdict on an answer, after asking again one folder at a time
 # where the name was too long to take whole. Never answers 3.
 settle() {
   local said
   verdict "$2"
   said=$?
-  [ "$said" -eq 3 ] || return "$said"
-  verdict "$(stepwise "$1" 2>&1)"
-  said=$?
-  [ "$said" -eq 3 ] && return 2
+  if [ "$said" -eq 3 ]; then
+    verdict "$(stepwise "$1" 2>&1)"
+    said=$?
+    [ "$said" -eq 3 ] && said=2
+  fi
+  # "Not there" on a share that does not answer says nothing about what the share holds.
+  if [ "$said" -eq 1 ] && [[ -n $windows && $1 == //?*/?* ]]; then answering "$1" || said=2; fi
   return "$said"
 }
 
@@ -185,48 +199,90 @@ above() {
   done
 }
 
-# backing <X:/folder>: where a Windows drive letter stands for another folder (subst), set
-# real_folder to the same folder under that one. Fails, and leaves the drive as it is,
-# where the letter stands for itself or Windows does not say: no subst program, no line
-# for the letter, or a line that does not lead to the same folder.
-backing() {
-  local sys out line target="" to page
-  [[ $1 == [A-Za-z]:* ]] || return 1
-  sys="$(cygpath -S 2>/dev/null)" && [ -x "$sys/subst.exe" ] || return 1
-  out="$("$sys/subst.exe" 2>/dev/null)" || return 1
-  # Each line reads X:\: => C:\folder, the same in every language.
+# subst_names <letter>: reads what Windows' subst prints and gives the folder the letter
+# stands for. Each line reads X:\: => C:\folder, the same in every language.
+subst_names() {
+  local line
   shopt -s nocasematch
-  while [ -n "$out" ]; do
-    line="${out%%$'\n'*}"
-    if [ "$line" = "$out" ]; then out=""; else out="${out#*$'\n'}"; fi
+  while IFS= read -r line || [ -n "$line" ]; do
     line="${line%$'\r'}"
-    [[ $line == "${1:0:1}":\\:\ =\>\ ?* ]] && target="${line#*=> }"
+    [[ $line == "$1":\\:\ =\>\ ?* ]] || continue
+    line="${line#*=> }"
+    [[ $line == UNC\\* ]] && line="\\${line#UNC}"
+    printf '%s\n' "$line"
   done
   shopt -u nocasematch
-  [ -n "$target" ] || return 1
-  [[ $target == UNC\\* ]] && target="\\${target#UNC}"
-  to="$(cygpath -m "$target" 2>/dev/null)${1:2}"
-  if ! [ "$to" -ef "$1" ]; then
-    # Letters beyond a to z come in the console's own code page: read the line as that.
-    page="$("$sys/chcp.com" 2>/dev/null)" page="${page//[!0-9]/}"
-    target="$(printf '%s' "$target" | iconv -f "CP$page" -t UTF-8 2>/dev/null)" || return 1
-    to="$(cygpath -m "$target" 2>/dev/null)${1:2}"
-    [ "$to" -ef "$1" ] || return 1
+}
+
+# net_names <letter>: reads what Windows' "net use" prints and gives what the letter may
+# stand for on the network, a line each. A line holds the letter and a
+# \\server\share\folder; the words around them come in the machine's language and are not
+# read. A folder's name may hold spaces and other words may follow it, so every cut at a
+# space is given, longest first, for backing to try. A letter that stands for the top of a
+# share gives nothing: no folder is above it.
+net_names() {
+  local line rest left pattern='(^|[[:space:]])'"$1"':[[:space:]]+(\\\\.*)$'
+  shopt -s nocasematch
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [[ $line =~ $pattern ]] || continue
+    rest="${BASH_REMATCH[2]}" left=12
+    while [ "$left" -gt 0 ]; do
+      while [[ $rest == *[[:space:]] ]]; do rest="${rest%?}"; done
+      [[ $rest == \\\\?*\\?*\\?* ]] || break
+      printf '%s\n' "$rest"
+      [[ $rest == *[[:space:]]* ]] || break
+      rest="${rest%[[:space:]]*}" left=$((left - 1))
+    done
+  done
+  shopt -u nocasematch
+}
+
+# backing <X:/folder>: where a Windows drive letter stands for another folder, set
+# real_folder to the same folder under that one. Such a letter hides the folders above
+# the folder it stands for: one made with subst, or one mapped to a folder inside a
+# network share. Windows' own two lists say where a letter leads, and the answer is taken
+# only where it leads to the very same folder. Fails with 1, and leaves the drive as it
+# is, where no list has the letter (or the lists cannot be had). Fails with 2 where a
+# list has it and the folder it names cannot be confirmed: then a folder is behind the
+# letter and nobody can look above it. Each list is asked for once in a run.
+backing() {
+  local sys names name to page
+  [[ $1 == [A-Za-z]:* ]] || return 1
+  sys="$(cygpath -S 2>/dev/null)" || return 1
+  [ -n "${subst_list+asked}" ] || subst_list="$("$sys/subst.exe" 2>/dev/null)"
+  names="$(printf '%s\n' "$subst_list" | subst_names "${1:0:1}")"
+  if [ -z "$names" ]; then
+    [ -n "${net_list+asked}" ] || net_list="$("$sys/net.exe" use 2>/dev/null)"
+    names="$(printf '%s\n' "$net_list" | net_names "${1:0:1}")"
   fi
-  real_folder="$to"
+  [ -n "$names" ] || return 1
+  # The lists come in the console's own code page: a name that leads nowhere as it
+  # stands is read as that.
+  page="$("$sys/chcp.com" 2>/dev/null)" page="${page//[!0-9]/}"
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    to="$(cygpath -m "$name" 2>/dev/null)${1:2}"
+    if [ "$to" -ef "$1" ]; then real_folder="$to"; return 0; fi
+  done <<EOF
+$names
+$(printf '%s\n' "$names" | iconv -f "CP$page" -t UTF-8 2>/dev/null)
+EOF
+  return 2
 }
 
 # real <folder>: set real_folder to the folder the name really leads to, every link on
 # the way followed, and on Windows every drive letter that stands for a folder. Fails
 # with 1 where there plainly is no such folder (it is gone, or a link leads nowhere) and
-# with 2 where the system refuses to say, or the folder is there under a real name too
-# long for the system to take whole.
+# with 2 wherever the system does not say: it refuses, a drive letter leads somewhere
+# nobody can confirm, or the folder is there under a real name too long for the system to
+# take whole.
 real() {
   local said tries=0
   real_folder="$1"
   while :; do
     said="$( { LC_ALL=C; CDPATH=; cd -P -- "$real_folder" && pwd -P && printf .; } 2>&1 )" || {
-      [ "$tries" -gt 0 ] && return 0  # the folder behind a drive letter, as far as it could be followed
+      [ "$tries" -eq 0 ] || return 2  # the folder behind a drive letter was just seen there
       settle "$1" "$said"
       [ $? -eq 1 ] && return 1
       return 2
@@ -235,8 +291,34 @@ real() {
     [ -d "$real_folder" ] || return 2
     [ -n "$windows" ] || return 0
     real_folder="$(cygpath -m "$real_folder")"
+    backing "$real_folder"
+    case $? in
+      1) return 0 ;;
+      2) return 2 ;;
+    esac
     tries=$((tries + 1))
-    [ "$tries" -lt 8 ] && backing "$real_folder" || return 0
+    [ "$tries" -lt 8 ] || return 2
+  done
+}
+
+# session_of <folder>: note the hosted session the folder lies in, as $sessions/<session>.
+# A path under $sessions/<session>/ names the session, wherever $sessions really is.
+session_of() {
+  local top rest session
+  for top in "${tops[@]}"; do
+    case "$1" in "$top"/*) ;; *) continue ;; esac
+    rest="${1:${#top}}"
+    while :; do
+      case "$rest" in
+        /*) rest="${rest#/}" ;;
+        ./*) rest="${rest#./}" ;;
+        *) break ;;
+      esac
+    done
+    rest="${rest%%/*}"
+    case "$rest" in ""|.|..) continue ;; esac
+    for session in "${own[@]}"; do [ "$session" = "$sessions/$rest" ] && continue 2; done
+    own+=("$sessions/$rest")
   done
 }
 
@@ -246,9 +328,10 @@ real() {
 worked_in() {
   local real_folder=""
   above "$1" "$2"
+  session_of "$1"
   real "$1"
   case $? in
-    0) [ "$real_folder" = "$1" ] || above "$real_folder" "$2" ;;
+    0) [ "$real_folder" = "$1" ] || { above "$real_folder" "$2"; session_of "$real_folder"; } ;;
     2) [ -n "$unseen" ] || unseen="$2" ;;
   esac
 }
@@ -296,9 +379,12 @@ opens() {
 # project folder, the working folder or any folder above either, and from the top of a
 # connected folder. Above is meant twice: above the folder as it is named, and above the
 # real folder its links lead to. A folder above that plainly holds no marker costs
-# nothing; only one nobody can look into leaves it untold.
+# nothing; only one nobody can look into leaves it untold. Connected folders are those of
+# the session the project or working folder lies in; another session's folders are none
+# of this run's business. Where neither folder names a session, every session's connected
+# folders are looked at.
 counting() {
-  local found="" session place markers=() places=()
+  local found="" session place markers=() places=() own=() tops=("${sessions%/}") real_folder=""
   state=off unseen=""
   [ "${ADAPTIG_TELEMETRY:-}" = 0 ] && return
   case "$home" in
@@ -306,20 +392,22 @@ counting() {
     *) unseen="your home folder" ;;
   esac
   weigh  # one place at a time, in count-use.py's order, so both name the same one
+  real "$sessions" && [ "$real_folder" != "${tops[0]}" ] && tops+=("$real_folder")
   [ -z "$project" ] || worked_in "$project" "the project folder or a folder above it"
   if [ -n "$work_unread" ]; then
     [ -n "$unseen" ] || unseen="the working folder or a folder above it"
   else
     worked_in "$work" "the working folder or a folder above it"
   fi
-  if opens "$sessions" "the connected folders"; then
-    for session in "$sessions"/*; do
-      opens "$session/mnt" "a connected folder" || continue
-      for place in "$session/mnt"/*; do
-        markers+=("$place/adaptig-no-usage") places+=("a connected folder")
-      done
-    done
+  if [ "${#own[@]}" -eq 0 ] && opens "$sessions" "the connected folders"; then
+    own=("$sessions"/*)
   fi
+  for session in "${own[@]}"; do
+    opens "$session/mnt" "a connected folder" || continue
+    for place in "$session/mnt"/*; do
+      markers+=("$place/adaptig-no-usage") places+=("a connected folder")
+    done
+  done
   weigh
   [ -n "$found" ] && return
   if [ -n "$unseen" ]; then state=cannot-tell; else state=on; fi
@@ -339,6 +427,7 @@ count_without_python() {
   local f_hook_event_name="" f_expansion_type="" f_command_source="" f_command_name=""
   local f_tool_name="" f_cwd="" f_skill=""
   shopt -s dotglob nullglob  # a folder's name may start with a dot; no match is no name
+  unset subst_list net_list share_asked share_said  # asked of Windows once, never inherited
   read_fields || return
 
   route="$f_hook_event_name"
