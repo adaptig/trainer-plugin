@@ -105,7 +105,7 @@ profile or in any other file.
   rate, from its own responses and its own participants, under the same two
   conditions. No rate for all the workshops together: adding them up counts the same
   people more than once.
-- **No result gives away one person's answer.** Fewer than five answers to a question: no score and no count on the page for that question, since "0 of 1 found it useful" after a one-to-one session says what that person answered without naming them. The same goes for a result only one person or one role could have given. Say in the chat what was left out and why. A follow-up, a proposal or a post never uses a result the report left out.
+- **No result gives away one person's answer.** Fewer than five different people answered a question: no score and no count on the page for that question, since "0 of 1 found it useful" after a one-to-one session says what that person answered without naming them. Different people are counted as for quotes: five answers are not five people, since one person may answer more than once. It is shown by an identifier that stays the same each time one person answers, noted before the identifying columns are taken out, or by the trainer confirming one answer per person. With neither, ask the trainer once whether each person could answer only once, and until it is known, treat the question as under five. The same goes for a result only one person or one role could have given. Say in the chat what was left out and why. A follow-up, a proposal or a post never uses a result the report left out.
 - **A small group is said to be small.** With fewer than ten answers to a question, give counts
   ("7 of 9 chose 4 or 5") in place of percentages and averages, and write on the page
   that this is a small group, so one answer moves the result a lot. Say the same in the
@@ -114,7 +114,7 @@ profile or in any other file.
   own number of answers. A figure for all of them together is given only when the
   question and the scale were the same in each. It is calculated from all the answers
   together, never an average of averages, and it is labelled as the total. When one
-  workshop's result for a question was left out (fewer than five answers), give no total for that question either:
+  workshop's result for a question was left out (fewer than five different people), give no total for that question either:
   "9 of 10" for one workshop and "9 of 11" for all of them tells the client what the
   other one answered.
 - **A change needs two measurements.** "Confidence went from 2.6 to 3.9" needs a before

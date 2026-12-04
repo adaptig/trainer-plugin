@@ -825,6 +825,20 @@ def plain_text_problems(raw: str, names: Sequence[str], where: str) -> list[str]
     return _plain_problems(html_parser.unescape(raw), names, where, bool(_MARKUP.search(raw)))
 
 
+def topic_problems(topic: str, names: Sequence[str]) -> list[str]:
+    """What --topic still carries, as typed and as the file name shows it.
+
+    slug() turns "_" into "-", so "Venue_TBD" is delivered as "Venue-TBD": the marker is
+    hidden by the underscore in what was typed and shown in the file name. The names are
+    put in the same form, so a confirmed name written with "_" still passes.
+    """
+    found = plain_text_problems(topic, names, "--topic")
+    if "_" in topic:
+        found += plain_text_problems(topic.replace("_", " "), [name.replace("_", " ") for name in names],
+                                     "--topic")
+    return found
+
+
 def _scan_page(page: Page) -> tuple[list[str], list[str]]:
     """What a page still carries, and the client names its body marks as confirmed.
 
@@ -2053,8 +2067,7 @@ def main() -> int:
         return 3
 
     # The topic becomes the file name the client sees: plain text, like the title.
-    in_topic = plain_text_problems(args.topic, [name for _, names in scans.values() for name in names],
-                                   "--topic")
+    in_topic = topic_problems(args.topic, [name for _, names in scans.values() for name in names])
     if in_topic:
         print(f"REJECTED --topic {args.topic!r}  (the file name would carry "
               f"{', '.join(sorted(set(in_topic)))} — the topic is plain text: no slot, no tag, "

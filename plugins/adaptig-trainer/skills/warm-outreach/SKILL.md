@@ -66,7 +66,7 @@ broadcast; say so and personalise it.
   from a client's survey, and what a client said on a discovery call, go into a message
   to anyone outside that client only when the trainer says the client agreed to that use,
   and never with a participant's name. Whoever the message goes to, a score has its number
-  of answers (never a result the report left out: fewer than five answers), no participant is named or singled out by what they answered or by a role,
+  of answers (never a result the report left out: fewer than five different people answered), no participant is named or singled out by what they answered or by a role,
   a team or a shift that points to one person, and a comment is quoted only under the
   quote rules that [next-programme.md](references/next-programme.md) gives: five distinct
   respondents or no quotes. The client's yes is needed as well for anyone outside it; it

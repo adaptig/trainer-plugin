@@ -445,6 +445,13 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(PUB["plain_text_problems"]("{{CLIENT}} deck", names, "--topic"), ["{{CLIENT}}"])
         self.assertIn("markup in --topic", PUB["plain_text_problems"](
             "<span data-confirmed-name>TBD Logistics</span>", names, "--topic"))
+        # slug() turns "_" into "-", so "Venue_TBD" is delivered as "Venue-TBD": the file
+        # name is checked as it is written (Codex, round 17 of #10).
+        self.assertEqual(PUB["topic_problems"]("Venue_TBD", names), ["TBD"])
+        self.assertEqual(PUB["topic_problems"]("TODO_apps", names), ["TODO"])
+        self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD Logistics"]), [])
+        self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD_Logistics"]), [])
+        self.assertEqual(PUB["topic_problems"]("Example_client", names), [])
     def test_asset_confinement_and_portable_photo(self):
         private = self.root / "private.css"
         private.write_text("body{color:red} /* PRIVATE */", encoding="utf-8")
@@ -2854,7 +2861,8 @@ class StartOnboardingTest(unittest.TestCase):
             with self.subTest(path=path.parent.name):
                 start = " ".join(path.read_text(encoding="utf-8").split())
                 self.assertIn("has notes or a transcript but no recap or notes card yet", start)
-                self.assertIn("Once the recap and the notes card are written, a trainer who asks "
+                # A trainer may ask for the notes card alone (Codex, round 17 of #10).
+                self.assertIn("Once the notes card is written, with or without the recap, a trainer who asks "
                               "what's next is at step 3 while the price is open, and at step 4 once "
                               "they have settled a price and there is no proposal yet", start)
 
@@ -3695,6 +3703,14 @@ class ClientDeckTest(unittest.TestCase):
         self.assertFalse(self.out.exists(), "a refused deck reached the folder")
         return report
 
+    def test_the_general_format_rule_keeps_what_the_notes_agreed(self):
+        # The general rule sent a notes-only deck to the standard four hours when the
+        # notes agreed two (Codex, round 17 of #10).
+        skill = self.flat(self.SKILL)
+        self.assertIn("**Lengths and group sizes** come from the proposal, or before there is one, "
+                      "from what the call notes or the transcript record as agreed", skill)
+        self.assertIn("only the ones they do not give come from `programme-formats.md`", skill)
+
     def test_a_deck_from_an_unpriced_proposal_goes_back_to_pricing(self):
         # A scope draft has no fee, so the contract cannot be filled in; the deck sends the
         # trainer to step 3 and a priced proposal first (Codex, round 16 of #10).
@@ -4525,6 +4541,14 @@ class ClientReportTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     PUB["render_copy"](PUB["Page"].read(page), page)
 
+    def test_every_copy_of_the_rule_counts_people_not_answers(self):
+        for path in (self.SKILL, PLUGIN / "skills/survey-report/references/report-spine.md",
+                     PLUGIN / "skills/warm-outreach/SKILL.md",
+                     PLUGIN / "skills/warm-outreach/references/next-programme.md",
+                     PLUGIN / "skills/linkedin-workshop-post/SKILL.md"):
+            with self.subTest(path=path.parent.name + "/" + path.name):
+                self.assertNotIn("fewer than five answers", self.flat(path).lower())
+
     def test_a_total_or_the_full_table_never_gives_back_a_result_left_out(self):
         # "9 of 10" for one workshop and "9 of 11" for all of them tells the client what the
         # lone answer in the other was; the full table sent from the chat is read by the
@@ -4541,8 +4565,11 @@ class ClientReportTest(unittest.TestCase):
         # "0 of 1 found it useful" after a one-to-one session names nobody and still says
         # what that person answered (Codex, round 15 of #10).
         skill = self.flat(self.SKILL)
-        for needed in ("Fewer than five answers to a question: no score and no count on the page",
-                       "Say in the chat what was left out and why"):
+        for needed in ("Fewer than five different people answered a question: no score and no count on the page",
+                       "Say in the chat what was left out and why",
+                       # Five rows can be one person answering five times (Codex, round 17 of #10).
+                       "counted as for quotes: five answers are not five people",
+                       "ask the trainer once whether each person could answer only once"):
             with self.subTest(needed=needed):
                 self.assertIn(needed, skill)
         for path, needed in ((PLUGIN / "skills/warm-outreach/references/next-programme.md",

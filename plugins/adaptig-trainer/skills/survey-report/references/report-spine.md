@@ -60,7 +60,7 @@ any difference.
   rate for all of them together.
 - A total across workshops is its own row, labelled "All workshops", and only for a
   question asked the same way in each. It is made from all the answers together. When
-  one workshop's result for a question was left out (fewer than five answers), give no total for that question either,
+  one workshop's result for a question was left out (fewer than five different people), give no total for that question either,
   since the total and the other rows would give it back.
 - The rule of five distinct respondents for quotes is applied to each workshop on its
   own, not to the total. A workshop with under five, or one where the number of

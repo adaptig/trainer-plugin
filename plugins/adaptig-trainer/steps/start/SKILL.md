@@ -145,7 +145,7 @@ trainer what to say to start it.
 
 Use the next applicable step. A trainer with a first call booked is at step 2, and
 so is one who has just had the call and has notes or a transcript but no recap or notes
-card yet. Once the recap and the notes card are written, a trainer who asks what's next is
+card yet. Once the notes card is written, with or without the recap, a trainer who asks what's next is
 at step 3 while the price is open, and at step 4 once they have settled a price and there
 is no proposal yet. A trainer with a
 proposal who will present it in a meeting, or who asks for slides or a pitch deck for

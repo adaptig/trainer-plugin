@@ -81,8 +81,8 @@ where it comes from.
   Spark is hands-on workshops that give all staff practical AI skills; Shift is a small
   group of champions from the client's own team who build real use cases and spread
   them; Shape is the leadership team setting direction, priorities and the rules for AI.
-- **Lengths and group sizes** come from the proposal. With none given, use
-  `programme-formats.md` and tell the trainer that you did.
+- **Lengths and group sizes** come from the proposal, or before there is one, from what the call notes or the transcript record as agreed;
+  only the ones they do not give come from `programme-formats.md`, and tell the trainer that you did.
 - **Later stages only on their own slide.** "Where this leads" shows this offer first,
   then only the programmes that are not in this proposal, not already bought and not
   declined, each marked as not part of this offer and priced separately, following
