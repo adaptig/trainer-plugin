@@ -347,19 +347,20 @@ QUOTE_LENGTH = 400
 _WORD = r"(?:TBD|TODO)"
 _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|find|decide|remove|fix)"
 # A whole quote that is a label for whoever fills the page in: the marker alone ("TBD",
-# "[TODO]"), or the marker and, in one sentence, an instruction to fill in the quote
-# itself: "TODO: quote", "TODO: a quote from the sales team", "TBD: add a quote from the
-# room", "TODO: replace with the client's words", "TODO: fill in later". Anything else
-# that begins with the marker is somebody's words, a short action item included ("TODO:
-# Verify source links.", "TODO: fill in the expense report later."). Group 1: the
-# marker; "rest": what follows it.
+# "[TODO]"), or the marker and nothing but an instruction to fill in the quote itself:
+# "TODO: quote", "TODO: a quote from the sales team", "TBD: add a quote from the room",
+# "TODO: insert the client's words here", "TODO: fill in later". The whole of the rest
+# has to be that instruction: anything more, a place the quote or comment goes
+# included, makes it somebody's words ("TODO: Add a comment to the shared document.",
+# "TODO: Verify source links."). Group 1: the marker; "rest": what follows it.
 _LABEL = re.compile(rf"^\W*({_WORD})\b\s*[:：]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
-_FILL = r"(?:add|insert|fill(?:\s+(?:it\s+)?in)?|replace|paste|put)"
+_FILL = r"(?:add|insert|fill(?:\s+(?:it\s+)?in)?|replace(?:\s+(?:it|this))?(?:\s+with)?|paste|put(?:\s+in)?)"
+_WHOSE = r"(?:(?:the\s+)?(?:client|participant|person|someone|their)(?:'s|’s|s'|s)?\s+)"
+_FROM = r"from(?:\s+(?!(?:to|into|in|on|for|at)\b)[\w'’-]+){1,4}"
 _LABEL_START = re.compile(
-    r"(?:(?:an?|the)\s+)?(?:quotes?|placeholder)\b"
-    rf"|{_FILL}\s+(?:(?:it|this|one)\s+)?(?:here|later)\W*$"
-    rf"|{_FILL}\b[^.!?]{{0,60}}?\b(?:quotes?|comment|placeholder"
-    r"|(?:client|participant|person|someone|their)(?:'s|’s|s'|s)?\s+(?:own\s+)?words)\b",
+    rf"(?:{_FILL}\s+)?(?:(?:a|an|the|one|some|real)\s+)*{_WHOSE}?(?:own\s+)?"
+    rf"(?:quotes?|placeholder|comment|words)(?:\s+(?:here|later|{_FROM}))*\W*$"
+    rf"|{_FILL}\s+(?:(?:it|this|one)\s+)?(?:here|later)\W*$",
     re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?。！？]\s+\w")
 
@@ -880,7 +881,8 @@ def _scan_page(page: Page) -> tuple[list[str], list[str]]:
                 lines.append([])
 
     read(page.root)
-    for line in ("".join(line) for line in lines):
+    # A line the source wraps is one line on the page: read it with its spaces collapsed.
+    for line in (" ".join("".join(line).split()) for line in lines):
         found.extend(slot.group(0) for slot in _SLOT.finditer(line))
         found.extend(m.group(0).strip() for m in _REVIEW_WORDING.finditer(line))
         found.extend(m.group(0).strip() for m in _STATUS_LINE.finditer(line))

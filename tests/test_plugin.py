@@ -123,16 +123,20 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(self.problems("<blockquote data-quote>TBD / TODO</blockquote>"), ["TBD", "TODO"])
 
     def test_a_real_quote_may_begin_with_a_marker_word(self):
-        # A label is the marker alone, or the marker and an explicit instruction to fill
-        # in the quote itself ("add a quote", "insert the client's words", "fill in
-        # here"). Somebody's words that start with "TODO:" are kept as written, a short
-        # action item and one that mentions writing included (Codex, rounds 6 to 10 of #10).
+        # A label is the marker alone, or the marker and nothing but an instruction to
+        # fill in the quote itself ("add a quote from the room", "insert the client's
+        # words here", "fill in later"). Somebody's words that start with "TODO:" are kept
+        # as written, an action item that adds a quote or a comment somewhere else
+        # included (Codex, rounds 6 to 11 of #10).
         for words in ("TODO: I will check AI summaries against the original before sending them.",
                       "TODO: Check AI citations against the original sources.",
                       "TODO: Verify source links.",
                       "TODO: write the summary text for my manager before Friday.",
                       "TODO: fill in the expense report later.",
                       "TODO: replace my old prompts with the new ones.",
+                      "TODO: Add a comment to the shared document.",
+                      "TODO: add a quote to my slides for the team meeting.",
+                      "TODO: add a comment from my manager to the doc.",
                       "TODO: verify every number the assistant gives me.",
                       "TODO: Check the source before sharing. The workshop helped me make that a habit.",
                       "TBD: that was every second line of my notes. Now I decide on the spot."):
@@ -142,12 +146,22 @@ class PublisherTest(unittest.TestCase):
                     self.assertEqual(self.problems(body), [])
         for words, found in (("TODO", "TODO"), ("[TBD]", "TBD"), ("TODO: quote", "TODO"),
                              ("TODO: insert the quote here", "TODO"), ("TODO: fill in later", "TODO"),
-                             ("TODO: add here", "TODO"),
+                             ("TODO: add here", "TODO"), ("TODO: add a comment from a participant", "TODO"),
+                             ("TODO: insert the client's words here", "TODO"),
                              ("TBD: add a quote from the room", "TODO".replace("TODO", "TBD")),
                              ("TODO: replace with the client's words", "TODO"),
                              ("TODO: a quote from the sales team", "TODO")):
             with self.subTest(words=words):
                 self.assertEqual(self.problems(f"<blockquote data-quote>{words}</blockquote>"), [found])
+
+    def test_review_wording_split_across_source_lines_is_still_found(self):
+        # The browser joins a line the source wraps; the check reads it the same way
+        # (Codex, round 11 of #10).
+        for body, found in (("<p>Ready for your\n      review</p>", ["Ready for your review"]),
+                            ("<p>Venue (to be\n  confirmed)</p>", ["(to be confirmed)"]),
+                            ("<h1>DRAFT:\n   Results</h1>", ["DRAFT"])):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(body), found)
 
     def test_a_draft_label_is_refused_in_the_pages_own_text(self):
         # The skills tell the trainer the page carries no "draft"; a heading that says so
