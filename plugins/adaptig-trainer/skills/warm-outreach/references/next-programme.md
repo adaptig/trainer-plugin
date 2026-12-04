@@ -87,8 +87,9 @@ Keep it short enough to read on a phone: up to about 150 words.
   Otherwise give the theme in your own words. A client's
   results go to that client only: one client's score or comment never goes to another
   client, into a referral message or into a public post without that client's yes.
-- **Never the programme they just finished, already have or declined,** and never one
-  that is in a proposal they already have. After a Shift
+- **Never the programme the same team just finished or already has, never one the
+  client declined,** and never one that is in a proposal they already have. More Spark for
+  other teams that asked is fine. After a Shift
   or a Shape, offer only what the client does not have yet, or the check-in.
 - **Do not push.** A client who is not ready gets the 30-day check-in, not a second ask.
 

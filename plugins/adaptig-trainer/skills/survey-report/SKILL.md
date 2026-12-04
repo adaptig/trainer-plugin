@@ -186,7 +186,8 @@ A later programme may be named in one plain sentence when the results point to i
 [next-programme.md](../warm-outreach/references/next-programme.md) says: Shift is a
 small group of champions from the client's own team who build real use cases and spread
 them; Shape is the leadership team setting direction, priorities and the rules for AI.
-Offer never the programme the client already has or declined. The offer itself, with
+Never offer again what the same team just had or already has, nor what the client
+declined; more Spark for other teams that asked is fine. The offer itself, with
 its own message, is the follow-up in the share step.
 
 ## What the client reads
@@ -288,8 +289,9 @@ report or in any file the client can open. Four short parts:
    high scores and other teams asking point to more Spark workshops; none of these points
    to the 30-day check-in only. Name the answers it rests on, never a person: candidates
    for Shift come only from what the trainer saw in the room (the people clearly ahead),
-   never from who wrote an answer, a named survey export included. Offer never the programme the client already has or
-   declined, and never one that is in a proposal they already have.
+   never from who wrote an answer, a named survey export included. Never offer again what the same team just had or
+   already has, nor what the client declined or what is in a proposal they already have;
+   more Spark for other teams that asked is fine.
 2. **How to hand the report over.** Suggest a short call with the person who hired the
    trainer to walk them through the results, in place of only sending the file. That
    conversation is the natural opening for the next step.

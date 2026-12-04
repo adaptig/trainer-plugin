@@ -137,6 +137,7 @@ class PublisherTest(unittest.TestCase):
                       "TODO: Add a comment to the shared document.",
                       "TODO: add a quote to my slides for the team meeting.",
                       "TODO: add a comment from my manager to the doc.",
+                      "[TODO] list apps are where my AI prompts live now.",
                       "TODO: verify every number the assistant gives me.",
                       "TODO: Check the source before sharing. The workshop helped me make that a habit.",
                       "TBD: that was every second line of my notes. Now I decide on the spot."):
@@ -148,6 +149,7 @@ class PublisherTest(unittest.TestCase):
                              ("TODO: insert the quote here", "TODO"), ("TODO: fill in later", "TODO"),
                              ("TODO: add here", "TODO"), ("TODO: add a comment from a participant", "TODO"),
                              ("TODO: insert the client's words here", "TODO"),
+                             ("[TODO] Add a quote", "TODO"), ("[TBD]: insert the quote here", "TBD"),
                              ("TBD: add a quote from the room", "TODO".replace("TODO", "TBD")),
                              ("TODO: replace with the client's words", "TODO"),
                              ("TODO: a quote from the sales team", "TODO")):
@@ -181,6 +183,21 @@ class PublisherTest(unittest.TestCase):
                      "<p>We reviewed the draft proposal together.</p>",
                      "<blockquote data-quote>DRAFT: my first prompt was far too long.</blockquote>",
                      "<blockquote data-quote>I wrote a draft with AI and fixed it.</blockquote>"):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(body), [])
+
+    def test_a_draft_label_alone_is_refused_in_a_quote_and_in_a_name(self):
+        # A mark exempts somebody's words, not a label standing where they should be
+        # (Codex, round 12 of #10).
+        for body in ("<blockquote data-quote>[Draft]</blockquote>",
+                     "<blockquote data-quote>DRAFT</blockquote>",
+                     '<p>For <span data-confirmed-name>DRAFT</span></p>',
+                     '<p>For <span data-confirmed-name>[Draft]</span></p>'):
+            with self.subTest(body=body):
+                self.assertTrue(any(item.casefold() == "draft" for item in self.problems(body)),
+                                self.problems(body))
+        for body in ('<p>For <span data-confirmed-name>DRAFT Studio</span></p>',
+                     "<blockquote data-quote>DRAFT: my first prompt was far too long.</blockquote>"):
             with self.subTest(body=body):
                 self.assertEqual(self.problems(body), [])
 
@@ -4364,6 +4381,43 @@ class ClientReportTest(unittest.TestCase):
         code, report = self.run_main(page, self.one_page, "--report")
         self.assertEqual(code, 0, report)
 
+    def test_an_emptied_report_frame_is_refused(self):
+        # The one frame alone is a blank report (Codex, round 12 of #10).
+        def never(*args, **options):
+            raise AssertionError("a browser was started for an empty report")
+        text = self.report().read_text(encoding="utf-8")
+        start, end = text.index("<body>") + len("<body>"), text.index("</body>")
+        page = self.root / "blank.html"
+        page.write_text(text[:start] + '\n<div class="page"></div>\n' + text[end:], encoding="utf-8")
+        code, report = self.run_main(page, never, "--report")
+        self.assertEqual(code, 3, report)
+        self.assertIn("the template's <h1> with its headline", report)
+        self.assertFalse(self.out.exists(), "a refused report reached the folder")
+
+    def test_a_file_url_in_the_words_is_text_and_one_that_loads_is_refused(self):
+        # Only what loads something is a local file URL: an attribute, a style sheet, a
+        # script. A participant may write about one (Codex, round 12 of #10).
+        text = self.report().read_text(encoding="utf-8")
+        page = self.root / "words.html"
+        page.write_text(text.replace("</h1>", "</h1><p>I learned what a file:///C:/notes URL is.</p>", 1),
+                        encoding="utf-8")
+        copy = PUB["render_copy"](PUB["Page"].read(page), page)
+        self.assertIn("file:///C:/notes", copy)
+        page.write_text(text.replace("</h1>", '</h1><p><img src="file:///C:/photo.png" alt="Room"></p>', 1),
+                        encoding="utf-8")
+        with self.assertRaises(ValueError):
+            PUB["render_copy"](PUB["Page"].read(page), page)
+
+    def test_other_teams_may_still_get_more_spark(self):
+        # "More Spark for other teams" and "never the programme they just finished" no
+        # longer contradict each other (Codex, round 12 of #10).
+        skill = self.flat(self.SKILL)
+        self.assertNotIn("Offer never the programme the client already has", skill)
+        self.assertEqual(skill.count("more Spark for other teams that asked is fine"), 2)
+        reference = self.flat(PLUGIN / "skills/warm-outreach/references/next-programme.md")
+        self.assertIn("More Spark for other teams that asked is fine", reference)
+        self.assertNotIn("Never the programme they just finished, already have or declined", reference)
+
     def test_shift_candidates_come_from_the_room_not_from_the_survey(self):
         # A named survey export must not pick people for Shift: candidates are the ones
         # the trainer saw in the room (next-programme.md; Codex, round 10 of #10).
@@ -4571,7 +4625,8 @@ class ClientReportTest(unittest.TestCase):
     def test_the_private_note_on_the_next_step_stays_in_the_chat(self):
         skill = self.flat(self.SKILL)
         for rule in ("private note", "in the chat only", "next-programme.md",
-                     "No price", "never the programme the client already has or declined",
+                     "No price", "Never offer again what the same team just had or already has",
+                     "more Spark for other teams that asked is fine",
                      "walk them through the results"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, skill)

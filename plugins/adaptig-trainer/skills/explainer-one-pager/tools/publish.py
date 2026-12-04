@@ -318,6 +318,11 @@ _DRAFT_LABEL = re.compile(
 
 def _drafts(text: str) -> list[str]:
     return [m.group("a") or m.group("b") or m.group("c") for m in _DRAFT_LABEL.finditer(text)]
+
+
+def _only_draft(text: str) -> list[str]:
+    """The label, when a marked quote or name is a draft label and nothing else."""
+    return [] if re.search(r"\w", _DRAFT_LABEL.sub(" ", text)) else _drafts(text)
 _STATUS = r"unconfirmed|not supplied|not confirmed|to be confirmed|待確認|未確認|待定|待确认|未确认"
 _STATUS_LINE = re.compile(
     rf"^\s*(?:{_STATUS})[.。\s]*$|[—–(:（：]\s*(?:{_STATUS})\s*[)）]?[.。\s]*$",
@@ -353,7 +358,7 @@ _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|
 # has to be that instruction: anything more, a place the quote or comment goes
 # included, makes it somebody's words ("TODO: Add a comment to the shared document.",
 # "TODO: Verify source links."). Group 1: the marker; "rest": what follows it.
-_LABEL = re.compile(rf"^\W*({_WORD})\b\s*[:：]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
+_LABEL = re.compile(rf"^\W*({_WORD})\b\s*[\])）】]?\s*[:：]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
 _FILL = r"(?:add|insert|fill(?:\s+(?:it\s+)?in)?|replace(?:\s+(?:it|this))?(?:\s+with)?|paste|put(?:\s+in)?)"
 _WHOSE = r"(?:(?:the\s+)?(?:client|participant|person|someone|their)(?:'s|’s|s'|s)?\s+)"
 _FROM = r"from(?:\s+(?!(?:to|into|in|on|for|at)\b)[\w'’-]+){1,4}"
@@ -764,7 +769,7 @@ def _quote_problems(quote: Node, names: Sequence[Node] = ()) -> list[str]:
     if filler and all(word in _FILLER for word in said):
         return found + [filler.group(0)]
     label = _label(whole)
-    return found + ([label] if label else [])
+    return found + ([label] if label else []) + _only_draft(whole)
 
 
 def _name_problems(name: Node) -> list[str]:
@@ -787,6 +792,7 @@ def _name_problems(name: Node) -> list[str]:
         found.append(f"{NAME_MARK} on no name")
     elif not re.search(r"\w", rest):
         found.extend(m.group(0).strip() for pattern in _WHOLE_QUOTE for m in pattern.finditer(written))
+    found.extend(_only_draft(written))
     if (any(part.tag not in _INLINE_TAGS for part in name.walk()) or len(written) > NAME_LENGTH
             or re.search(r"[:：]", written)):
         found.append(f"{NAME_MARK} on more than a name")
@@ -1136,6 +1142,9 @@ def template_problems(page: Page, shipped: Page) -> list[str]:
         tag, classes = frame_of[0]
         found.append(f'the body is not the template\'s one <{tag} class="{" ".join(classes)}"> '
                      f"with nothing beside it")
+    if (len(frame_of) == 1 and any(node.tag == "h1" for node in model_body.walk())
+            and not any(node.tag == "h1" and node.text().strip() for node in body.walk())):
+        found.append("the template's <h1> with its headline is gone or empty")
     # The body: the template's elements and attributes, and its style attributes in their places.
     tags = {node.tag for node in model_body.walk()} | _CONTENT_TAGS
     attributes: dict[str, set[str]] = {}
@@ -1462,8 +1471,18 @@ def render_copy(page: Page, html: Path, photos: Sequence[Path] = (), check: str 
             attrs["src"] = pack.image(attrs["src"]) or attrs["src"]
         return node.tag, attrs, None
 
+    def checked(node: Node) -> tuple[str, dict[str, str], str | None]:
+        # A local file URL is refused where it loads something: an attribute, a style
+        # sheet, a script. In the page's words it is text: "I learned what a file:// URL
+        # is" is somebody's words.
+        tag, attrs, raw = packed(node)
+        for value in attrs.values():
+            _no_file_urls(value)
+        _no_file_urls(raw if raw is not None else node.text() if tag in _RAW_TEXT else "")
+        return tag, attrs, raw
+
     title = None if check is None else f"{SLIDE_CHECK} {SLIDE_CHECK_NOT_RUN}"
-    text = _no_file_urls(page.markup(packed, title)).rstrip()
+    text = page.markup(checked, title).rstrip()
     return text + deck_guard(check) if check is not None else text + "\n"
 
 
