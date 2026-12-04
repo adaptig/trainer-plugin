@@ -247,7 +247,7 @@ net_names() {
 # list has it and the folder it names cannot be confirmed: then a folder is behind the
 # letter and nobody can look above it. Each list is asked for once in a run.
 backing() {
-  local sys names name to page
+  local sys names name to page pages read_as
   [[ $1 == [A-Za-z]:* ]] || return 1
   sys="$(cygpath -S 2>/dev/null)" || return 1
   [ -n "${subst_list+asked}" ] || subst_list="$("$sys/subst.exe" 2>/dev/null)"
@@ -257,17 +257,25 @@ backing() {
     names="$(printf '%s\n' "$net_list" | net_names "${1:0:1}")"
   fi
   [ -n "$names" ] || return 1
-  # The lists come in the console's own code page: a name that leads nowhere as it
-  # stands is read as that.
-  page="$("$sys/chcp.com" 2>/dev/null)" page="${page//[!0-9]/}"
-  while IFS= read -r name; do
-    [ -n "$name" ] || continue
-    to="$(cygpath -m "$name" 2>/dev/null)${1:2}"
-    if [ "$to" -ef "$1" ]; then real_folder="$to"; return 0; fi
-  done <<EOF
-$names
-$(printf '%s\n' "$names" | iconv -f "CP$page" -t UTF-8 2>/dev/null)
+  # The lists come in one of Windows' own code pages, and which one differs by program:
+  # a name that leads nowhere as it stands is read as each of them in turn.
+  pages="$("$sys/chcp.com" 2>/dev/null)" pages="${pages//[!0-9]/}"
+  for name in ACP OEMCP; do
+    page=""
+    { IFS= read -r -d '' page < "/proc/registry/HKEY_LOCAL_MACHINE/SYSTEM/CurrentControlSet/Control/Nls/CodePage/$name"; } 2>/dev/null
+    [ -z "${page//[0-9]/}" ] && pages+=" $page"
+  done
+  for page in "" $pages; do
+    read_as="$names"
+    [ -z "$page" ] || read_as="$(printf '%s\n' "$names" | iconv -f "CP$page" -t UTF-8 2>/dev/null)" || continue
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      to="$(cygpath -m "$name" 2>/dev/null)${1:2}"
+      if [ "$to" -ef "$1" ]; then real_folder="$to"; return 0; fi
+    done <<EOF
+$read_as
 EOF
+  done
   return 2
 }
 

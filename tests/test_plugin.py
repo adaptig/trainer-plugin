@@ -1478,11 +1478,11 @@ class HookCommandTest(unittest.TestCase):
         self.addCleanup(subprocess.run, ["net", "use", f"{letter}:", "/delete", "/y"],
                         stdin=subprocess.DEVNULL, capture_output=True)
 
-    def marker_above_the_folder_behind(self, machine, work, marker):
+    def marker_above_the_folder_behind(self, machine, work, marker, listed=""):
         """A run in a folder named by a drive letter: counted, and not once the marker is there."""
         event = dict(self.TYPED, cwd=work)
         self.hook(machine, event)
-        self.assertEqual(len(self.endpoint.received), 1, "not counted before the switch-off")
+        self.assertEqual(len(self.endpoint.received), 1, f"not counted before the switch-off {listed}")
         self.assertEqual([row["status"] for row in self.rows()], ["attempt", "accepted"])
         marker.touch()
         self.hook(machine, event, CLAUDE_PROJECT_DIR=work)
@@ -1528,7 +1528,10 @@ class HookCommandTest(unittest.TestCase):
                     if "on a mapped letter" in kind:
                         self.subst(free[1], f"{free[0]}:\\work")
                         work = f"{free[1]}:\\deep"
-                    self.marker_above_the_folder_behind(machine, work, top / "adaptig-no-usage")
+                    # What Windows lists for the letter, as it prints it, should the row fail.
+                    listed = [line for line in subprocess.run(["net", "use"], capture_output=True).stdout.splitlines()
+                              if f"{free[0]}:".encode() in line]
+                    self.marker_above_the_folder_behind(machine, work, top / "adaptig-no-usage", listed)
 
     @unittest.skipUnless(os.name == "nt", "a drive letter that stands for a folder is a Windows thing")
     def test_a_drive_mapped_to_the_top_of_a_share_is_counted_as_it_is(self):
@@ -1603,7 +1606,9 @@ class HookCommandTest(unittest.TestCase):
         """What the shell route reads from one of Windows' own lists of drive letters."""
         shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
         source = re.search(rf"^{function}\(\) {{\n.*?^}}\n", shell, re.M | re.S).group(0)
-        result = subprocess.run([BASH, "-c", source + f'{function} "$1"', function, letter],
+        # From a file: Git Bash rewrites what it is started with, backslashes first.
+        (self.root / "listed.sh").write_bytes((source + f'{function} "$1"\n').encode("utf-8"))
+        result = subprocess.run([BASH, str(self.root / "listed.sh"), letter],
                                 input=listing.encode("utf-8"), capture_output=True, timeout=60)
         self.assertEqual(result.stderr, b"")
         return result.stdout.decode("utf-8").replace("\r\n", "\n").splitlines()
