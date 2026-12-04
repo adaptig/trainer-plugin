@@ -82,11 +82,13 @@ where it comes from.
   them; Shape is the leadership team setting direction, priorities and the rules for AI.
 - **Lengths and group sizes** come from the proposal. With none given, use
   `programme-formats.md` and tell the trainer that you did.
-- **Later stages only on their own slide.** Shift and Shape appear on "Where this
-  leads", marked as not part of this offer and priced separately, following
-  [next-programme.md](../warm-outreach/references/next-programme.md). Leave out a
-  programme the client already has or has declined. Leave the slide out when the
-  trainer asks.
+- **Later stages only on their own slide.** "Where this leads" shows this offer first,
+  then only the programmes that are not in this proposal, not already bought and not
+  declined, each marked as not part of this offer and priced separately, following
+  [next-programme.md](../warm-outreach/references/next-programme.md). A programme the
+  proposal offers is this offer, never a next step: a proposal for Shift does not list
+  Shift, and a proposal for Shape does not list Shape. When nothing is left, or the
+  trainer asks, drop the slide.
 - **No claims about other organisations**, no other client's name or logo, and no
   statistic unless it comes from this client's own material or from current approved
   Adaptig material.
@@ -100,14 +102,18 @@ where it comes from.
   and only because they are marked. The client's own words in the quote box keep the
   template's `data-quote` mark: a word such as "TODO" or "[TODO]" inside their sentence
   stays, and the quote is refused only when the whole quote is a placeholder ("TBD",
-  "[TODO]", "TODO: add a quote", filler text). Never change the client's own words in
-  the quote to get the file through. The mark is for that one quote of one or two
-  sentences: on a slide, a list or anything else that holds more it is refused. The
-  client's name, when the name itself holds such a word (a company called "TBD
-  Logistics"), is written as `<span data-confirmed-name>TBD Logistics</span>`, only
+  "[TODO]", "TODO: add a quote", filler text). A `{{SLOT}}` is different: it is
+  refused everywhere, inside a quote too. Never change the client's own words in
+  the quote to get the file through. The mark is read only on the template's quote
+  element, the `<p data-quote>` inside `<div class="quote">`, for that one quote of one
+  or two sentences. On any other element the mark is refused: a heading, a list, a
+  cell, a slide. The client's name, when the name itself holds such a word (a company
+  called "TBD Logistics"), is written as `<span data-confirmed-name>TBD Logistics</span>`,
+  on a `<span>` and nothing else, only
   where the name stands in the text of a slide, and only when the trainer has confirmed
-  that this is the name: ask first. Never set that mark to get a file through, and
-  never on anything but the client's name. The title of the file and the topic you give
+  that this is the name: ask first. A marked name that is empty, or nothing but such a
+  word ("TBD"), is refused: that is a name nobody filled in. Never set that mark to get
+  a file through, and never on anything but the client's name. The title of the file and the topic you give
   the publisher take the plain name, "TBD Logistics", with no tag: a tag there is shown
   to the client letter for letter, so the publisher refuses it. The plain name passes
   there only because a slide marks that same name. So does the text of an attribute
@@ -138,7 +144,18 @@ shapes of its own.
    off its page in print only: the publisher checks the deck as it is printed, and
    nothing on a slide may be hidden either. No script and no
    `on…` attribute in the file: a deck is plain HTML and CSS. Keep the `<title>`: it
-   becomes the title of the PDF. Put the client document's language tag in `{{LANG}}`
+   becomes the title of the PDF.
+
+   **Fill the content; do not restyle.** The look is the template's. Leave the style
+   block and the links to the brand kit exactly as they are, and add nothing else that
+   styles: no second `<style>`, no other style sheet, no `style` attribute of your own
+   (the template's few stay where they are, unchanged), no `hidden`, `width` or
+   `height` attribute, and no element beyond the template's own and plain content (a
+   paragraph, a list, a table row, bold, a link, a line break). Only a shape goes in
+   the `art` box. Close every element you open. The publisher compares the file with
+   the shipped template and refuses any difference, naming it. When the trainer wants
+   a different look (other colours, sizes or layout), this skill does not make it:
+   they use their own file, or `explainer-one-pager` for a one-page handout. Put the client document's language tag in `{{LANG}}`
    (`en`, `zh-Hant-HK`…). Leave the `../adaptig-brand/...` links as they are: the
    publisher resolves them.
 3. **Render it** with the publisher:
@@ -156,7 +173,7 @@ shapes of its own.
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF with exactly one 16:9 page for each slide. Look at every slide before you hand it over. |
-   | `REJECTED` | Nothing was delivered. Every slide must be exactly one page, and each slide is checked on its own, as it is printed: a slide was hidden or pushed off its page (on screen or only in print), had something hidden on it, held too much and was taller than one page, or had something wider than the slide or a footer that was too long. The line names each slide. Or a slot or review wording was left in, the deck is not three to eight slides, or it carries a script or has no title. Delete a hidden slide, cut words or slides, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. When it names markup in the title or `--topic`, write the plain name there. When it says the slide check did not run, the browser on this machine cannot check a deck: say so, and hand over the slide text. |
+   | `REJECTED` | Nothing was delivered. Every slide must be exactly one page, and each slide is checked on its own, as it is printed: a slide was hidden or pushed off its page (on screen or only in print), had something hidden on it, held too much and was taller than one page, or had something wider than the slide or a footer that was too long. The line names each slide. Or a slot or review wording was left in, the deck is not three to eight slides, or it carries a script or has no title. Or the file differs from the shipped template: the line names each difference; copy the template again, fill only its content, and do not restyle. Delete a hidden slide, cut words or slides, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. When it names markup in the title or `--topic`, write the plain name there. When it says the slide check did not run, the browser on this machine cannot check a deck: say so, and hand over the slide text. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check every slide: no clipped or

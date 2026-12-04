@@ -31,7 +31,7 @@ as not settled.
 | "I'm charging 6,000 for 25 people, what do I keep?" | **The margin.** The two tables below, with their numbers. |
 | "What should I charge?" | **The guidance, then a question.** Adaptig's guidance range and its date, then ask what the result is worth to this client. Never pick the price for them. |
 | "Is it worth it for 8 people?", "small client" | **The break-even.** The fee for that size, what is left at their price, and the cheaper route when there is one (free seats, Spark split into sessions). |
-| "Count my co-facilitator, my travel and my preparation", "what do I keep per hour?", "does online cost less?" | **Your own costs.** The third table below, from the figures the trainer gives, and one line saying these do not change Adaptig's fee. |
+| "Count my co-facilitator, my travel and my preparation", "what do I keep per hour?", "does online cost less?" | **Your own costs.** The third table below, from the figures the trainer gives, and one line on what the fee page covers: it has no line for these, so the fee on the page is used as it stands. |
 | "What does it cost to be a trainer?" | **The fixed costs.** Membership and certification, and how many paid seats or workshops cover a month of membership at their price. |
 
 ## The margin tables
@@ -66,8 +66,10 @@ it at a glance, check it and reuse it. Fill them from `fees.md` and the trainer'
   USD 60 fee and USD 180 available, apply USD 60, payable USD 0. Floor payable at zero.
   If the credit balance is unknown, show the fee before credits and ask what remains.
 - For Shift and Shape, replace the seat fee and both credit rows with a session fee.
-  The second table is sessions × fee by session type. Ask for the count if missing.
-  One Shift session costs USD 750 and one Shape session costs USD 375.
+  The second table is sessions × fee by session type. Ask for the count and the length
+  of a session if missing. A two-hour Shift session costs USD 750 and a one-hour Shape
+  session costs USD 375. The page gives no fee for a session of any other length: see
+  "A Shift or Shape session of another length" below.
 - Keep currencies apart. Fees are in US dollars; if the trainer charges in another
   currency, show the fee in dollars, ask once for the rate they want to use, and finish
   the last line when they give it. Do not supply a rate yourself.
@@ -75,17 +77,28 @@ it at a glance, check it and reuse it. Fill them from `fees.md` and the trainer'
   line, when the trainer asks what they really keep.
 - For Spark, the platform shows an estimate when the course link is created. The final
   invoice follows recorded participation and applicable credits. For Shift and Shape,
-  use the agreed session count and applicable session rates.
+  use the agreed session count and the fee for a session of the length the page gives.
 
 ## Your own costs
 
-Participants and sessions decide what the trainer pays Adaptig. A co-facilitator, an
-online or in-person session and the hours the trainer puts in do not:
-[fees.md](references/fees.md) records no extra fee and no discount for a second
-facilitator, for delivering online or in person, or for a longer or shorter session.
-These are the trainer's own costs and the trainer's own price inputs. Say that in one
-line when the trainer brings one of them up, and add: "If your trainer agreement says
-otherwise, the agreement is right. Ask Adaptig."
+Spark is charged by the seat, Shift and Shape by the session, and
+[fees.md](references/fees.md) gives nothing else: a seat fee for Spark, a fee for a
+two-hour Shift session and a fee for a one-hour Shape session. It has no line for a
+second facilitator or for delivering online or in person, and for Spark none for the
+length of the workshop, so the fee on the page is used as it stands. A co-facilitator,
+travel, a venue and the hours the trainer puts in are the trainer's own costs and the
+trainer's own price inputs. Say that in one line when the trainer brings one of them
+up, and add: "If your trainer agreement says otherwise, the agreement is right. Ask
+Adaptig."
+
+**A Shift or Shape session of another length.** For a Shift session that is not two
+hours or a Shape session that is not one hour, a leadership-team workshop included,
+the fee is not known: the page does not give it. Then write "ask Adaptig" in the fee
+row and in every row that depends on it (what you pay Adaptig, what is left for you,
+what is left after your own costs, per hour), and tell the trainer to ask Adaptig
+before they price it. Never pro-rate the fee of the standard session, by the hour or
+in any other way. The one exception: the trainer gives a rate that Adaptig confirmed to
+them for that length. Use it, and say in the table that it is the trainer's figure.
 
 When the trainer gives any of these figures, add a third table under the first two.
 
@@ -113,8 +126,7 @@ When the trainer gives any of these figures, add a third table under the first t
   given, use the standard format in `brand-voice/references/programme-formats.md` (a
   Spark is four hours) and say that you did. Hours of preparation come only from the
   trainer.
-- The first two tables stay as they are. The fee the trainer pays Adaptig is worked out
-  from seats or sessions alone, exactly as before.
+- The first two tables stay as they are: this table changes nothing in them.
 - Keep currencies apart here too. A cost in another currency than the price needs the
   rate from the trainer: ask once, and never look one up or suggest one. Until they
   give it, show the cost in its own currency, write "needs your rate" on that line, and
@@ -160,7 +172,7 @@ Otherwise stop.
 
 ## Failure and fallback
 
-Missing participant count (Spark), session count (Shift or Shape) or client price: give the picture and a worked example, then ask for the missing inputs. A missing cost of the trainer's own (a co-facilitator, travel, hours) never gets a worked example with a made-up figure: ask for it. A worked example uses the standard formats in `brand-voice/references/programme-formats.md` (a four-hour Spark, a six-session Shift), never an invented length. A programme that is not settled (Show, the education workshops): say so and
+Missing participant count (Spark), session count (Shift or Shape) or client price: give the picture and a worked example, then ask for the missing inputs. A Shift or Shape session of any other length than the page gives: the fee is not known, so it stays "ask Adaptig" and is never worked out from the standard fee. A missing cost of the trainer's own (a co-facilitator, travel, hours) never gets a worked example with a made-up figure: ask for it. A worked example uses the standard formats in `brand-voice/references/programme-formats.md` (a four-hour Spark, a six-session Shift), never an invented length. A programme that is not settled (Show, the education workshops): say so and
 do not estimate. A question about tax, invoicing rules or the trainer's own contract with
 Adaptig: this skill explains fees, it does not interpret an agreement; point to Adaptig HQ.
 

@@ -105,8 +105,10 @@ workshop. The programme holds only what this offer delivers. Later stages go in 
 optional **Possible next steps** list (`proposal.possibleNextSteps`), after the programme
 and price, unnumbered, one short line each: who it is for and what changes for them,
 with the plain clause above, and that it is not part of this offer. Never put a later
-stage in the numbered programme or the price table. Leave the list out when the trainer
-asks for that, or when the client has already said no to it.
+stage in the numbered programme or the price table. The list never holds a programme
+this proposal offers, one the client has already bought or one the client declined: a
+proposal for Shift does not list Shift as a next step. Leave the list out when nothing
+is left, or when the trainer asks for that.
 
 Price only what the trainer delivers and has given a fee for. A later stage the trainer
 would deliver with a certified trainer or with Adaptig gets no figure: write "not part of

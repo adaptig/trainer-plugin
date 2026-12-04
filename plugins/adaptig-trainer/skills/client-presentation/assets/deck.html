@@ -9,12 +9,18 @@
       exactly one page: delete a slide the deck does not need, never hide it. The
       deck is checked as it is printed, so a print style may not hide or move a
       slide either. No script, and keep the title: it becomes the title of the PDF
+    - fill the content and do not restyle: leave the style block and the links as they
+      are, and add no style, style sheet, style attribute or hidden attribute of your
+      own. Close every element. The publisher compares this file with the shipped
+      template and refuses any difference
     - the quote keeps its data-quote mark: the publisher reads it as the client's own
       words, so a word such as "TODO" in a sentence they said is not refused. The
-      mark is for the quote alone, never for a slide or a list
+      mark is read only where it stands here, on the p inside the quote box; on a
+      slide, a heading or a list it is refused. A slot is refused inside a quote too
     - the client's name gets <span data-confirmed-name>…</span> only when the name
       itself holds such a word and the trainer has confirmed it, and only in the
-      text of a slide: never in the title, which takes the plain name
+      text of a slide: never in the title, which takes the plain name. A marked name
+      that is nothing but such a word is refused
     - the fonts, colours, logo and shapes are the bundled brand kit: leave the
       ../adaptig-brand/ links as they are, the publisher resolves them
     - real logo and shape PNGs, never redrawn, stretched or recoloured; one shape a
@@ -232,8 +238,9 @@ p { margin: 0 0 16px; max-width: 46ch; }
   <p class="foot"><span class="wm" role="img" aria-label="Adaptig"></span><span>{{FOOT}} · <span class="n"></span></span></p>
 </section>
 
-<!-- 5. Where this leads. This offer first, then the later stages it does not include.
-     Leave the slide out when the trainer asks, or the client has said no to them. -->
+<!-- 5. Where this leads. This offer first, then only the programmes that are not in this
+     proposal, not already bought and not declined. Delete the slide when nothing is
+     left, or when the trainer asks. -->
 <section class="slide">
   <p class="eyebrow">{{JOURNEY_EYEBROW}}</p>
   <h2>{{JOURNEY_TITLE}}</h2>

@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 PUBLISHER = (Path(__file__).resolve().parents[1] /
@@ -53,7 +54,7 @@ def run(draft, output):
 
     deck_source = PUBLISHER.parents[2] / "client-presentation/assets/deck.html"
 
-    def deck(path, text, rows=None, foot=None, words=None, style=None):
+    def deck(path, text, rows=None, foot=None, words=None, style=None, change=None):
         source = deck_source.read_text(encoding="utf-8")
         if rows is not None:
             source = source.replace("{{PROGRAMME_ROWS}}", rows)
@@ -63,6 +64,10 @@ def run(draft, output):
             source = source.replace("</head>", f"<style>{style}</style></head>", 1)
         words = dict(words or {}, LANG="en")
         source = re.sub(r"\{\{(\w+)\}\}", lambda match: words.get(match[1], text), source)
+        if change is not None:
+            changed = change(source)
+            assert changed != source, "the change did not touch the deck"
+            source = changed
         path.write_text(source, encoding="utf-8")
         return path
 
@@ -77,6 +82,25 @@ def run(draft, output):
             assert reason in result.stdout, (reason, result.stdout)
         assert not list(output.glob(topic.replace(" ", "-") + "-*")), "a refused file reached the folder"
 
+    def slide_check(src, cut_the_check=False):
+        """What the slide check itself says about a deck in this browser, and its pages.
+
+        The publisher stops a deck with a style of its own before any browser runs, so
+        the check is the second line. This drives it directly, on the copy the publisher
+        writes, to show what it still catches when it is reached.
+        """
+        own = PUB["own_title"](src)
+        copy = PUB["render_copy"](PUB["Page"].read(src), src, (), own)
+        if cut_the_check:
+            copy = copy[:copy.rindex("<script>")]
+        printed, pdf = src.with_suffix(".copy.html"), src.with_suffix(".copy.pdf")
+        printed.write_text(copy, encoding="utf-8")
+        PUB["render_any"](PUB["find_browsers"](), printed, pdf,
+                          time.monotonic() + PUB["TOTAL_SECONDS"], settle=True)
+        said = " ".join(PUB["slide_verdict"](pdf, own))
+        print(f"SLIDE CHECK {src.name}: {said or 'nothing found'}")
+        return said, PUB["page_count"](pdf)
+
     # A word that is also a draft marker passes in two marked places only: the client's
     # own words in the quote, brackets and all, and a client name the trainer has
     # confirmed. The title and the file name take that name as plain text. The slide
@@ -89,6 +113,29 @@ def run(draft, output):
     saved = max(output.glob("TBD-Logistics-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)
     assert PUB["page_count"](saved) == PUB["slide_count"](good) == 6
     assert PUB["pdf_title"](saved) == "TBD Logistics — AI workshop", PUB["pdf_title"](saved)
+    assert slide_check(good) == ("", 6)
+
+    # A comment that mentions the end of the body moves nothing: the check still runs, as
+    # the last thing in the copy, and the PDF carries the deck's own title.
+    noted = deck(draft / "Noted deck.html", "Check the facts", words={"TITLE": "Noted deck — AI workshop"},
+                 change=lambda text: text.replace("</body>", "<!-- the page ends with </body> -->\n</body>")
+                 + "\n<!-- nothing comes after </body> and </html> -->\n")
+    export("Noted deck", noted, ("--deck",))
+    saved = max(output.glob("Noted-deck-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)
+    assert PUB["page_count"](saved) == 6 and PUB["pdf_title"](saved) == "Noted deck — AI workshop"
+    # A copy whose check never starts is refused by the title it was written with.
+    said, pages = slide_check(noted, cut_the_check=True)
+    assert "did not run under the print styles" in said and pages == 6, (said, pages)
+
+    # The marks work on the element made for each, and nowhere else: a heading marked as
+    # a quote is read as the deck's own text, and a marked name that is only "TBD" names nobody.
+    refused("Marked heading", deck(draft / "Marked heading.html", "Check the facts", change=lambda text: text.replace(
+        "<h2>Check the facts</h2>", "<h2 data-quote>Workshop venue: TBD with the client</h2>", 1)),
+            ("--deck",), ("data-quote on <h2>", "TBD"))
+    refused("Marker name", deck(draft / "Marker name.html", "Check the facts",
+                                words={"CLIENT": "<span data-confirmed-name>TBD</span>",
+                                       "TITLE": "TBD — AI workshop"}),
+            ("--deck",), "still carries TBD")
 
     # The mark is markup, and a title shows markup letter for letter: refused.
     refused("Marked title", deck(draft / "Marked title.html", "Check the facts",
@@ -126,28 +173,30 @@ def run(draft, output):
     assert PUB["page_count"](max(output.glob("Two-zones-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)) == 6
 
     # Something wider than the slide is refused. The browser would otherwise shrink the
-    # whole deck to fit and print the rest on white.
+    # whole deck to fit and print the rest on white. Here it is an image at its full size.
+    wide = ('<tr><td>09:00</td><td><img src="../adaptig-brand/logo/adaptig-wordmark.png" alt="Adaptig"></td>'
+            "<td>What happens in it</td></tr>")
+    refused("Wide deck", deck(draft / "Wide deck.html", "Check the facts", rows=wide), ("--deck",),
+            "is wider than the")
+
+    # The look is the template's. A deck with a style of its own is refused before any
+    # browser runs, whatever the style does: here one that would clip the fifth slide's
+    # content in print only, and one that holds a cell on one line.
+    fifth = "section.slide:nth-of-type(5)"
+    refused("Print clipped", deck(draft / "Print clipped.html", "Check the facts",
+                                  style=f"@media print {{ {fifth} > * {{ clip-path: inset(50%) }} }}"),
+            ("--deck",), ("differs from the shipped template", "a style element the template does not have"))
     held = ('<tr><td style="white-space:nowrap">' + "09:00 Copenhagen / 16:00 Hong Kong / 04:00 New York " * 3
             + "</td><td>Block</td><td>What happens in it</td></tr>")
-    refused("Wide deck", deck(draft / "Wide deck.html", "Check the facts", rows=held), ("--deck",),
-            "something is wider than the slide")
-    # Every slide is checked on its own. Here one slide is hidden by a class and the
-    # schedule runs onto a second page: five slides shown, six pages, six slide tags.
-    # The totals agree and the deck is still refused.
-    nine = "".join(f"<tr><td>{9 + hour}:00</td><td>Guided practice on a real task</td>"
-                   "<td>Everyone works through one task from their own week</td></tr>" for hour in range(9))
-    spill = deck(draft / "Hidden spill.html", "Check the facts", rows=nine)
-    parts = re.split(r"(?=<section\b)", spill.read_text(encoding="utf-8"))
-    parts[5] = parts[5].replace('<section class="slide', '<section class="off slide', 1)
-    spill.write_text("".join(parts).replace("</head>", "<style>.off{display:none}</style></head>", 1),
-                     encoding="utf-8")
-    refused("Hidden spill", spill, ("--deck",), ("Slide 4 holds too much: it is taller than one page",
-                                                 "Slide 5 is hidden"))
+    refused("Held deck", deck(draft / "Held deck.html", "Check the facts", rows=held), ("--deck",),
+            ("differs from the shipped template", "a style attribute the template does not have there: <td style="))
+    refused("Hidden list", deck(draft / "Hidden list.html", "Check the facts", change=lambda text: text.replace(
+        '<ul class="points">', '<ul class="points" hidden>', 1)), ("--deck",), "<ul hidden>")
 
-    # The deck is judged as it is printed. Each of these is six pages for six slides and
-    # looks whole on screen (or, the last, only on screen): a style hides, fades or moves
-    # one slide in print, and the deck reaches nobody.
-    fifth = "section.slide:nth-of-type(5)"
+    # The slide check is the second line, and it still judges the deck as it is printed.
+    # Driven directly, on decks the first line stops: each of these is six pages for six
+    # slides and looks whole on screen (or, the last, only on screen), and a style hides,
+    # fades or moves one slide in print.
     for topic, style, because in (
             ("Print hidden", f"@media print {{ {fifth} {{ visibility: hidden }} }}", "Slide 5 is hidden"),
             ("Print faded", f"@media print {{ {fifth} {{ opacity: 0 }} }}", "Slide 5 is hidden"),
@@ -156,8 +205,22 @@ def run(draft, output):
              "Slide 5 has something hidden on it"),
             ("Screen only", f"{fifth} {{ visibility: hidden }} @media screen {{ {fifth} {{ visibility: visible }} }}",
              "Slide 5 is hidden")):
-        refused(topic, deck(draft / f"{topic}.html", "Check the facts", style=style), ("--deck",),
-                (because, "as it is printed"))
+        said, pages = slide_check(deck(draft / f"{topic}.html", "Check the facts", style=style))
+        assert because in said and pages == 6, (topic, said, pages)
+    # Every slide is checked on its own. Here one slide is hidden by a class and the
+    # schedule runs onto a second page: five slides shown, six pages, six slide tags.
+    # The totals agree and the check still refuses both.
+    nine = "".join(f"<tr><td>{9 + hour}:00</td><td>Guided practice on a real task</td>"
+                   "<td>Everyone works through one task from their own week</td></tr>" for hour in range(9))
+
+    def hide_the_fifth(text):
+        parts = re.split(r"(?=<section\b)", text)
+        parts[5] = parts[5].replace('<section class="slide', '<section class="off slide', 1)
+        return "".join(parts)
+    said, pages = slide_check(deck(draft / "Hidden spill.html", "Check the facts", rows=nine,
+                                   style=".off{display:none}", change=hide_the_fifth))
+    assert "Slide 4 holds too much: it is taller than one page" in said and "Slide 5 is hidden" in said, said
+    assert pages == 6, pages
 
     # A deck is plain HTML and CSS: a script could change a slide after the check.
     scripted = deck(draft / "Scripted deck.html", "Check the facts")
@@ -199,6 +262,19 @@ def run(draft, output):
             ("--labels", "report"), "still carries TBD")
     refused("Bracket quote", report_page(draft / "Bracket quote.html", QUOTE_2="[TODO]"),
             ("--labels", "report"), "still carries TODO")
+    # A slot is refused inside a quote too, and a marked name that is only "TBD" names nobody.
+    refused("Slot quote", report_page(draft / "Slot quote.html", QUOTE_1="My template says {{name}} and it fills in"),
+            ("--labels", "report"), "{{name}}")
+    refused("TBD results", report_page(draft / "Marker client.html", CLIENT="<span data-confirmed-name>TBD</span>",
+                                       TITLE="TBD — workshop results"),
+            ("--labels", "report"), "still carries TBD")
+    # The report keeps to its template as the deck does: a style of its own, here one that
+    # would drop the quotes in print only, is refused before any browser runs.
+    styled = report_page(draft / "Styled report.html")
+    styled.write_text(styled.read_text(encoding="utf-8").replace(
+        "</head>", "<style>@media print { .said { display: none } }</style></head>", 1), encoding="utf-8")
+    refused("Styled report", styled, ("--labels", "report"),
+            ("differs from the shipped template", "a style element the template does not have"))
 
     # A result too long for its cell wraps and the page is refused. It is never held on
     # one line and cut off at the edge of the page.

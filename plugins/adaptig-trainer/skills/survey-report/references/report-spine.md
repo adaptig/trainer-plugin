@@ -43,6 +43,11 @@ skill reads this page. It holds no prices, no client names and no real results.
 A page that holds more than this runs onto a second page and the publisher refuses it.
 Cut rows, quotes or words. Give what was cut in the chat.
 
+Fill the slots and do not restyle: the report keeps the template's style block and its
+links unchanged, with no style, style sheet or `style` attribute of its own, and every
+element closed. The publisher compares the file with the shipped template and refuses
+any difference.
+
 ## Several workshops of one client
 
 - The score table gets a row for each workshop: the workshop and its date in the first
@@ -102,7 +107,7 @@ For the trainer, in the chat only. Never in the report or in any file.
 | Responses | `{{RESPONSES}}` (the number), `{{RESPONSES_LABEL}}` ("responses"; "people answered" only when the trainer confirms one answer per person, and for several workshops also that nobody is counted twice), `{{RESPONSE_RATE}}` ("14 of 16 participants (88%)" for one workshop, only when the trainer gave the participants and confirmed one answer per person, and never over 100%; for several, the number for each workshop and each one's own rate; delete the line when there is nothing to say) |
 | Two scores at the top | `{{SCORE_1}}`, `{{SCORE_1_LABEL}}` (the question), `{{SCORE_1_N}}` (the number of answers), and the same for `SCORE_2` |
 | Scores | `{{SCORES_TITLE}}`, `{{COL_1}}` to `{{COL_3}}` ("Question", "Result", "Answers"), `{{SCORE_ROWS}}` (one `<tr>` for each row: the question, `<td class="result">` with the result, `<td class="answers">` with the number of answers) |
-| What participants said | `{{QUOTES_TITLE}}`, `{{QUOTE_1}}` to `{{QUOTE_3}}` (keep the `data-quote` mark on each quote; the mark is for the quote alone) |
+| What participants said | `{{QUOTES_TITLE}}`, `{{QUOTE_1}}` to `{{QUOTE_3}}` (keep the `data-quote` mark on each `<blockquote>`; on any other element the mark is refused) |
 | What they will do next | `{{NEXT_TITLE}}`, `{{NEXT_1}}` to `{{NEXT_3}}` |
 | Recommendation | `{{RECOMMENDATION_TITLE}}`, `{{RECOMMENDATION}}` |
 | About these results | `{{ABOUT_RESULTS}}` |

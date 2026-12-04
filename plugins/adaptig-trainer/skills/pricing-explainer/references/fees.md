@@ -18,13 +18,23 @@ is behind. Show and the education workshops are not settled yet.
 A fee you pay Adaptig is never a client price. Do not show a seat fee or a session fee to
 a client as what the training costs.
 
-## What does not change Adaptig's fee
+## What the fee table covers, and what it does not
 
-Spark is charged by the seat; Shift and Shape by the session. This page records no
-extra fee and no discount for a second facilitator, for delivering online or in person,
-or for a longer or shorter session. What you pay a co-facilitator, your travel, a
-venue, materials and your own hours are your costs: you set them against your price
-yourself. If your trainer agreement says otherwise, the agreement is right; ask Adaptig.
+Spark is charged by the seat; Shift and Shape by the session.
+
+- **Spark.** The seat table has no line for the number of facilitators, for delivering
+  online or in person, or for the length of the workshop. The seat fee is used as it
+  stands.
+- **Shift and Shape.** This page gives one fee each: for a two-hour Shift session and
+  for a one-hour Shape session. It has no line for a second facilitator or for
+  delivering online or in person either, so that fee is used as it stands. For a
+  session of any other length the fee is not known: this page does not give it. Never
+  pro-rate the fee of the standard session, by the hour or in any other way. Leave it
+  open and ask Adaptig, unless Adaptig has confirmed to you a rate for that length.
+
+What you pay a co-facilitator, your travel, a venue, materials and your own hours are
+your costs: you set them against your price yourself. If your trainer agreement says
+otherwise, the agreement is right; ask Adaptig.
 
 ## Spark (Productivity and Creativity workshops)
 

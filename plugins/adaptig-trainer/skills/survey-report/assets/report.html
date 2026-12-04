@@ -9,12 +9,18 @@
     - every score has its number of answers beside it; a score with no count is
       deleted, never shown alone
     - quotes carry no name and nothing that shows who wrote them
+    - fill the content and do not restyle: leave the style block and the links as they
+      are, and add no style, style sheet, style attribute or hidden attribute of your
+      own. Close every element. The publisher compares this file with the shipped
+      template and refuses any difference
     - a quote keeps its data-quote mark: the publisher reads it as the participant's
       own words, so a word such as "TODO" in a sentence they wrote is not refused.
-      The mark is for the quote alone, never for a section or a list
+      The mark is read only where it stands here, on a blockquote; on a section, a
+      heading or a list it is refused. A slot is refused inside a quote too
     - the client's name gets <span data-confirmed-name>…</span> only when the name
       itself holds such a word and the trainer has confirmed it, and only in the
-      text of the page: never in the title, which takes the plain name
+      text of the page: never in the title, which takes the plain name. A marked
+      name that is nothing but such a word is refused
     - exactly ONE A4 page: cut rows, quotes or words when it overflows, never shrink
       the type
     - nothing is held on one line: every cell and every long word wraps, so a long

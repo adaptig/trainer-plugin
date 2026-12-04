@@ -205,17 +205,21 @@ Two things on the page are read differently, and only because they are marked:
 - **A quote.** Each quote in the template carries the mark `data-quote`. Keep it. The
   publisher reads what is inside as the participant's own words: a quote that holds
   "TODO", "[TODO]", "lorem ipsum" or "draft" in a sentence is published as it was
-  written. A quote is refused only when the whole quote is a placeholder: a slot, "TBD",
-  "[TODO]", filler text, or a label such as "TODO: add a quote". Never change a
-  participant's words to get the page past the check. The mark is for one quote of one
-  or two sentences: on anything that holds more (a heading, a list, a whole section) it
-  is refused.
+  written. A quote is refused only when the whole quote is a placeholder: "TBD",
+  "[TODO]", filler text, or a label such as "TODO: add a quote". A `{{SLOT}}` is
+  different: it is refused everywhere, inside a quote too. Never change a
+  participant's words to get the page past the check. The mark is read only on the
+  template's quote element, `<blockquote data-quote>`, for one quote of one
+  or two sentences. On any other element the mark is refused: a heading, a list, a
+  cell, a whole section.
 - **The client's name.** Only when the name itself holds such a word (a company called
   "TBD Logistics"), and only when the trainer has confirmed that this is the name:
-  write it as `<span data-confirmed-name>TBD Logistics</span>`, and only where the name
+  write it as `<span data-confirmed-name>TBD Logistics</span>`, on a `<span>` and
+  nothing else, and only where the name
   stands in the text of the page. Ask the trainer first. Never set that mark to get a
   page through, and never on anything but the client's name: on more than one short
-  name it is refused. The title of the file and the topic you give the publisher take
+  name it is refused. So is a marked name that is empty or nothing but such a word
+  ("TBD"): that is a name nobody filled in. The title of the file and the topic you give the publisher take
   the plain name, "TBD Logistics", with no tag: a tag there is shown to the client
   letter for letter, so the publisher refuses it. The plain name passes there only
   because the page marks that same name. So does the text of an attribute such as
@@ -236,6 +240,17 @@ This skill adds only the report page, [assets/report.html](assets/report.html).
    table row, a quote, a point. Put the report's language tag in `{{LANG}}` (`en`,
    `zh-Hant-HK`…). Leave the `../adaptig-brand/...` links as they are: the publisher
    resolves them.
+
+   **Fill the content; do not restyle.** The look is the template's. Leave the style
+   block and the links exactly as they are, and add nothing else that styles: no
+   second `<style>`, no other style sheet, no `style` attribute of your own (the
+   template's few stay where they are, unchanged), no `hidden`, `width` or `height`
+   attribute, and no element beyond the template's own and plain content (a paragraph,
+   a list, a table row, bold, a link, a line break). Close every element you open. The
+   publisher compares the file with the shipped template and refuses any difference,
+   naming it. When the trainer wants a different look (other colours, sizes or
+   layout), this skill does not make it: they use their own file, or
+   `explainer-one-pager` for a page of another kind.
 3. **Render it** with the publisher:
 
    ```bash
@@ -251,7 +266,7 @@ This skill adds only the report page, [assets/report.html](assets/report.html).
    | Result | Meaning and next action |
    |---|---|
    | `SAVED` | A PDF of exactly one A4 page. Look at it before you hand it over. |
-   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. When it names markup in the title or `--topic`, write the plain name there. |
+   | `REJECTED` | Nothing was delivered. The page ran onto a second page, or a slot or review wording was left in. Cut rows, quotes or words, never the type, and render again. Or the file differs from the shipped template: the line names each difference; copy the template again, fill only its content, and do not restyle. When the line names "TBD", "TODO" or "lorem ipsum" in your own text, fill it in or reword it. When it names markup in the title or `--topic`, write the plain name there. |
    | `FALLBACK` + `MESSAGE` | No browser worked. The HTML, with the brand inside it, is in the folder; it is not a checked PDF. Pass the `MESSAGE` line to the trainer as written. |
 
 5. **Look at it.** Where the app can show the file, check the page: every score has its
@@ -273,7 +288,7 @@ report or in any file the client can open. Four short parts:
    or direction point to Shape; both point to both; high scores and other teams asking
    point to more Spark workshops; none of these points to the 30-day check-in only.
    Name the answers it rests on. Offer never the programme the client already has or
-   declined.
+   declined, and never one that is in a proposal they already have.
 2. **How to hand the report over.** Suggest a short call with the person who hired the
    trainer to walk them through the results, in place of only sending the file. That
    conversation is the natural opening for the next step.

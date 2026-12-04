@@ -11,15 +11,16 @@ What goes on each slide of a client deck and where it comes from. The
 | 2 | What we heard | Their situation in their own words: up to three short points (why now, the problem, what is in the way) and one thing they said, with the speaker's role | The notes card: Why now, The problem, AI today, In the way |
 | 3 | What your people will be able to do | Three or four outcomes, each starting with a verb | The proposal's outcomes |
 | 4 | How the workshop runs | Four to six rows: the time, the block, what happens in it | The proposal's programme, or the agenda when there is one |
-| 5 | Where this leads | This offer first, then the later stages it does not include, one plain sentence each | [next-programme.md](../../warm-outreach/references/next-programme.md) and the proposal's Possible next steps |
+| 5 | Where this leads | This offer first, then only the programmes that are not in this proposal, not already bought and not declined, one plain sentence each | [next-programme.md](../../warm-outreach/references/next-programme.md) and the proposal's Possible next steps |
 | 6 | Next step | One decision and one date, what the client does and what the trainer does, and how to reach the trainer | The notes card's Next step, the proposal's close and the trainer's details |
 
 - Slide 2 is what makes the deck theirs. Use the words on the notes card, not a
   summary of them. Outcomes on slide 3 are what the workshop aims for, not a promise
   of a business result.
-- Slide 5 is left out when the trainer asks, and when the client already has those
-  programmes or has declined them. On it, a later stage is always "not part of this
-  offer; priced separately if you want it".
+- Slide 5 lists only programmes that are not in this proposal, not already bought and
+  not declined: a programme the proposal offers is this offer, never a later stage.
+  When nothing is left, or the trainer asks, the slide is dropped. On it, a later
+  stage is always "not part of this offer; priced separately if you want it".
 - For a Shift or a Shape offer, slide 4 shows the sessions and their rhythm in place
   of the hours of a day.
 
@@ -48,6 +49,9 @@ A deck for a first meeting uses slides 1, 2, 4, 5 and 6.
   [programme-formats.md](../../brand-voice/references/programme-formats.md), and says
   that the plan for this client follows the call.
 - Slide 3 is left out until the outcomes have been agreed.
+- Slide 5 follows the same rule with the offer under discussion in place of the
+  proposal: it lists only programmes that are not part of what the trainer is offering,
+  not already bought and not declined, and is dropped when nothing is left.
 
 ## How much fits
 
@@ -68,6 +72,11 @@ something hidden on it, taller than one page, or with something wider than the s
 a footer that does not fit its strip is refused, and the publisher's line names each one. A slide the deck does not
 need is deleted, never hidden.
 
+Fill the slots and do not restyle: the deck keeps the template's style block and its
+links unchanged, with no style, style sheet or `style` attribute of its own, and every
+element closed. The publisher compares the file with the shipped template and refuses
+any difference.
+
 ## The line to say
 
 For every slide, give the trainer one sentence to say aloud. It goes in the chat with
@@ -79,7 +88,7 @@ the slide text, never on the slide and never in the file.
 |---|---|
 | Every slide | `{{LANG}}`, `{{TITLE}}` (the file's title), `{{FOOT}}` (the trainer's name and the client's name, the same on each slide) |
 | Title | `{{DECK_KIND}}`, `{{DECK_TITLE}}`, `{{DECK_ACCENT}}` (the last words of the title, in orange), `{{STANDFIRST}}`, `{{TRAINER_NAME}}`, `{{TRAINER_ROLE}}`, `{{CLIENT}}`, `{{DATE_LONG}}` |
-| What we heard | `{{HEARD_EYEBROW}}`, `{{HEARD_TITLE}}`, `{{HEARD_1}}` to `{{HEARD_3}}`, `{{HEARD_QUOTE}}` (keep its `data-quote` mark; the mark is for the quote alone), `{{HEARD_QUOTE_WHO}}` |
+| What we heard | `{{HEARD_EYEBROW}}`, `{{HEARD_TITLE}}`, `{{HEARD_1}}` to `{{HEARD_3}}`, `{{HEARD_QUOTE}}` (keep its `data-quote` mark where the template has it, on the `<p>` inside `<div class="quote">`; on any other element the mark is refused), `{{HEARD_QUOTE_WHO}}` |
 | Outcomes | `{{OUTCOMES_EYEBROW}}`, `{{OUTCOMES_TITLE}}`, `{{OUTCOME_1}}` to `{{OUTCOME_4}}` |
 | How it runs | `{{PROGRAMME_EYEBROW}}`, `{{PROGRAMME_TITLE}}`, `{{COL_1}}` to `{{COL_3}}`, `{{PROGRAMME_ROWS}}` (one `<tr>` with three `<td>` for each row) |
 | Where this leads | `{{JOURNEY_EYEBROW}}`, `{{JOURNEY_TITLE}}`, `{{STAGE_1_WHEN}}`, `{{STAGE_1_NAME}}`, `{{STAGE_1_TEXT}}` and the same for stages 2 and 3, `{{JOURNEY_NOTE}}` |

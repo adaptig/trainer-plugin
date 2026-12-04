@@ -32,8 +32,8 @@ Take lengths, rhythm and group sizes from that page, never from memory.
 |---|---|
 | 1. Win the client | Present the workshop as the first step. One sentence on what usually follows. Do not unload the catalogue. |
 | 2. Discovery call | Listen for signs of a later stage and write them on the notes card. Do not pitch them yet. |
-| 4. Proposal | End with Possible next steps: the later stages this offer does not include, one line each, marked as not part of this offer and priced separately. Leave out a programme the client already has or declined. |
-| 5. Client deck | One slide, "Where this leads": this offer first, then the later stages, marked as not part of this offer. Leave it out when the client has them or declined them. |
+| 4. Proposal | End with Possible next steps: only the programmes that are not in this proposal, not already bought and not declined, one line each, marked as not part of this offer and priced separately. When nothing is left, leave the list out. |
+| 5. Client deck | One slide, "Where this leads": this offer first, then only the programmes that are not in this proposal, not already bought and not declined, marked as not part of this offer. When nothing is left, drop the slide. |
 | 7. Prepare the workshop | Plan a closing question into the day that asks who wants to go further. Keep your own "watch for" list: who is clearly ahead, and what the leaders ask about. The plugin gives it in the chat reply only, never in a file the client or participants can open. |
 | 8. Client report | The survey results show which next step fits. The plugin says so in a private note in the chat, never in the report. |
 | 9. After the workshop | Within a day or two, send the person who hired you the follow-up below. About 30 days later, check in on how people use what they learned. |
@@ -87,7 +87,8 @@ Keep it short enough to read on a phone: up to about 150 words.
   Otherwise give the theme in your own words. A client's
   results go to that client only: one client's score or comment never goes to another
   client, into a referral message or into a public post without that client's yes.
-- **Never the programme they just finished, already have or declined.** After a Shift
+- **Never the programme they just finished, already have or declined,** and never one
+  that is in a proposal they already have. After a Shift
   or a Shape, offer only what the client does not have yet, or the check-in.
 - **Do not push.** A client who is not ready gets the 30-day check-in, not a second ask.
 
