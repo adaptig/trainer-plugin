@@ -139,7 +139,7 @@ proposal who will present it in a meeting, or who asks for slides or a pitch dec
 a client, is at step 5. A client who has agreed and has no signed agreement yet gets
 `contract.md` first. A client who has agreed and still needs an agenda is at step 6;
 a trainer with an agenda who needs to prepare is at step 7. A trainer with survey
-results, or who asks for a report for the client after a workshop, is at step 8. A
-completed workshop with no survey results normally routes to step 9 unless the
-trainer asks for feedback. Follow `share-workshop.md`, including the referral offer.
+results who still needs the client report, or who asks for one, is at step 8. Once
+the client report is written, or when there are no survey results, a completed
+workshop routes to step 9 unless the trainer asks for feedback. Follow `share-workshop.md`, including the referral offer.
 Step 10 ends after the feedback status or requested confirmation. A trainer can skip steps or go back.

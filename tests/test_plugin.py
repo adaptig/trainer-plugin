@@ -2716,6 +2716,21 @@ class StartOnboardingTest(unittest.TestCase):
         self.assertLess(table.index("client-deck"), table.index("contract"))
         self.assertLess(table.index("contract"), table.index(":agenda"))
 
+    def test_a_finished_report_moves_the_trainer_on_to_sharing(self):
+        # After the report is written the survey results are still in the chat; having
+        # them must not send the trainer back to step 8 (Codex, round 6 of #10).
+        for path in (PLUGIN / "commands/start.md", PLUGIN / "steps/start/SKILL.md"):
+            with self.subTest(file=path.name):
+                route = " ".join(path.read_text(encoding="utf-8")
+                                 .split("\n## Start a real step\n", 1)[1].split())
+                self.assertNotIn("A trainer with survey results, or who asks for a report for "
+                                 "the client after a workshop, is at step 8.", route)
+                self.assertIn("A trainer with survey results who still needs the client "
+                              "report, or who asks for one, is at step 8.", route)
+                self.assertIn("Once the client report is written, or when there are no "
+                              "survey results, a completed workshop routes to step 9", route)
+                self.assertLess(route.index("is at step 8."), route.index("routes to step 9"))
+
     def test_example_walks_all_ten_steps_in_order(self):
         example = self.section("The practice example")
         self.assertIn("what the plugin does", example)
