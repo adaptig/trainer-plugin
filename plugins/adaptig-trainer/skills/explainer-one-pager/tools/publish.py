@@ -335,8 +335,26 @@ QUOTE_LENGTH = 400
 _WORD = r"(?:TBD|TODO)"
 _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|find|decide|remove|fix)"
 # A whole quote that is a label for whoever fills the page in: "TODO: add a quote",
-# "[TBD: quote from the room]", "TODO add a quote here". One group: the marker.
-_LABEL = re.compile(rf"^\W*({_WORD})\s*(?:[:：]|\s{_ORDER}\b)", re.IGNORECASE)
+# "[TBD: quote from the room]", "TODO add a quote here", "TBD: Head of sales". That is the
+# marker, then an order or the word "quote" in one sentence, or no more than three words.
+# Somebody's words that begin with the marker ("TODO: I check every summary now.") are
+# a quote. Group 1: the marker; "rest": what follows it.
+_LABEL = re.compile(rf"^\W*({_WORD})\b\s*[:：]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
+_LABEL_START = re.compile(rf"(?:{_ORDER}|(?:an?\s+)?quotes?|here|placeholder)\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"[.!?。！？]\s+\w")
+
+
+def _label(whole: str) -> str | None:
+    """The marker, when a whole quote is a label for whoever fills the page in."""
+    found = _LABEL.match(whole)
+    if found is None:
+        return None
+    rest = found.group("rest").strip()
+    if len(re.findall(r"\w+", rest)) <= 3:
+        return found.group(1)
+    if _LABEL_START.match(rest) and not _SENTENCE_END.search(rest):
+        return found.group(1)
+    return None
 # The words of the filler passage. A quote made of nothing else is filler; a sentence
 # that mentions "lorem ipsum" is somebody's words.
 _FILLER = frozenset(
@@ -489,6 +507,8 @@ def find_browser() -> str | None:
 _VOID = frozenset("area base br col embed hr img input link meta param source track wbr".split())
 _RAW_TEXT = frozenset(("script", "style"))
 MAX_DEPTH = 200
+_FOREIGN = frozenset(("svg", "math"))
+_HTML_AGAIN = frozenset(("foreignobject", "annotation-xml"))
 
 
 class Node:
@@ -567,7 +587,21 @@ class Page(HTMLParser):
             self._open.append(node)
 
     def handle_startendtag(self, tag, attrs):
-        self.handle_starttag(tag, attrs)  # "<div/>" opens a div in HTML: the slash closes nothing
+        # "<div/>" opens a div in HTML: the slash closes nothing. Inside SVG or MathML a
+        # browser honours it, as XML does ("<circle r='1'/>"), until a foreignObject
+        # turns back to HTML.
+        foreign = tag in _FOREIGN or self._foreign()
+        self.handle_starttag(tag, attrs)
+        if foreign and tag not in _VOID:
+            self._open.pop()
+
+    def _foreign(self) -> bool:
+        for node in reversed(self._open):
+            if node.tag in _HTML_AGAIN:
+                return False
+            if node.tag in _FOREIGN:
+                return True
+        return False
 
     def handle_endtag(self, tag):
         depth = next((at for at in range(len(self._open) - 1, 0, -1) if self._open[at].tag == tag), 0)
@@ -708,8 +742,8 @@ def _quote_problems(quote: Node, names: Sequence[Node] = ()) -> list[str]:
     filler = re.search(r"lorem ipsum", whole, re.IGNORECASE)
     if filler and all(word in _FILLER for word in said):
         return found + [filler.group(0)]
-    label = _LABEL.match(whole)
-    return found + ([label.group(1)] if label else [])
+    label = _label(whole)
+    return found + ([label] if label else [])
 
 
 def _name_problems(name: Node) -> list[str]:
@@ -898,6 +932,11 @@ def deck_problems(page: Page) -> list[str]:
     if hidden:
         which = ", ".join(f"slide {number}" for number in hidden)
         found.append(f"{which} is hidden — delete a slide the deck does not need, never hide it")
+    empty = [number for number, slide in enumerate(page.slides(), start=1) if not _says(slide)]
+    if empty:
+        which = ", ".join(f"slide {number}" for number in empty)
+        found.append(f"{which} is empty — delete a slide the deck does not need; the footer "
+                     f"and the shape are not content")
     handlers = any(name.startswith("on") and len(name) > 2
                    for node in page.root.walk() for name in node.attrs)
     if page.find("script") is not None or handlers:
@@ -907,6 +946,28 @@ def deck_problems(page: Page) -> list[str]:
         found.append("the deck has no title — give it one in <title>: it becomes the title "
                      "of the PDF")
     return found
+
+
+_NOT_CONTENT = frozenset(("foot", "art", "wm"))
+
+
+def _says(slide: Node) -> bool:
+    """Whether a slide has words or a picture of its own, beyond its footer and its shape."""
+    for node in slide.walk():
+        if node is not slide and _NOT_CONTENT & set(node.classes()):
+            continue
+        if any(_NOT_CONTENT & set(above.classes()) for above in _ancestors(node, slide)):
+            continue
+        if node.tag == "img" or node.loose_text():
+            return True
+    return False
+
+
+def _ancestors(node: Node, upto: Node):
+    above = node.parent
+    while above is not None and above is not upto:
+        yield above
+        above = above.parent
 
 
 def _one_line(text: str) -> str:

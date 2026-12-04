@@ -122,6 +122,23 @@ class PublisherTest(unittest.TestCase):
                          ["{{QUOTE_1}}", "{{QUOTE_2}}"])
         self.assertEqual(self.problems("<blockquote data-quote>TBD / TODO</blockquote>"), ["TBD", "TODO"])
 
+    def test_a_real_quote_may_begin_with_a_marker_word(self):
+        # A label is the marker and then an order or the word "quote", in one short
+        # sentence. Somebody's words that start with "TODO:" are kept as written
+        # (Codex, rounds 6 to 8 of #10).
+        for words in ("TODO: I will check AI summaries against the original before sending them.",
+                      "TODO: Check the source before sharing. The workshop helped me make that a habit.",
+                      "TBD: that was every second line of my notes. Now I decide on the spot."):
+            for body in (f"<blockquote data-quote>{words}</blockquote>",
+                         f'<div class="quote"><p data-quote>{words}</p></div>'):
+                with self.subTest(body=body):
+                    self.assertEqual(self.problems(body), [])
+        for words, found in (("TODO: quote", "TODO"), ("TBD: Head of sales", "TBD"),
+                             ("TODO: check the wording with the client", "TODO"),
+                             ("TODO: a quote from the sales team", "TODO")):
+            with self.subTest(words=words):
+                self.assertEqual(self.problems(f"<blockquote data-quote>{words}</blockquote>"), [found])
+
     def test_a_mark_covers_one_quote_or_one_name_and_nothing_around_it(self):
         long = "I used AI for my TODO list and it helped. " * 12
         # On the element made for it, the mark still covers one quote and no more.
@@ -234,6 +251,26 @@ class PublisherTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(any(named in problem for problem in PUB["Page"](text).problems),
                                 PUB["Page"](text).problems)
+
+    def test_a_self_closing_element_closes_itself_in_svg_and_mathml_only(self):
+        # Inside SVG or MathML a browser honours "/>"; in HTML "<div/>" still opens a div.
+        # A chart of 225 circles exported on main and was refused on this branch
+        # (Codex, round 8 of #10).
+        chart = "<svg viewBox='0 0 10 10'>" + "<circle r='1'/>" * 225 + "<path d='M0 0'/></svg>"
+        page = PUB["Page"](f"<html><body>{chart}<math><mi>x</mi><mspace/></math>"
+                           f"<p>After</p></body></html>")
+        self.assertEqual(page.problems, [])
+        self.assertEqual([node.tag for node in page.find("body").elements()], ["svg", "math", "p"])
+        drawn = page.find("svg").elements()
+        self.assertEqual(len(drawn), 226)
+        self.assertTrue(all(not node.elements() for node in drawn))
+        self.assertEqual(self.problems(f"<p>Real words</p>{chart}"), [])
+        for text in ("<div/><p>Inside</p></div>",
+                     "<svg><foreignObject><div/><p>Inside</p></div></foreignObject></svg>"):
+            with self.subTest(text=text):
+                page = PUB["Page"](text)
+                self.assertEqual(page.find("p").parent.tag, "div")
+                self.assertEqual(page.problems, [])
 
     def test_the_fit_mark_is_read_from_the_body_the_browser_built(self):
         # A social image is delivered only when the page's own script measured the
@@ -3316,6 +3353,18 @@ class PublicPostTest(unittest.TestCase):
             with self.subTest(needed=needed):
                 self.assertIn(needed, page)
 
+    def test_survey_quotes_keep_the_quote_rules_whoever_reads_the_message(self):
+        # A referral or a sales message outside the client gets the same quote rules as
+        # one to the client, and needs the client's yes as well (Codex, round 8 of #10).
+        outreach = self.flat(PLUGIN / "skills/warm-outreach/SKILL.md")
+        self.assertNotIn("In a message to the client itself, a score has its number of answers", outreach)
+        for needed in ("only when the trainer says the client agreed to that use",
+                       "Whoever the message goes to, a score has its number of answers",
+                       "a role, a team or a shift that points to one person",
+                       "five distinct respondents"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, outreach)
+
     def test_every_skill_that_can_reuse_a_clients_results_or_call_keeps_them_with_that_client(self):
         outreach = self.flat(PLUGIN / "skills/warm-outreach/SKILL.md")
         for needed in ("A client's survey results and call stay with that client",
@@ -3531,6 +3580,21 @@ class ClientDeckTest(unittest.TestCase):
             self.assertIn(name, report)
         self.assertFalse(self.out.exists(), "a refused deck reached the folder")
         return report
+
+    def test_an_emptied_slide_is_refused_before_any_browser(self):
+        # A slide whose content was cleared still prints as a page: the footer and the
+        # shape are not content (Codex, round 8 of #10).
+        def never(*args, **options):
+            raise AssertionError("a browser was started for a deck with an empty slide")
+        text = self.deck(6).read_text(encoding="utf-8")
+        start = text.index('<section class="slide">')
+        emptied = text[:start] + '<section class="slide">\n  ' + text[text.index('<p class="foot">', start):]
+        page = self.root / "emptied.html"
+        page.write_text(emptied, encoding="utf-8")
+        code, report = self.run_main(page, never, "--deck")
+        self.assertEqual(code, 3, report)
+        self.assertIn("slide 2 is empty", report)
+        self.assertFalse(self.out.exists(), "a refused deck reached the folder")
 
     def test_a_link_on_a_slide_is_a_web_or_mail_address(self):
         text = self.deck(6).read_text(encoding="utf-8")
