@@ -142,15 +142,32 @@ stepwise() {
   plainly "$said" "$rest"
 }
 
-# answering <//server/share/path>: true where the network share the path is on answers.
-# Windows says "not found" of everything on a share that does not, as count-use.py knows
-# from the error's number. The last share asked after is remembered.
+# answering <path>: false where a Windows path is on a network share, or on a drive letter
+# that stands for a folder, that does not answer. Windows says "not found" of everything
+# there, as count-use.py knows from the error's number, and that says nothing about what
+# the share holds. A letter that is no drive at all holds nothing. The last one asked
+# after is remembered.
 answering() {
-  local share="${1#//}" rest
-  rest="${share#*/}"
-  share="//${share%%/*}/${rest%%/*}"
-  [ "$share" = "$share_asked" ] || { share_asked="$share"; [ -d "$share/" ]; share_said=$?; }
-  return "$share_said"
+  local top rest
+  case "$1" in
+    //?*/?*)
+      top="${1#//}"
+      rest="${top#*/}"
+      top="//${top%%/*}/${rest%%/*}" ;;
+    [A-Za-z]:/*) top="${1:0:2}" ;;
+    *) return 0 ;;
+  esac
+  if [ "$top" != "$top_asked" ]; then
+    top_asked="$top" top_said=0
+    if ! [ -d "$top/" ]; then
+      top_said=1
+      if [[ $top == ?: ]]; then
+        drive_lists
+        [ -n "$(drive_names "${top:0:1}")" ] || top_said=0
+      fi
+    fi
+  fi
+  return "$top_said"
 }
 
 # settle <path> <answer>: verdict on an answer, after asking again one folder at a time
@@ -164,8 +181,7 @@ settle() {
     said=$?
     [ "$said" -eq 3 ] && said=2
   fi
-  # "Not there" on a share that does not answer says nothing about what the share holds.
-  if [ "$said" -eq 1 ] && [[ -n $windows && $1 == //?*/?* ]]; then answering "$1" || said=2; fi
+  if [ "$said" -eq 1 ] && [ -n "$windows" ]; then answering "$1" || said=2; fi
   return "$said"
 }
 
@@ -218,8 +234,7 @@ subst_names() {
 # stand for on the network, a line each. A line holds the letter and a
 # \\server\share\folder; the words around them come in the machine's language and are not
 # read. A folder's name may hold spaces and other words may follow it, so every cut at a
-# space is given, longest first, for backing to try. A letter that stands for the top of a
-# share gives nothing: no folder is above it.
+# space is given, longest first, for backing to try.
 net_names() {
   local line rest left pattern='(^|[[:space:]])'"$1"':[[:space:]]+(\\\\.*)$'
   shopt -s nocasematch
@@ -229,7 +244,6 @@ net_names() {
     rest="${BASH_REMATCH[2]}" left=12
     while [ "$left" -gt 0 ]; do
       while [[ $rest == *[[:space:]] ]]; do rest="${rest%?}"; done
-      [[ $rest == \\\\?*\\?*\\?* ]] || break
       printf '%s\n' "$rest"
       [[ $rest == *[[:space:]]* ]] || break
       rest="${rest%[[:space:]]*}" left=$((left - 1))
@@ -238,28 +252,42 @@ net_names() {
   shopt -u nocasematch
 }
 
+# drive_lists: ask Windows for its two lists of drive letters, once in a run.
+drive_lists() {
+  [ -z "${subst_list+asked}" ] || return 0
+  subst_list="" net_list=""
+  system="$(cygpath -S 2>/dev/null)" || return 0
+  subst_list="$("$system/subst.exe" 2>/dev/null)"
+  net_list="$("$system/net.exe" use 2>/dev/null)"
+}
+
+# drive_names <letter>: what the lists say the letter stands for, a line each. Nothing
+# where the letter stands for itself. Call drive_lists first.
+drive_names() {
+  local names
+  names="$(printf '%s\n' "$subst_list" | subst_names "$1")"
+  [ -n "$names" ] || names="$(printf '%s\n' "$net_list" | net_names "$1")"
+  printf '%s' "$names"
+}
+
 # backing <X:/folder>: where a Windows drive letter stands for another folder, set
 # real_folder to the same folder under that one. Such a letter hides the folders above
 # the folder it stands for: one made with subst, or one mapped to a folder inside a
 # network share. Windows' own two lists say where a letter leads, and the answer is taken
 # only where it leads to the very same folder. Fails with 1, and leaves the drive as it
-# is, where no list has the letter (or the lists cannot be had). Fails with 2 where a
-# list has it and the folder it names cannot be confirmed: then a folder is behind the
-# letter and nobody can look above it. Each list is asked for once in a run.
+# is, where no list has the letter (or the lists cannot be had), and where the letter
+# stands for the top of a share, which has nothing above it. Fails with 2 where a list has
+# the letter and the folder it names cannot be confirmed: then a folder is behind the
+# letter and nobody can look above it.
 backing() {
-  local sys names name to page pages read_as
+  local names name to page pages read_as tried=""
   [[ $1 == [A-Za-z]:* ]] || return 1
-  sys="$(cygpath -S 2>/dev/null)" || return 1
-  [ -n "${subst_list+asked}" ] || subst_list="$("$sys/subst.exe" 2>/dev/null)"
-  names="$(printf '%s\n' "$subst_list" | subst_names "${1:0:1}")"
-  if [ -z "$names" ]; then
-    [ -n "${net_list+asked}" ] || net_list="$("$sys/net.exe" use 2>/dev/null)"
-    names="$(printf '%s\n' "$net_list" | net_names "${1:0:1}")"
-  fi
+  drive_lists
+  names="$(drive_names "${1:0:1}")"
   [ -n "$names" ] || return 1
   # The lists come in one of Windows' own code pages, and which one differs by program:
   # a name that leads nowhere as it stands is read as each of them in turn.
-  pages="$("$sys/chcp.com" 2>/dev/null)" pages="${pages//[!0-9]/}"
+  pages="$("$system/chcp.com" 2>/dev/null)" pages="${pages//[!0-9]/}"
   for name in ACP OEMCP; do
     page=""
     { IFS= read -r -d '' page < "/proc/registry/HKEY_LOCAL_MACHINE/SYSTEM/CurrentControlSet/Control/Nls/CodePage/$name"; } 2>/dev/null
@@ -270,13 +298,17 @@ backing() {
     [ -z "$page" ] || read_as="$(printf '%s\n' "$names" | iconv -f "CP$page" -t UTF-8 2>/dev/null)" || continue
     while IFS= read -r name; do
       [ -n "$name" ] || continue
+      # \\server\share alone is the top of a share: only a folder in it has folders above.
+      [[ $name != \\\\* || $name == \\\\?*\\?*\\?* ]] || continue
+      tried=1
       to="$(cygpath -m "$name" 2>/dev/null)${1:2}"
       if [ "$to" -ef "$1" ]; then real_folder="$to"; return 0; fi
     done <<EOF
 $read_as
 EOF
   done
-  return 2
+  [ -n "$tried" ] && return 2
+  return 1
 }
 
 # real <folder>: set real_folder to the folder the name really leads to, every link on
@@ -435,7 +467,7 @@ count_without_python() {
   local f_hook_event_name="" f_expansion_type="" f_command_source="" f_command_name=""
   local f_tool_name="" f_cwd="" f_skill=""
   shopt -s dotglob nullglob  # a folder's name may start with a dot; no match is no name
-  unset subst_list net_list share_asked share_said  # asked of Windows once, never inherited
+  unset subst_list net_list top_asked top_said  # asked of Windows once, never inherited
   read_fields || return
 
   route="$f_hook_event_name"

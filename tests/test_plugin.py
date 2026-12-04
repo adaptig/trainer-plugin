@@ -1602,6 +1602,35 @@ class HookCommandTest(unittest.TestCase):
                     if not counted:
                         self.assertIn("could not check", self.rows()[-1]["note"])
 
+    @unittest.skipUnless(os.name == "nt", "a network share by name is a Windows thing")
+    def test_a_mapped_drive_whose_share_stops_answering_is_never_counted(self):
+        # A drive letter mapped to a folder in a share that then stops answering: the
+        # marker above that folder is out of sight, and so is everything else on the drive.
+        quiet = dict(stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+        for machine in ("python", "curl"):
+            with self.subTest(machine=machine, share="stops answering"):
+                self.fresh()
+                self.machine(machine)
+                top, share = self.root.resolve() / "shared", f"adaptig-test-{os.getpid()}"
+                (top / "inside" / "work").mkdir(parents=True)
+                if subprocess.run(["net", "share", f"{share}={top}"], **quiet).returncode:
+                    self.skipTest("this machine cannot share a folder")
+                self.addCleanup(subprocess.run, ["net", "share", share, "/delete", "/y"], **quiet)
+                letter = self.free_letters()[0]
+                if subprocess.run(["net", "use", f"{letter}:", f"\\\\localhost\\{share}\\inside", "/persistent:no"],
+                                  **quiet).returncode:
+                    self.skipTest("this machine cannot map a folder it shares")
+                self.addCleanup(subprocess.run, ["net", "use", f"{letter}:", "/delete", "/y"], **quiet)
+                event = dict(self.TYPED, cwd=f"{letter}:\\work")
+                self.hook(machine, event)
+                self.assertEqual(len(self.endpoint.received), 1, "not counted while the share answered")
+                (top / "adaptig-no-usage").touch()
+                subprocess.run(["net", "share", share, "/delete", "/y"], **quiet)
+                self.hook(machine, event)
+                self.assertEqual(len(self.endpoint.received), 1, "counted on a drive whose share stopped answering")
+                after = [row["status"] for row in self.rows()][2:]
+                self.assertEqual(after, ["not-counted"])
+
     def listed_by(self, function, letter, listing):
         """What the shell route reads from one of Windows' own lists of drive letters."""
         shell = (PLUGIN / "scripts/count-use.sh").read_text(encoding="utf-8")
@@ -1638,9 +1667,12 @@ class HookCommandTest(unittest.TestCase):
                          ["\\\\server\\share\\dir       Microsoft Windows Network", "\\\\server\\share\\dir       Microsoft Windows",
                           "\\\\server\\share\\dir       Microsoft", "\\\\server\\share\\dir"])
         self.assertEqual(self.listed_by("net_names", "z", english)[-1], "\\\\server\\share\\dir")
-        # The top of a share has nothing above it: the letter is taken as it is.
-        self.assertEqual(self.listed_by("net_names", "Y", english), [])
-        self.assertEqual(self.listed_by("net_names", "W", english), [])
+        # The top of a share is listed too, so that a letter Windows knows is known here;
+        # it has no folder in it to look above.
+        for letter, top in (("Y", "\\\\server\\share"), ("W", "\\\\nas01\\My Share")):
+            names = self.listed_by("net_names", letter, english)
+            self.assertIn(top, names)
+            self.assertEqual({name.count("\\") for name in names}, {3})
         # A folder's name may hold spaces: every cut at a space is offered, longest first.
         self.assertEqual(self.listed_by("net_names", "X", english),
                          ["\\\\nas01\\clients\\Acme Corp\\2026 plans", "\\\\nas01\\clients\\Acme Corp\\2026",
