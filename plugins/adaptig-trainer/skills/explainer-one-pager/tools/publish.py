@@ -363,7 +363,7 @@ _ORDER = r"(?:add|insert|fill|confirm|check|replace|write|update|verify|ask|get|
 # has to be that instruction: anything more, a place the quote or comment goes
 # included, makes it somebody's words ("TODO: Add a comment to the shared document.",
 # "TODO: Verify source links."). Group 1: the marker; "rest": what follows it.
-_LABEL = re.compile(rf"^\W*({_WORD})\b\s*[\])）】]?\s*[:：]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
+_LABEL = re.compile(rf"^\W*({_WORD})\b\s*[\])）】]?\s*(?:[:：]|[\-–—])?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
 _FILL = r"(?:add|insert|fill(?:\s+(?:it\s+)?in)?|replace(?:\s+(?:it|this))?(?:\s+with)?|paste|put(?:\s+in)?)"
 _WHOSE = r"(?:(?:the\s+)?(?:client|participant|person|someone|their)(?:'s|’s|s'|s)?\s+)"
 _FROM = r"from(?:\s+(?!(?:to|into|in|on|for|at)\b)[\w'’-]+){1,4}"
@@ -1612,13 +1612,19 @@ def _gif_opens(data: bytes) -> bool:
 
 
 def _webp_frame(kind: bytes, body: bytes) -> bool:
-    """A VP8 key frame with its start code and a size, or a VP8L image with its signature."""
+    """A shown VP8 key frame with its start code, a size, and its first partition and the
+    encoded pixels after it inside the chunk; or a VP8L image (version 0) with its signature
+    and data after its header. A frame header alone describes pixels it does not hold."""
     if kind == b"VP8 ":
-        return (len(body) >= 10 and body[3:6] == b"\x9d\x01\x2a"
+        if len(body) < 10 or body[3:6] != b"\x9d\x01\x2a":
+            return False
+        tag = int.from_bytes(body[:3], "little")
+        first = (tag >> 5) & 0x7FFFF
+        return (not tag & 1 and bool(tag & 0x10) and first > 0 and 10 + first < len(body)
                 and int.from_bytes(body[6:8], "little") & 0x3FFF > 0
                 and int.from_bytes(body[8:10], "little") & 0x3FFF > 0)
     if kind == b"VP8L":
-        return len(body) >= 5 and body[0] == 0x2F
+        return len(body) > 5 and body[0] == 0x2F and not body[4] >> 5
     return False
 
 

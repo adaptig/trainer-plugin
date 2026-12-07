@@ -84,6 +84,18 @@ def webp_description_only() -> bytes:
     return b"RIFF" + struct.pack("<I", 4 + len(vp8x)) + b"WEBP" + vp8x
 
 
+def webp_header_only(kind: bytes) -> bytes:
+    """A WebP whose VP8 chunk holds only its 10-byte frame header, or whose VP8L chunk holds
+    only its 5-byte header: a frame described and no pixels encoded."""
+    import struct
+    if kind == b"VP8 ":
+        body = tiny_webp()[20:30]
+    else:
+        body = b"\x2f" + (15 | (15 << 14)).to_bytes(4, "little")
+    chunk = kind + struct.pack("<I", len(body)) + body + b"\x00" * (len(body) & 1)
+    return b"RIFF" + struct.pack("<I", 4 + len(chunk)) + b"WEBP" + chunk
+
+
 def gif_without_frame_data() -> bytes:
     """A GIF that keeps its header, screen, image separator and trailer, with its frame's
     compressed data emptied."""
@@ -310,10 +322,13 @@ class PublisherTest(unittest.TestCase):
         # "Draft: insert a participant quote here" went out as somebody's words (Codex,
         # round 29 of #10).
         for body in ("Draft: insert a participant quote here", "DRAFT – add the client's quote",
+                     # Round 30: TODO and TBD with a dash.
+                     "TODO — insert a participant quote here", "TBD - add the client's quote", "[TODO] – quote here",
                      "Placeholder: quote from the room", "[Draft] paste a quote here"):
             with self.subTest(body=body):
                 self.assertTrue(self.problems(f"<blockquote data-quote>{body}</blockquote>"))
         for body in ("Draft quotes from the room were the best part.", "My first draft was better than I thought.",
+                     "TODO — that's what my list says now.",
                      "Draft: I wrote three before lunch."):
             with self.subTest(body=body):
                 self.assertEqual(self.problems(f"<blockquote data-quote>{body}</blockquote>"), [])
@@ -599,7 +614,10 @@ class PublisherTest(unittest.TestCase):
                            # Round 29: a WebP with its description and no pixels, and one whose
                            # VP8 frame has no frame tag.
                            ("description-only.webp", webp_description_only()),
-                           ("no-frame-tag.webp", tiny_webp()[:23] + b"\x00\x00\x00" + tiny_webp()[26:])):
+                           ("no-frame-tag.webp", tiny_webp()[:23] + b"\x00\x00\x00" + tiny_webp()[26:]),
+                           # Round 30: a frame header with no encoded pixels after it.
+                           ("header-only.webp", webp_header_only(b"VP8 ")),
+                           ("header-only-lossless.webp", webp_header_only(b"VP8L"))):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
                 self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
