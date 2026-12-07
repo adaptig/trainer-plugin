@@ -22,14 +22,16 @@ STEPS = PLUGIN / "steps"
 
 # What a trainer types in ChatGPT or Microsoft 365 Copilot in place of each slash command.
 SAY = {
-    "start": "Show me the eight steps",
+    "start": "Show me the ten steps",
     "win-client": "Help me win a client",
     "discovery-call": "Prepare my discovery call",
     "price-workshop": "Price this workshop",
     "proposal": "Write the proposal",
+    "client-deck": "Make the client deck",
     "contract": "Write the contract",
     "agenda": "Make the agenda",
     "prep-workshop": "Prepare the workshop",
+    "client-report": "Write the client report",
     "share-workshop": "Share the workshop",
     "feedback": "Send feedback to Adaptig",
 }
@@ -37,11 +39,11 @@ SAY = {
 NOTE = """\
 **This step is running in ChatGPT, Codex or Microsoft 365 Copilot.** Slash commands do
 not exist here: each step is a skill of this plugin with the same name (`start`, `win-client`,
-`discovery-call`, `price-workshop`, `proposal`, `contract`, `agenda`, `prep-workshop`,
-`share-workshop`, `feedback`). When you tell the trainer what to do next, give them the words in
-quotation marks to type. Where the text says Claude, Cowork or Code, it means the
-assistant and app the trainer is using now. Make a file only when this app has the
-tools for it; otherwise give the text in the chat.
+`discovery-call`, `price-workshop`, `proposal`, `client-deck`, `contract`, `agenda`,
+`prep-workshop`, `client-report`, `share-workshop`, `feedback`). When you tell the trainer what
+to do next, give them the words in quotation marks to type. Where the text says Claude, Cowork
+or Code, it means the assistant and app the trainer is using now. Make a file only when this
+app has the tools for it; otherwise give the text in the chat.
 """
 
 # Wording that only makes sense with slash commands. Each must still be in its

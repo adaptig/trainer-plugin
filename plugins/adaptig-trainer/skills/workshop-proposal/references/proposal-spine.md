@@ -16,7 +16,7 @@ Every requested rendering uses the same factual spine. A custom workshop may be 
 | S7 | Investment and terms | Approved price lines, tool-calculated total, currency, sourced taxes/expenses/payment/validity and assumptions. An unpriced scope draft omits this offer or says it contains no price offer. |
 | S8 | Presenter | Optional supplied trainer background directly relevant to this delivery. No invented credential, biography or photo. |
 | S9 | Proof | Optional permitted evidence, with source/context. Leave out without suitable proof. No other client's private data or fees. |
-| S10 | Possible next steps | Optional, unnumbered, after the programme and price: later stages such as Shift or Shape, one line each with its plain clause, marked as not part of this offer and priced separately. Never a numbered programme module or a price line. |
+| S10 | Possible next steps | Optional, unnumbered, after the programme and price: later stages such as Shift or Shape, one line each with its plain clause, marked as not part of this offer and priced separately. Never a programme this proposal offers, one the client already has or one the client declined; with nothing left, no list. Never a numbered programme module or a price line. |
 | S11 | Close | One clear next decision or invitation to discuss; no invented call slot. List attachments only if they exist. |
 | S12 | Signature | Sign-off line, then the supplied name, role, contact details and date. Ask the trainer once when missing; never a placeholder or staff directory lookup. |
 

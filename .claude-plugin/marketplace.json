@@ -8,8 +8,8 @@
     {
       "name": "adaptig-trainer",
       "source": "./plugins/adaptig-trainer",
-      "description": "Eight steps from winning a client to sharing the workshop: outreach, the discovery call, price, proposal, agenda, preparation, a post with an image, and feedback.",
-      "version": "1.5.1",
+      "description": "Ten steps from winning a client to sharing the workshop: outreach, the discovery call, price, proposal, client deck, agenda, preparation, a client report from the survey results, a post with an image, and feedback.",
+      "version": "1.6.0",
       "category": "productivity"
     }
   ]
