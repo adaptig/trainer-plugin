@@ -83,6 +83,7 @@ import os
 import platform
 import re
 import unicodedata
+import urllib.parse
 import shutil
 import signal
 import subprocess
@@ -372,18 +373,27 @@ _LABEL_START = re.compile(
     rf"|{_FILL}\s+(?:(?:it|this|one)\s+)?(?:here|later)\W*$",
     re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?。！？]\s+\w")
+_DRAFT_FILL = re.compile(r"^\W*?(?:[\[(（【]\s*(draft|placeholder)\s*[\])）】]\s*[:：\-–—]?|"
+                         r"(draft|placeholder)\s*(?:[:：]|\s[\-–—]))\s*(?P<rest>.*)$",
+                         re.IGNORECASE | re.DOTALL)
 
 
 def _label(whole: str) -> str | None:
     """The marker, when a whole quote is a label for whoever fills the page in."""
     found = _LABEL.match(whole)
-    if found is None:
-        return None
+    if found is not None:
+        marker = found.group(1)
+    else:
+        # "Draft: insert a participant quote here", "[Placeholder] paste a quote here".
+        found = _DRAFT_FILL.match(whole)
+        if found is None:
+            return None
+        marker = found.group(1) or found.group(2)
     rest = found.group("rest").strip()
     if not re.search(r"\w", rest):
-        return found.group(1)
+        return marker
     if _LABEL_START.match(rest) and not _SENTENCE_END.search(rest):
-        return found.group(1)
+        return marker
     return None
 # The words of the filler passage. A quote made of nothing else is filler; a sentence
 # that mentions "lorem ipsum" is somebody's words.
@@ -1082,12 +1092,20 @@ def _plain_link(href: str) -> bool:
     A deck or a report ends as a PDF, so there is no place on the page to jump to, and
     the templates give no element an id to jump to.
 
-    A browser drops tabs and line ends anywhere in an address and spaces and control
-    characters around it, so "java&#9;script:" is still script: they are taken out
-    before the scheme is read.
+    The address is read as a browser reads it: spaces and control characters around it
+    and tabs and line ends anywhere in it are dropped ("java&#9;script:" is still script),
+    and nothing else. A space or another control character left inside the scheme
+    ("https ://") makes it a path on the computer, so it is refused, as is a web address
+    with no host and a mail address with no one to write to.
     """
-    bare = "".join(ch for ch in href if ord(ch) > 32 and ch != "\x7f").lower()
-    return bare.startswith(_LINK_SCHEMES)
+    bare = href.strip("".join(chr(c) for c in range(33))).replace("\t", "").replace("\n", "").replace("\r", "")
+    lower = bare.lower()
+    if lower.startswith("mailto:"):
+        return "@" in bare
+    if not lower.startswith(("https:", "http:")):
+        return False
+    host = urllib.parse.urlsplit(bare).netloc
+    return bool(host) and not any(ord(ch) <= 32 or ch == "\x7f" for ch in host)
 
 
 def shipped_template(kind: str) -> Page:
@@ -1593,14 +1611,49 @@ def _gif_opens(data: bytes) -> bool:
     return False
 
 
+def _webp_frame(kind: bytes, body: bytes) -> bool:
+    """A VP8 key frame with its start code and a size, or a VP8L image with its signature."""
+    if kind == b"VP8 ":
+        return (len(body) >= 10 and body[3:6] == b"\x9d\x01\x2a"
+                and int.from_bytes(body[6:8], "little") & 0x3FFF > 0
+                and int.from_bytes(body[8:10], "little") & 0x3FFF > 0)
+    if kind == b"VP8L":
+        return len(body) >= 5 and body[0] == 0x2F
+    return False
+
+
+def _webp_chunks(data: bytes, at: int, end: int):
+    """The chunks from `at` to `end` as (kind, body), or None when one does not fit."""
+    found = []
+    while at < end:
+        if at + 8 > end:
+            return None
+        kind, size = data[at:at + 4], int.from_bytes(data[at + 4:at + 8], "little")
+        if at + 8 + size > end:
+            return None
+        found.append((kind, data[at + 8:at + 8 + size]))
+        at += 8 + size + (size & 1)
+    return found
+
+
 def _webp_opens(data: bytes) -> bool:
-    """RIFF as long as it says, and its first chunk an image chunk that fits."""
-    if data[:4] != b"RIFF" or data[8:12] != b"WEBP" or len(data) < 20:
+    """RIFF as long as it says, chunks that fit, and an image: a VP8 or VP8L chunk, at the top
+    or inside the first animation frame. A VP8X alone describes an image it does not hold."""
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         return False
-    riff = int.from_bytes(data[4:8], "little")
-    chunk = int.from_bytes(data[16:20], "little")
-    return (8 + riff <= len(data) and data[12:16] in (b"VP8 ", b"VP8L", b"VP8X")
-            and chunk > 0 and 20 + chunk <= 8 + riff)
+    end = 8 + int.from_bytes(data[4:8], "little")
+    if end > len(data):
+        return False
+    chunks = _webp_chunks(data, 12, end)
+    if not chunks:
+        return False
+    for kind, body in chunks:
+        if kind in (b"VP8 ", b"VP8L"):
+            return _webp_frame(kind, body)
+        if kind == b"ANMF":
+            inner = _webp_chunks(body, 16, len(body)) if len(body) > 16 else None
+            return bool(inner) and any(_webp_frame(k, b) for k, b in inner)
+    return False
 
 
 def _avif_opens(data: bytes) -> bool:

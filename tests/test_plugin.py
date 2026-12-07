@@ -72,6 +72,18 @@ def tiny_gif() -> bytes:
         "ipR4MUpFjBRHjvx4EKTCjRA5TkRJ02RKmSqjsEzYkmDOjSVP2sT4U2ZAADs=")
 
 
+def tiny_webp() -> bytes:
+    """A real 16×16 lossy WebP (made with Pillow and libwebp)."""
+    return base64.b64decode("UklGRjYAAABXRUJQVlA4ICoAAACQAQCdASoQABAAAUAmJZgCdLoAA5gA/vgjb/8EFtR6YdKH8bss4bpAAAA=")
+
+
+def webp_description_only() -> bytes:
+    """An extended WebP with its VP8X description and no image chunk."""
+    import struct
+    vp8x = b"VP8X" + struct.pack("<I", 10) + b"\x00" * 4 + (15).to_bytes(3, "little") + (15).to_bytes(3, "little")
+    return b"RIFF" + struct.pack("<I", 4 + len(vp8x)) + b"WEBP" + vp8x
+
+
 def gif_without_frame_data() -> bytes:
     """A GIF that keeps its header, screen, image separator and trailer, with its frame's
     compressed data emptied."""
@@ -293,6 +305,18 @@ class PublisherTest(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertIn("an empty quote", self.problems(body))
         self.assertEqual(self.problems("<blockquote data-quote>I fixed my first report.</blockquote>"), [])
+
+    def test_a_draft_fill_instruction_in_a_quote_is_refused(self):
+        # "Draft: insert a participant quote here" went out as somebody's words (Codex,
+        # round 29 of #10).
+        for body in ("Draft: insert a participant quote here", "DRAFT – add the client's quote",
+                     "Placeholder: quote from the room", "[Draft] paste a quote here"):
+            with self.subTest(body=body):
+                self.assertTrue(self.problems(f"<blockquote data-quote>{body}</blockquote>"))
+        for body in ("Draft quotes from the room were the best part.", "My first draft was better than I thought.",
+                     "Draft: I wrote three before lunch."):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(f"<blockquote data-quote>{body}</blockquote>"), [])
 
     def test_a_quote_of_emoji_alone_is_somebodys_answer(self):
         # "👍👍" is a verbatim answer, not an empty quote (Codex, round 23 of #10).
@@ -571,13 +595,18 @@ class PublisherTest(unittest.TestCase):
                            ("no-pixels.avif", avif_with_compatible_brand()[:avif_with_compatible_brand().index(b"mdat") - 4]),
                            # Round 28: a GIF whose frame has no data, and one whose data stops short.
                            ("no-frame.gif", gif_without_frame_data()),
-                           ("short-frame.gif", tiny_gif()[:tiny_gif().rindex(b"\x00;") - 3] + b"\x00;")):
+                           ("short-frame.gif", tiny_gif()[:tiny_gif().rindex(b"\x00;") - 3] + b"\x00;"),
+                           # Round 29: a WebP with its description and no pixels, and one whose
+                           # VP8 frame has no frame tag.
+                           ("description-only.webp", webp_description_only()),
+                           ("no-frame-tag.webp", tiny_webp()[:23] + b"\x00\x00\x00" + tiny_webp()[26:])):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
                 self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "not an image that opens"):
                     PUB["inline_pack"](self.page)
         for name, data in (("good.png", tiny_png()), ("good.jpg", tiny_jpeg()), ("good.gif", tiny_gif()),
+                           ("good.webp", tiny_webp()),
                            ("compatible.avif", avif_with_compatible_brand()),
                            ("good.svg", b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>')):
             with self.subTest(image=name):
@@ -3956,11 +3985,20 @@ class ClientDeckTest(unittest.TestCase):
 
     def test_a_link_on_a_slide_is_a_web_or_mail_address(self):
         text = self.deck(6).read_text(encoding="utf-8")
-        for href in ("javascript:alert(1)", "java&#10;script:alert(1)"):
+        for href in ("javascript:alert(1)", "java&#10;script:alert(1)",
+                     # Round 29: what a browser reads as a path on the computer, or as nothing.
+                     "https ://example.invalid", "https://", "https:// example.invalid",
+                     "mailto:"):
             with self.subTest(href=href):
                 changed = text.replace("</section>", f'<p><a href="{href}">More</a></p></section>', 1)
                 self.assertNotEqual(changed, text)
                 self.refused_before_any_browser(changed, "a link that is not a web or mail address")
+
+    def test_a_link_as_the_browser_reads_it_passes(self):
+        for href in ("https://example.com/a b", " https://example.com ", "ht&#9;tps://example.com",
+                     "HTTPS://Example.com/Path", "mailto:someone@example.com", "http://example.com:8080/x"):
+            with self.subTest(href=href):
+                self.assertTrue(PUB["_plain_link"](__import__("html").unescape(href)))
 
     def test_the_browsers_copy_is_refused_from_its_first_byte(self):
         # A comment that mentions the end of the body, after it and inside it, moves nothing:
