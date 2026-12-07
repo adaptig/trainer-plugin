@@ -218,6 +218,15 @@ class PublisherTest(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual(self.problems(body), [])
 
+    def test_an_empty_quote_is_refused(self):
+        # A quote box left empty printed the heading with no quote under it (Codex, round
+        # 22 of #10).
+        for body in ("<blockquote data-quote>   </blockquote>", "<blockquote data-quote>“ ”</blockquote>",
+                     "<blockquote data-quote><br></blockquote>"):
+            with self.subTest(body=body):
+                self.assertIn("an empty quote", self.problems(body))
+        self.assertEqual(self.problems("<blockquote data-quote>I fixed my first report.</blockquote>"), [])
+
     def test_a_draft_label_alone_is_refused_in_a_quote_and_in_a_name(self):
         # A mark exempts somebody's words, not a label standing where they should be
         # (Codex, round 12 of #10).
@@ -4547,6 +4556,25 @@ class ClientReportTest(unittest.TestCase):
                 self.assertIn("only from a workshop with at least five different people", self.flat(path))
                 # And from a question that five of them answered (Codex, round 21 of #10).
                 self.assertIn("and a question at least five of them answered", self.flat(path))
+
+    def test_a_reused_quote_needs_five_people_on_its_question(self):
+        # Ten in the workshop and one on the comment question: the post quoted that one
+        # (Codex, round 22 of #10).
+        for path, needed in (
+                (self.COMMAND, "(and only from a question at least five of them answered)"),
+                (self.SPINE, "(and only from a question at least five of them answered)"),
+                (PLUGIN / "skills/linkedin-workshop-post/SKILL.md", "(and only from a question at least five of them answered)"),
+                (PLUGIN / "skills/warm-outreach/references/next-programme.md",
+                 "in the workshop it came from and a question at least five of them answered"),
+                (PLUGIN / "skills/warm-outreach/SKILL.md", "respondents, and a question at least five of them answered, or no quotes"),
+                (PLUGIN / "skills/workshop-proposal/SKILL.md", "five distinct respondents and a question at least five of them answered")):
+            with self.subTest(path=path.parent.name + "/" + path.name):
+                self.assertIn(needed, self.flat(path))
+
+    def test_a_matched_change_needs_five_matched_people(self):
+        # Eight before, eight after, two matched: the change describes two people (Codex,
+        # round 22 of #10).
+        self.assertIn("only when at least five different people can be matched", self.flat(self.SKILL))
 
     def test_any_result_left_out_takes_its_total_with_it(self):
         # A result left out because it singles out a role is given back by the total as

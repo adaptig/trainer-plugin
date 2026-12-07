@@ -23,7 +23,7 @@ skill reads this page. It holds no prices, no client names and no real results.
   box or a row without one is deleted.
 - Part 6 is left out when the survey asked nothing about it. Part 5 is left out with no
   usable comment. It holds a quote only from a workshop in which at least five distinct
-  respondents answered, shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless
+  respondents answered (and only from a question at least five of them answered), shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless
   the trainer says those participants agreed to be quoted. A comment whose own words
   would let the client work out who wrote it is left out and its theme summarised, a theme
   only from a workshop with at least five different people and a question at least five of them answered.

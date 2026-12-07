@@ -69,7 +69,7 @@ broadcast; say so and personalise it.
   of answers (never a result the report left out: fewer than five different people answered), no participant is named or singled out by what they answered or by a role,
   a team or a shift that points to one person, and a comment is quoted only under the
   quote rules that [next-programme.md](references/next-programme.md) gives: five distinct
-  respondents or no quotes. The client's yes is needed as well for anyone outside it; it
+  respondents, and a question at least five of them answered, or no quotes. The client's yes is needed as well for anyone outside it; it
   never replaces those rules.
 - **The journey, lightly.** When the conversation is already about training, mention that
   a first workshop is usually the start of a longer path. Do not unload the whole

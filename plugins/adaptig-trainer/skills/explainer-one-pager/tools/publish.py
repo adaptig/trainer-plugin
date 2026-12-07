@@ -761,6 +761,9 @@ def _quote_problems(quote: Node, names: Sequence[Node] = ()) -> list[str]:
                        else words(child) for child in part.children)
     whole = " ".join(words(quote).split())
     found = [slot.group(0) for slot in _SLOT.finditer(whole)]
+    if not re.search(r"\w", whole):
+        # A quote box left empty prints its heading over nothing: take it out.
+        return found + ["an empty quote"]
     if any(part.tag not in _INLINE_TAGS for part in _parts(quote, names)) or len(whole) > QUOTE_LENGTH:
         return found + [f"{QUOTE_MARK} on more than a quote"]
     placeholders = [m.group(0).strip() for pattern in _WHOLE_QUOTE for m in pattern.finditer(whole)]
