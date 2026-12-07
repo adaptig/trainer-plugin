@@ -145,7 +145,7 @@ profile or in any other file.
   quote goes in, read it for anything that would let the client work out who wrote it:
   a role, a shift, a team of one, a location, a project, an event, or any other detail
   that only one or a few people share ("I was the only one on the night shift"). Leave
-  that quote out and summarise its theme in your own words, a theme too only from a workshop with at least five different people and a question at least five of them answered. Do not cut the detail out to
+  that quote out and summarise its theme in your own words, a theme too only from a workshop with at least five different people and a question at least five of them answered. A theme that still points to who wrote it (the same incident, role, place or project) is left out too. Do not cut the detail out to
   save the quote.
 - **Their own words.** A quote is written as the participant wrote it. Shorten it only
   with "…". Correct nothing but an obvious typing error. A translated quote is marked as

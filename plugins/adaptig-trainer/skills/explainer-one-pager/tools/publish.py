@@ -1499,11 +1499,98 @@ def _jpeg_opens(data: bytes) -> bool:
     return False
 
 
+def _lzw_pixels(code_size: int, packed: bytes, enough: int) -> int:
+    """How many pixels a GIF frame's LZW data decodes to (stopping once `enough` is reached),
+    or -1 when the codes are not a valid LZW stream. Only lengths are kept, not pixels."""
+    if not 2 <= code_size <= 8:
+        return -1
+    clear, end = 1 << code_size, (1 << code_size) + 1
+    lengths = [1] * clear + [0, 0]
+    width, following, previous = code_size + 1, end + 1, None
+    pixels, bits, held = 0, 0, 0
+    for byte in packed:
+        bits |= byte << held
+        held += 8
+        while held >= width:
+            code = bits & ((1 << width) - 1)
+            bits >>= width
+            held -= width
+            if code == clear:
+                del lengths[end + 1:]
+                width, following, previous = code_size + 1, end + 1, None
+                continue
+            if code == end:
+                return pixels
+            if previous is None:
+                if code >= clear:
+                    return -1
+                pixels += 1
+            elif code < following and code != clear and code != end:
+                pixels += lengths[code]
+                if following < 4096:
+                    lengths.append(lengths[previous] + 1)
+                    following += 1
+            elif code == following and following < 4096:
+                lengths.append(lengths[previous] + 1)
+                following += 1
+                pixels += lengths[code]
+            else:
+                return -1
+            previous = code
+            if following == 1 << width and width < 12:
+                width += 1
+            if pixels >= enough:
+                return pixels
+    return pixels
+
+
 def _gif_opens(data: bytes) -> bool:
-    """The header, a screen with a size, an image in it, and the trailer at the end."""
-    return (data[:6] in (b"GIF87a", b"GIF89a") and len(data) > 13
-            and int.from_bytes(data[6:8], "little") > 0 and int.from_bytes(data[8:10], "little") > 0
-            and b"," in data[13:] and data.rstrip(b"\x00").endswith(b";"))
+    """The header and a screen with a size, then blocks that fit up to the trailer, among
+    them at least one frame; the first frame's data decodes to all of its pixels."""
+    if data[:6] not in (b"GIF87a", b"GIF89a") or len(data) < 13:
+        return False
+    if not int.from_bytes(data[6:8], "little") or not int.from_bytes(data[8:10], "little"):
+        return False
+    at = 13 + (3 * 2 ** ((data[10] & 7) + 1) if data[10] & 0x80 else 0)
+
+    def blocks(at: int):
+        """The sub-blocks from `at`: their data joined, and where the next block starts."""
+        parts = []
+        while at < len(data):
+            size = data[at]
+            at += 1
+            if not size:
+                return b"".join(parts), at
+            if at + size > len(data):
+                return None, at
+            parts.append(data[at:at + size])
+            at += size
+        return None, at
+    frames = 0
+    while at < len(data):
+        kind = data[at]
+        if kind == 0x3B:
+            return frames > 0
+        if kind == 0x21 and at + 1 < len(data):
+            body, at = blocks(at + 2)
+            if body is None:
+                return False
+        elif kind == 0x2C and at + 10 <= len(data):
+            across, down = int.from_bytes(data[at + 5:at + 7], "little"), int.from_bytes(data[at + 7:at + 9], "little")
+            flags = data[at + 9]
+            at += 10 + (3 * 2 ** ((flags & 7) + 1) if flags & 0x80 else 0)
+            if at >= len(data) or not across or not down:
+                return False
+            code_size = data[at]
+            body, at = blocks(at + 1)
+            if body is None:
+                return False
+            if not frames and _lzw_pixels(code_size, body, across * down) < across * down:
+                return False
+            frames += 1
+        else:
+            return False
+    return False
 
 
 def _webp_opens(data: bytes) -> bool:

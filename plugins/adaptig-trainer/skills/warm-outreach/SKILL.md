@@ -70,7 +70,7 @@ broadcast; say so and personalise it.
   a team or a shift that points to one person, and a comment is quoted only under the
   quote rules that [next-programme.md](references/next-programme.md) gives (no name;
   five distinct respondents and a question at least five of them answered, unless those participants agreed to be quoted;
-  nothing that points to who wrote it), or not at all. The client's yes is needed as well for anyone outside it; it
+  nothing that points to who wrote it), or not at all. A theme that still points to who wrote it (the same incident, role, place or project) is left out too. The client's yes is needed as well for anyone outside it; it
   never replaces those rules.
 - **The journey, lightly.** When the conversation is already about training, mention that
   a first workshop is usually the start of a longer path. Do not unload the whole

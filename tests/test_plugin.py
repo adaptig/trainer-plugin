@@ -53,6 +53,35 @@ def tiny_jpeg() -> bytes:
         "EQADEQD/2gAMAwEAAhEDEQA/AJuAeFP/2Q==")
 
 
+def tiny_gif() -> bytes:
+    """A real 16×16 GIF (made with ffmpeg; Chrome decodes it)."""
+    return base64.b64decode(
+        "R0lGODlhEAAQAPcfMQAAACQAAEgAAGwAAJAAALQAANgAAPwAAAAkACQkAEgkAGwkAJAkALQkANgkAPwkAABIACRI"
+        "AEhIAGxIAJBIALRIANhIAPxIAABsACRsAEhsAGxsAJBsALRsANhsAPxsAACQACSQAEiQAGyQAJCQALSQANiQAPyQ"
+        "AAC0ACS0AEi0AGy0AJC0ALS0ANi0APy0AADYACTYAEjYAGzYAJDYALTYANjYAPzYAAD8ACT8AEj8AGz8AJD8ALT8"
+        "ANj8APz8AAAAVSQAVUgAVWwAVZAAVbQAVdgAVfwAVQAkVSQkVUgkVWwkVZAkVbQkVdgkVfwkVQBIVSRIVUhIVWxI"
+        "VZBIVbRIVdhIVfxIVQBsVSRsVUhsVWxsVZBsVbRsVdhsVfxsVQCQVSSQVUiQVWyQVZCQVbSQVdiQVfyQVQC0VSS0"
+        "VUi0VWy0VZC0VbS0Vdi0Vfy0VQDYVSTYVUjYVWzYVZDYVbTYVdjYVfzYVQD8VST8VUj8VWz8VZD8VbT8Vdj8Vfz8"
+        "VQAAqiQAqkgAqmwAqpAAqrQAqtgAqvwAqgAkqiQkqkgkqmwkqpAkqrQkqtgkqvwkqgBIqiRIqkhIqmxIqpBIqrRI"
+        "qthIqvxIqgBsqiRsqkhsqmxsqpBsqrRsqthsqvxsqgCQqiSQqkiQqmyQqpCQqrSQqtiQqvyQqgC0qiS0qki0qmy0"
+        "qpC0qrS0qti0qvy0qgDYqiTYqkjYqmzYqpDYqrTYqtjYqvzYqgD8qiT8qkj8qmz8qpD8qrT8qtj8qvz8qgAA/yQA"
+        "/0gA/2wA/5AA/7QA/9gA//wA/wAk/yQk/0gk/2wk/5Ak/7Qk/9gk//wk/wBI/yRI/0hI/2xI/5BI/7RI/9hI//xI"
+        "/wBs/yRs/0hs/2xs/5Bs/7Rs/9hs//xs/wCQ/ySQ/0iQ/2yQ/5CQ/7SQ/9iQ//yQ/wC0/yS0/0i0/2y0/5C0/7S0"
+        "/9i0//y0/wDY/yTY/0jY/2zY/5DY/7TY/9jY//zY/wD8/yT8/0j8/2z8/5D8/7T8/9j8//z8/yH/C05FVFNDQVBF"
+        "Mi4wAwEAAAAh+QQEBAAfACwAAAAAEAAQAAAIUACjIIoSSSBBgwUHRkIShSHDgQ4bGjyYiKLFgokiapQYEaFHhQg3"
+        "ipR4MUpFjBRHjvx4EKTCjRA5TkRJ02RKmSqjsEzYkmDOjSVP2sT4U2ZAADs=")
+
+
+def gif_without_frame_data() -> bytes:
+    """A GIF that keeps its header, screen, image separator and trailer, with its frame's
+    compressed data emptied."""
+    data = tiny_gif()
+    at = data.index(b",")  # the image separator
+    flags = data[at + 9]
+    start = at + 10 + (3 * 2 ** ((flags & 7) + 1) if flags & 0x80 else 0)
+    return data[:start + 1] + b"\x00" + b";"
+
+
 def avif_with_compatible_brand() -> bytes:
     """A real 16×16 AVIF (ffmpeg, SVT-AV1) whose primary brand is mif1, with avif only among
     the compatible brands; Chrome decodes it at 16×16."""
@@ -539,13 +568,16 @@ class PublisherTest(unittest.TestCase):
                            ("cut.jpg", tiny_jpeg()[:-2]), ("cut.gif", b"GIF89a\x01\x00\x01\x00\x00\x00\x00"),
                            ("cut.webp", b"RIFF\x40\x00\x00\x00WEBPVP8 "), ("cut.avif", avif_with_compatible_brand()[:30]),
                            # Round 27: the real AVIF with its pixel data (mdat) cut off.
-                           ("no-pixels.avif", avif_with_compatible_brand()[:avif_with_compatible_brand().index(b"mdat") - 4])):
+                           ("no-pixels.avif", avif_with_compatible_brand()[:avif_with_compatible_brand().index(b"mdat") - 4]),
+                           # Round 28: a GIF whose frame has no data, and one whose data stops short.
+                           ("no-frame.gif", gif_without_frame_data()),
+                           ("short-frame.gif", tiny_gif()[:tiny_gif().rindex(b"\x00;") - 3] + b"\x00;")):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
                 self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "not an image that opens"):
                     PUB["inline_pack"](self.page)
-        for name, data in (("good.png", tiny_png()), ("good.jpg", tiny_jpeg()),
+        for name, data in (("good.png", tiny_png()), ("good.jpg", tiny_jpeg()), ("good.gif", tiny_gif()),
                            ("compatible.avif", avif_with_compatible_brand()),
                            ("good.svg", b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>')):
             with self.subTest(image=name):
@@ -4692,6 +4724,17 @@ class ClientReportTest(unittest.TestCase):
         self.assertIn("from raw results with no report, the client report's rules decide", post)
         self.assertIn("a score only for a question at least five different people answered, counted as for quotes", post)
         self.assertIn("six answers can be three people", post)
+
+    def test_a_theme_that_still_points_to_its_writer_is_left_out(self):
+        # Five answered, one described an incident the client knows: retold in other
+        # words it still names its writer (Codex, round 28 of #10).
+        needed = "A theme that still points to who wrote it (the same incident, role, place or project) is left out too"
+        for path in (self.SKILL, self.SPINE, self.COMMAND, PLUGIN / "steps/client-report/SKILL.md",
+                     PLUGIN / "skills/linkedin-workshop-post/SKILL.md",
+                     PLUGIN / "skills/warm-outreach/references/next-programme.md",
+                     PLUGIN / "skills/warm-outreach/SKILL.md"):
+            with self.subTest(path=path.parent.name + "/" + path.name):
+                self.assertIn(needed, self.flat(path))
 
     def test_a_change_needs_the_same_scale_before_and_after(self):
         # 4 of 5 before, 5 of 10 after, reported as a rise (Codex, round 27 of #10).
