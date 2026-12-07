@@ -26,6 +26,7 @@ import re
 import runpy
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,17 @@ FOLD = {
     "client-report": "survey-report",
     "contract": "workshop-contract",
     "feedback": "trainer-feedback",
+}
+
+# The file types Copilot Chat takes in an uploaded skill (learn.microsoft.com/plugins/
+# build-copilot-chat-skills, "Add supported resources and scripts", November 2026). A
+# skill's own ZIP leaves out the rest (fonts, stylesheets, SVG icons): those are for the
+# publisher's files, and in Copilot the skills give their text in the chat.
+CHAT_TYPES = {
+    ".json", ".xml", ".yaml", ".yml", ".ini", ".config", ".utf8", ".docx", ".doc", ".docm",
+    ".pdf", ".ppt", ".pptx", ".ppsm", ".xlsx", ".xls", ".xlsm", ".csv", ".tsv", ".txt",
+    ".rtf", ".md", ".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".log",
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".sh", ".bash",
 }
 
 TEXT = {".md", ".json", ".html", ".css", ".js", ".py", ".txt", ".svg"}
@@ -252,16 +264,17 @@ def read(package):
     try:
         with zipfile.ZipFile(package) as archive:
             return {info.filename: archive.read(info) for info in archive.infolist()}
-    except (zipfile.BadZipFile, EOFError, OSError):
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError):
         return None
 
 
 def skill_packages(files):
     """Return {ZIP path: {path in the ZIP: bytes}}: each skill's folder from the package
-    on its own, with SKILL.md at the root, for the "Upload skill" box."""
+    on its own, with SKILL.md at the root, for the "Upload skill" box, and only the file
+    types Copilot Chat takes."""
     packages = {}
     for path, data in files.items():
-        if path.startswith("skills/"):
+        if path.startswith("skills/") and Path(path).suffix.lower() in CHAT_TYPES:
             name, inner = path[len("skills/"):].split("/", 1)
             packages.setdefault(SKILLS_OUT / f"{name}.zip", {})[inner] = data
     return packages

@@ -59,15 +59,17 @@ company's Microsoft 365 admin. For a new version, download the ZIP
 again and upload it the same way.
 [Plugins in Copilot Cowork](https://learn.microsoft.com/en-us/copilot/cowork/cowork-plugins)
 
-**No Cowork?** The **Upload skill** box on Copilot's Plugins page takes one skill at a
-time, so it refuses the plugin ZIP (*"must contain exactly one 'SKILL.md' file"*). Each
-skill is also there on its own, ready to upload with no editing:
+**No Cowork?** Copilot Chat's **Upload skill** box takes one skill at a time, so it
+refuses the plugin ZIP (*"must contain exactly one 'SKILL.md' file"*). Each skill is
+also there on its own, ready to upload with no editing. These leave out the fonts,
+stylesheets and SVG icons, which Copilot Chat does not take; the skills give their text
+in the chat.
 
 1. Download every ZIP in [microsoft-365/skills](https://github.com/adaptig/trainer-plugin/tree/main/microsoft-365/skills)
    (20 files). The steps use each other's skills, so upload all of them.
-2. In Copilot, open **Plugins**, choose **Add > Upload skill** and pick one ZIP at a
-   time. Microsoft documents this upload only in Cowork (**Plugins > Add > Upload**); if
-   your Copilot has no **Upload skill** box, ask your company's Microsoft 365 admin.
+2. In Copilot Chat, select **Agents > More agents**, open the drop-down beside **Add**
+   and choose **Upload skill**. Pick one ZIP at a time. If **Upload skill** is missing,
+   ask your company's Microsoft 365 admin.
 3. Say “Show me the ten steps”.
 
 An upload never replaces a skill: it adds a second copy. Remove any Adaptig skill you
