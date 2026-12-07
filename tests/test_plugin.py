@@ -1,4 +1,5 @@
 import ast
+import base64
 import concurrent.futures
 import errno
 import http.server
@@ -24,6 +25,37 @@ PUBLISHER = PLUGIN / "skills/explainer-one-pager/tools/publish.py"
 PUB = runpy.run_path(str(PUBLISHER))["main"].__globals__
 PACK = runpy.run_path(str(PLUGIN / "skills/training-materials/tools/render_pack.py"))
 COUNT = runpy.run_path(str(PLUGIN / "scripts/count-use.py"))["main"].__globals__
+
+
+def tiny_png(idat: bytes | None = None) -> bytes:
+    """A real 1×1 PNG: signature, IHDR, one IDAT and IEND, each with its CRC.
+
+    `idat` replaces the compressed image data, with a correct CRC: data that does not inflate.
+    """
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00") if idat is None else idat)
+            + chunk(b"IEND", b""))
+
+
+def tiny_jpeg() -> bytes:
+    """A JPEG's skeleton: start, a frame of 1×1, a scan, the entropy-coded data and the end."""
+    sof = b"\xff\xc0\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00"
+    sos = b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00"
+    return b"\xff\xd8" + sof + sos + b"\x12\x34" + b"\xff\xd9"
+
+
+def avif_with_compatible_brand() -> bytes:
+    """An AVIF whose primary brand is mif1 and which lists avif among its compatible brands."""
+    import struct
+    ftyp = b"ftyp" + b"mif1" + b"\x00\x00\x00\x00" + b"mif1avifmiaf"
+    meta = b"meta" + b"\x00\x00\x00\x00" + struct.pack(">I", 8) + b"pitm"
+    mdat = b"mdat" + b"\x00" * 8
+    return b"".join(struct.pack(">I", len(box) + 4) + box for box in (ftyp, meta, mdat))
 
 
 class PublisherTest(unittest.TestCase):
@@ -466,18 +498,40 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD Logistics"]), [])
         self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD_Logistics"]), [])
         self.assertEqual(PUB["topic_problems"]("Example_client", names), [])
+    def test_every_image_the_plugin_ships_opens(self):
+        # The check must not refuse the brand pack's own logos and shapes.
+        for path in sorted(PLUGIN.rglob("*")):
+            if path.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".ico"):
+                with self.subTest(image=str(path.relative_to(PLUGIN))):
+                    self.assertTrue(PUB["_opens"](path, path.read_bytes()))
+
+    def test_a_topic_is_checked_as_the_file_name_shows_it(self):
+        # slug() drops the dots, so "T.B.D." reached the client as "TBD" (Codex, round 24
+        # of #10).
+        self.assertTrue(PUB["topic_problems"]("Workshop (T.B.D.)", []))
+        self.assertEqual(PUB["topic_problems"]("Acme A.I. Spark", []), [])
+        self.assertEqual(PUB["topic_problems"]("Spark for Smith & Co.", []), [])
+
     def test_an_image_that_does_not_open_is_refused(self):
         # A zero-byte PNG let a slide with nothing else on it through as content, and the
         # page went out with a broken image (Codex, round 23 of #10).
         for name, data in (("empty.png", b""), ("broken.png", b"not an image"),
-                           ("broken.jpg", b"\x89PNG\r\n\x1a\n"), ("empty.svg", b"   ")):
+                           ("broken.jpg", b"\x89PNG\r\n\x1a\n"), ("empty.svg", b"   "),
+                           # Round 24: a PNG cut to its signature, or cut before IEND, a PNG
+                           # whose image data does not inflate, a JPEG with no end.
+                           ("header-only.png", b"\x89PNG\r\n\x1a\n"),
+                           ("cut.png", tiny_png()[:-12]),
+                           ("bad-crc.png", tiny_png()[:-1] + bytes([tiny_png()[-1] ^ 1])),
+                           ("bad-data.png", tiny_png(idat=b"not compressed")),
+                           ("cut.jpg", tiny_jpeg()[:-2]), ("cut.gif", b"GIF89a\x01\x00\x01\x00\x00\x00\x00"),
+                           ("cut.webp", b"RIFF\x40\x00\x00\x00WEBPVP8 "), ("cut.avif", avif_with_compatible_brand()[:30])):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
                 self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "not an image that opens"):
                     PUB["inline_pack"](self.page)
-        for name, data in (("good.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 16),
-                           ("good.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 16),
+        for name, data in (("good.png", tiny_png()), ("good.jpg", tiny_jpeg()),
+                           ("compatible.avif", avif_with_compatible_brand()),
                            ("good.svg", b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>')):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
@@ -494,13 +548,13 @@ class PublisherTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside"):
             PUB["inline_pack"](self.page)
         photo = self.root / "trainer photo.png"
-        photo.write_bytes(b"\x89PNG\r\n\x1a\nsample")  # a PNG begins so; see _opens
+        photo.write_bytes(tiny_png())  # a real image: see _opens
         self.page.write_text(f'<style>body{{background-image:url("{photo.as_uri()}")}}</style>',
                              encoding="utf-8")
         with self.assertRaises(ValueError):
             PUB["inline_pack"](self.page)
         packaged = PUB["inline_pack"](self.page, [photo])
-        self.assertIn("data:image/png;base64,iVBORw0KGgpzYW1wbGU=", packaged)
+        self.assertIn("data:image/png;base64," + base64.b64encode(tiny_png()).decode("ascii"), packaged)
         self.assertNotIn(photo.as_uri(), packaged)
 
     def test_cowork_does_not_choose_another_mount(self):
@@ -4605,6 +4659,20 @@ class ClientReportTest(unittest.TestCase):
                  "in the workshop it came from and a question at least five of them answered"),
                 (PLUGIN / "skills/warm-outreach/SKILL.md", "respondents, and a question at least five of them answered, or no quotes"),
                 (PLUGIN / "skills/workshop-proposal/SKILL.md", "five distinct respondents and a question at least five of them answered")):
+            with self.subTest(path=path.parent.name + "/" + path.name):
+                self.assertIn(needed, self.flat(path))
+
+    def test_a_matched_change_needs_one_pair_for_each_person(self):
+        # Five stable identifiers, but some answered twice at one time: the averages moved
+        # with who answered more, not with anyone changing (Codex, round 24 of #10).
+        self.assertIn("one answer before and one after", self.flat(self.SKILL))
+        self.assertIn("a person who answered more than once at either time is not matched", self.flat(self.SKILL))
+
+    def test_no_recommendation_without_a_result_to_rest_on(self):
+        # Every question under five people and no comment to share: there was nothing to
+        # name, and the skill still asked for a recommendation (Codex, round 24 of #10).
+        needed = "When no result in the report can carry a recommendation, there is none"
+        for path in (self.SKILL, self.COMMAND, PLUGIN / "steps/client-report/SKILL.md", self.SPINE):
             with self.subTest(path=path.parent.name + "/" + path.name):
                 self.assertIn(needed, self.flat(path))
 

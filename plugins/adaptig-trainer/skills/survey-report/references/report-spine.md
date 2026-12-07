@@ -13,7 +13,7 @@ skill reads this page. It holds no prices, no client names and no real results.
 | 4 | Scores | A table: the question as it was asked, the result with its scale, the number of answers. One row for each question, or for each workshop when there are several | The results |
 | 5 | What participants said | Two or three quotes, with no name | The written answers, as written |
 | 6 | What they will do next | Two or three points with a count: what people will try, what changed, what they ask for | The answers to the questions about what they will do, and before and after scores |
-| 7 | Recommendation | One recommendation for the client, and the result it rests on | These results; [next-programme.md](../../warm-outreach/references/next-programme.md) for a later programme |
+| 7 | Recommendation | One recommendation for the client, and the result it rests on. When no result in the report can carry a recommendation, there is none: delete the box | These results; [next-programme.md](../../warm-outreach/references/next-programme.md) for a later programme |
 | 8 | About these results | Which survey, when it ran, how many responses, how averages were made, a plain line when the group is small, and whether quotes were translated | The results and the trainer |
 | 9 | Footer | The trainer's name, role and contact, and the client and the workshop | The trainer's details |
 

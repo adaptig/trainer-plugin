@@ -120,7 +120,7 @@ profile or in any other file.
 - **A change needs two measurements.** "Confidence went from 2.6 to 3.9" needs a before
   and an after answer in the results. Give both numbers of answers. One score after the
   day shows no change. A change in people is claimed only from answers that can be matched to the same person before and after
-  (an identifier that stays the same, as for quotes), and only when at least five different people can be matched. Without that, the people who answered
+  (an identifier that stays the same, as for quotes), and only when at least five different people can be matched, each with one answer before and one after: a person who answered more than once at either time is not matched. Without that, the people who answered
   may not be the same, so give the two scores as two groups ("2.6 from 12 answers before,
   3.9 from 10 after"), each score only when it passes the five-people rule on its own, and do not say that the participants changed.
 - **No comparison with other clients**, no "industry average", no target and no
@@ -193,6 +193,8 @@ reports" says what that person answered. Say in the chat what was left out.
 One recommendation, for the client, that follows from these results: what to do in the
 next weeks so that people keep using what they learned. Name the result it rests on,
 never on a result the report left out. Do not promise an outcome. Give no price.
+When no result in the report can carry a recommendation, there is none: delete the
+recommendation box, and say in the chat that the results were too few to rest one on.
 
 A later programme may be named in one plain sentence when the results point to it, as
 [next-programme.md](../warm-outreach/references/next-programme.md) says: Shift is a

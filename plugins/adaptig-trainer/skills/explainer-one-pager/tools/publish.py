@@ -89,6 +89,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from collections.abc import Iterator, Sequence
 from html.parser import HTMLParser
 from pathlib import Path
@@ -844,6 +845,12 @@ def topic_problems(topic: str, names: Sequence[str]) -> list[str]:
     if "_" in topic:
         found += plain_text_problems(topic.replace("_", " "), [name.replace("_", " ") for name in names],
                                      "--topic")
+    # slug() also drops punctuation, so "T.B.D." reaches the client as "TBD": check the
+    # words as the file name shows them, with the names put in the same form.
+    shown = slug(topic).replace("-", " ")
+    if shown != topic and shown != topic.replace("_", " "):
+        found += [problem for problem in plain_text_problems(
+            shown, [slug(name).replace("-", " ") for name in names], "--topic") if problem not in found]
     return found
 
 
@@ -1404,26 +1411,132 @@ def _asset(ref: str, base: Path, draft: Path, allowed: set[str],
     return resolved
 
 
-# How each image type begins. A file that does not begin so (empty, cut short, or another
-# kind of file under the name) prints as a broken image, or as nothing.
-_IMAGE_STARTS = {
-    ".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
-    ".gif": (b"GIF87a", b"GIF89a"), ".ico": (b"\x00\x00\x01\x00",),
-}
+# Whether an image file holds the whole image its name says. Only the standard library is
+# at hand, so each check walks the file's own structure: a file that is empty, cut short,
+# damaged, or another kind of file under the name prints as a broken image, or as nothing.
+
+def _png_opens(data: bytes) -> bool:
+    """Every chunk whole with its CRC, IHDR first, IEND last, and the image data inflates."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return False
+    at, kinds, packed = 8, [], b""
+    while at + 12 <= len(data):
+        size = int.from_bytes(data[at:at + 4], "big")
+        kind, body = data[at + 4:at + 8], data[at + 8:at + 8 + size]
+        if len(body) != size or at + 12 + size > len(data):
+            return False
+        if zlib.crc32(kind + body) != int.from_bytes(data[at + 8 + size:at + 12 + size], "big"):
+            return False
+        kinds.append(kind)
+        if kind == b"IDAT":
+            packed += body
+        at += 12 + size
+        if kind == b"IEND":
+            break
+    if not kinds or kinds[0] != b"IHDR" or kinds[-1] != b"IEND" or b"IDAT" not in kinds:
+        return False
+    width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    try:
+        inflate = zlib.decompressobj()
+        raw = inflate.decompress(packed)
+        return bool(width and height and raw and inflate.eof)
+    except zlib.error:
+        return False
+
+
+def _jpeg_opens(data: bytes) -> bool:
+    """Start, a frame with a width, a scan, and the end-of-image mark after it."""
+    if not data.startswith(b"\xff\xd8"):
+        return False
+    at, frame = 2, False
+    while at + 4 <= len(data):
+        if data[at] != 0xFF:
+            return False
+        marker = data[at + 1]
+        if marker == 0xFF:
+            at += 1
+            continue
+        size = int.from_bytes(data[at + 2:at + 4], "big")
+        if size < 2 or at + 2 + size > len(data):
+            return False
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            frame = size >= 8 and int.from_bytes(data[at + 7:at + 9], "big") > 0
+        if marker == 0xDA:
+            return frame and b"\xff\xd9" in data[at + 2 + size:]
+        at += 2 + size
+    return False
+
+
+def _gif_opens(data: bytes) -> bool:
+    """The header, a screen with a size, an image in it, and the trailer at the end."""
+    return (data[:6] in (b"GIF87a", b"GIF89a") and len(data) > 13
+            and int.from_bytes(data[6:8], "little") > 0 and int.from_bytes(data[8:10], "little") > 0
+            and b"," in data[13:] and data.rstrip(b"\x00").endswith(b";"))
+
+
+def _webp_opens(data: bytes) -> bool:
+    """RIFF as long as it says, and its first chunk an image chunk that fits."""
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP" or len(data) < 20:
+        return False
+    riff = int.from_bytes(data[4:8], "little")
+    chunk = int.from_bytes(data[16:20], "little")
+    return (8 + riff <= len(data) and data[12:16] in (b"VP8 ", b"VP8L", b"VP8X")
+            and chunk > 0 and 20 + chunk <= 8 + riff)
+
+
+def _avif_opens(data: bytes) -> bool:
+    """An ftyp that lists avif or avis among its brands, then boxes that fit, meta among them."""
+    boxes, at = [], 0
+    while at + 8 <= len(data):
+        size = int.from_bytes(data[at:at + 4], "big")
+        kind = data[at + 4:at + 8]
+        if size == 1:
+            if at + 16 > len(data):
+                return False
+            size = int.from_bytes(data[at + 8:at + 16], "big")
+        elif size == 0:
+            size = len(data) - at
+        if size < 8 or at + size > len(data):
+            return False
+        boxes.append((kind, data[at + 8:at + size]))
+        at += size
+    if at != len(data) or not boxes or boxes[0][0] != b"ftyp" or len(boxes[0][1]) < 8:
+        return False
+    body = boxes[0][1]
+    brands = {body[:4]} | {body[i:i + 4] for i in range(8, len(body) - 3, 4)}
+    kinds = {kind for kind, _ in boxes[1:]}
+    return bool(brands & {b"avif", b"avis"}) and bool(kinds & {b"meta", b"moov"})
+
+
+def _ico_opens(data: bytes) -> bool:
+    """The icon header, and each image the directory names inside the file."""
+    if data[:4] != b"\x00\x00\x01\x00" or len(data) < 6:
+        return False
+    count = int.from_bytes(data[4:6], "little")
+    if not count or 6 + 16 * count > len(data):
+        return False
+    for i in range(count):
+        entry = data[6 + 16 * i:22 + 16 * i]
+        size, offset = int.from_bytes(entry[8:12], "little"), int.from_bytes(entry[12:16], "little")
+        if not size or offset + size > len(data):
+            return False
+    return True
+
+
+def _svg_opens(data: bytes) -> bool:
+    """An <svg> element, opened near the start and closed."""
+    lower = data.lower()
+    return b"<svg" in lower[:4096] and (b"</svg" in lower or re.search(rb"<svg\b[^>]*/>", lower) is not None)
+
+
+_IMAGE_CHECKS = {".png": _png_opens, ".jpg": _jpeg_opens, ".jpeg": _jpeg_opens, ".gif": _gif_opens,
+                 ".webp": _webp_opens, ".avif": _avif_opens, ".ico": _ico_opens, ".svg": _svg_opens}
 
 
 def _opens(path: Path, data: bytes) -> bool:
-    """Whether an image file is the kind of image its name says, as far as its first bytes show."""
-    kind = path.suffix.lower()
-    if kind in _IMAGE_STARTS:
-        return data.startswith(_IMAGE_STARTS[kind])
-    if kind == ".webp":
-        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
-    if kind == ".avif":
-        return data[4:8] == b"ftyp" and data[8:12] in (b"avif", b"avis")
-    if kind == ".svg":
-        return b"<svg" in data[:4096].lower()
-    return bool(data)
+    """Whether an image file holds the whole image its name says, as far as its structure shows."""
+    check = _IMAGE_CHECKS.get(path.suffix.lower())
+    return check(data) if check else bool(data)
 
 
 def _data_uri(path: Path) -> str:
