@@ -245,11 +245,15 @@ def build(files):
 
 
 def read(package):
-    """Return {path: bytes} from an existing package, or None if there is none."""
+    """Return {path: bytes} from an existing package, or None if there is none or it
+    does not open (a damaged ZIP is rewritten like an out-of-date one)."""
     if not package.is_file():
         return None
-    with zipfile.ZipFile(package) as archive:
-        return {info.filename: archive.read(info) for info in archive.infolist()}
+    try:
+        with zipfile.ZipFile(package) as archive:
+            return {info.filename: archive.read(info) for info in archive.infolist()}
+    except (zipfile.BadZipFile, EOFError, OSError):
+        return None
 
 
 def skill_packages(files):
@@ -267,7 +271,7 @@ def main():
     check = "--check" in sys.argv[1:]
     files = entries()
     wanted = {PACKAGE: files, **skill_packages(files)}
-    stale = [path for path in sorted(SKILLS_OUT.glob("*")) if path not in wanted]
+    stale = [path for path in sorted(SKILLS_OUT.glob("*.zip")) if path not in wanted]
     changed = [path for path, contents in wanted.items() if read(path) != contents]
     if not changed and not stale:
         return 0

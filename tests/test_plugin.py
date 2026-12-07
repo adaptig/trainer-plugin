@@ -1,6 +1,7 @@
 import ast
 import base64
 import concurrent.futures
+import contextlib
 import errno
 import http.server
 import io
@@ -3464,7 +3465,7 @@ class CopilotPackagingTest(unittest.TestCase):
         # same files as in the plugin package.
         folder = self.ROOT / "microsoft-365/skills"
         names = [entry["folder"].rsplit("/", 1)[1] for entry in self.manifest["agentSkills"]]
-        self.assertEqual(sorted(path.name for path in folder.glob("*")), sorted(f"{name}.zip" for name in names))
+        self.assertEqual(sorted(path.name for path in folder.glob("*.zip")), sorted(f"{name}.zip" for name in names))
         for name in names:
             with self.subTest(skill=name):
                 with zipfile.ZipFile(folder / f"{name}.zip") as archive:
@@ -3479,6 +3480,28 @@ class CopilotPackagingTest(unittest.TestCase):
         self.assertIn("**Upload skill**", readme)
         self.assertIn("one skill at a time", readme)
         self.assertIn("https://github.com/adaptig/trainer-plugin/tree/main/microsoft-365/skills", readme)
+        # The steps use each other's skills, and an upload never replaces a skill.
+        self.assertIn("upload all of them", readme)
+        self.assertIn("remove the Adaptig skills, then upload the new ZIPs", readme)
+        self.assertIn("Microsoft documents this upload only in Cowork", readme)
+
+    def test_rebuild_repairs_a_damaged_skill_zip_and_keeps_other_files(self):
+        build = runpy.run_path(str(self.ROOT / "tools/build_m365.py"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "skills"
+            out.mkdir()
+            (out / "notes.txt").write_text("mine", encoding="utf-8")
+            (out / "proposal.zip").write_bytes(b"PK\x03\x04 cut short")
+            (out / "gone.zip").write_bytes(b"")
+            # run_path hands back a copy; main() reads the module's own globals.
+            build["main"].__globals__.update(ROOT=root, SKILLS_OUT=out, PACKAGE=root / "adaptig-trainer.zip")
+            with patch.object(sys, "argv", ["build_m365.py"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(build["main"](), 0)
+            self.assertEqual((out / "notes.txt").read_text(encoding="utf-8"), "mine")
+            self.assertFalse((out / "gone.zip").exists())
+            with zipfile.ZipFile(out / "proposal.zip") as archive:
+                self.assertIn("SKILL.md", archive.namelist())
 
     def test_github_copilot_reads_the_claude_layout(self):
         # Copilot CLI looks for plugin.json in .plugin/, the root and .github/plugin/

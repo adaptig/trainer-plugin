@@ -63,14 +63,16 @@ again and upload it the same way.
 time, so it refuses the plugin ZIP (*"must contain exactly one 'SKILL.md' file"*). Each
 skill is also there on its own, ready to upload with no editing:
 
-1. Open [microsoft-365/skills](https://github.com/adaptig/trainer-plugin/tree/main/microsoft-365/skills)
-   and download `start.zip` plus the steps you use, for example `price-workshop.zip` and
-   `proposal.zip`. Each step names the skills it needs; download those too.
-2. In Copilot, choose **Add > Upload skill** and pick one ZIP at a time.
+1. Download every ZIP in [microsoft-365/skills](https://github.com/adaptig/trainer-plugin/tree/main/microsoft-365/skills)
+   (20 files). The steps use each other's skills, so upload all of them.
+2. In Copilot, open **Plugins**, choose **Add > Upload skill** and pick one ZIP at a
+   time. Microsoft documents this upload only in Cowork (**Plugins > Add > Upload**); if
+   your Copilot has no **Upload skill** box, ask your company's Microsoft 365 admin.
 3. Say “Show me the ten steps”.
 
-Remove any skill you added by hand first, so you don't have two of it. For a new
-version, upload the ZIPs again.
+An upload never replaces a skill: it adds a second copy. Remove any Adaptig skill you
+added by hand first. For a new version, remove the Adaptig skills, then upload the new
+ZIPs.
 
 **GitHub Copilot.** In a terminal with GitHub's Copilot command-line tool, run these
 two lines:
