@@ -1537,7 +1537,11 @@ def _avif_opens(data: bytes) -> bool:
     body = boxes[0][1]
     brands = {body[:4]} | {body[i:i + 4] for i in range(8, len(body) - 3, 4)}
     kinds = {kind for kind, _ in boxes[1:]}
-    return bool(brands & {b"avif", b"avis"}) and bool(kinds & {b"meta", b"moov"})
+    # The pixels sit in an mdat box, or in an idat inside meta: without either, a file cut
+    # before them still has its brand and its description of the image.
+    pixels = any(kind == b"mdat" and body for kind, body in boxes) or any(
+        kind == b"meta" and b"idat" in body for kind, body in boxes)
+    return bool(brands & {b"avif", b"avis"}) and bool(kinds & {b"meta", b"moov"}) and pixels
 
 
 def _ico_opens(data: bytes) -> bool:

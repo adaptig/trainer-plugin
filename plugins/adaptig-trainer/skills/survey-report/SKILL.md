@@ -118,7 +118,7 @@ profile or in any other file.
   "9 of 10" for one workshop and "9 of 11" for all of them tells the client what the
   other one answered.
 - **A change needs two measurements.** "Confidence went from 2.6 to 3.9" needs a before
-  and an after answer in the results. Give both numbers of answers. One score after the
+  and an after answer in the results, to the same question on the same scale, scored the same way (the same lowest and highest answer, and high meaning the same thing). With a different scale or a turned scale, there is no change to claim: give the two scores apart, each with its own scale and its number of answers ("4 of 5 from 12 answers before, 5 of 10 from 10 after"). Give both numbers of answers. One score after the
   day shows no change. A change in people is claimed only from answers that can be matched to the same person before and after
   (an identifier that stays the same, as for quotes), and only when at least five different people can be matched, each with one answer before and one after: a person who answered more than once at either time is not matched. Without that, the people who answered
   may not be the same, so give the two scores as two groups ("2.6 from 12 answers before,

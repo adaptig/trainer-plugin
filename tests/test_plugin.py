@@ -537,7 +537,9 @@ class PublisherTest(unittest.TestCase):
                            ("palette-without-plte.png", tiny_png(header=(1, 1, 8, 3, 0, 0, 0))),
                            ("short-data.png", tiny_png(header=(2, 2, 8, 2, 0, 0, 0))),
                            ("cut.jpg", tiny_jpeg()[:-2]), ("cut.gif", b"GIF89a\x01\x00\x01\x00\x00\x00\x00"),
-                           ("cut.webp", b"RIFF\x40\x00\x00\x00WEBPVP8 "), ("cut.avif", avif_with_compatible_brand()[:30])):
+                           ("cut.webp", b"RIFF\x40\x00\x00\x00WEBPVP8 "), ("cut.avif", avif_with_compatible_brand()[:30]),
+                           # Round 27: the real AVIF with its pixel data (mdat) cut off.
+                           ("no-pixels.avif", avif_with_compatible_brand()[:avif_with_compatible_brand().index(b"mdat") - 4])):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
                 self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
@@ -3635,7 +3637,7 @@ class OwnCostsTest(unittest.TestCase):
         for path in (self.COMMAND, PLUGIN / "steps/price-workshop/SKILL.md"):
             command = " ".join(path.read_text(encoding="utf-8").split())
             with self.subTest(path=path.parent.name):
-                self.assertIn("travel and venue for an in-person session, materials in either format", command)
+                self.assertIn("travel and venue for an in-person session (online only when the trainer names one), materials in either format", command)
                 self.assertIn("their share when the delivery is split", command)
 
     def test_no_rate_is_suggested_and_no_figure_is_added(self):
@@ -3714,7 +3716,7 @@ class OwnCostsTest(unittest.TestCase):
 
     def test_the_command_asks_for_them_and_keeps_the_price_rules(self):
         command = " ".join(self.COMMAND.read_text(encoding="utf-8").split())
-        for needed in ("co-facilitators", "travel and venue for an in-person session, materials in either format",
+        for needed in ("co-facilitators", "travel and venue for an in-person session (online only when the trainer names one), materials in either format",
                        "hours of delivery (their share when the delivery is split) and preparation", "never suggest one",
                        "the fee is used as it stands", "The price is the trainer's own",
                        "never goes into anything a client reads"):
@@ -4690,6 +4692,12 @@ class ClientReportTest(unittest.TestCase):
         self.assertIn("from raw results with no report, the client report's rules decide", post)
         self.assertIn("a score only for a question at least five different people answered, counted as for quotes", post)
         self.assertIn("six answers can be three people", post)
+
+    def test_a_change_needs_the_same_scale_before_and_after(self):
+        # 4 of 5 before, 5 of 10 after, reported as a rise (Codex, round 27 of #10).
+        flat = self.flat(self.SKILL)
+        self.assertIn("the same question on the same scale, scored the same way", flat)
+        self.assertIn("each with its own scale", flat)
 
     def test_a_matched_change_needs_one_pair_for_each_person(self):
         # Five stable identifiers, but some answered twice at one time: the averages moved
