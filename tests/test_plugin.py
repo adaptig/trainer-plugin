@@ -27,7 +27,7 @@ PACK = runpy.run_path(str(PLUGIN / "skills/training-materials/tools/render_pack.
 COUNT = runpy.run_path(str(PLUGIN / "scripts/count-use.py"))["main"].__globals__
 
 
-def tiny_png(idat: bytes | None = None) -> bytes:
+def tiny_png(idat=None) -> bytes:
     """A real 1×1 PNG: signature, IHDR, one IDAT and IEND, each with its CRC.
 
     `idat` replaces the compressed image data, with a correct CRC: data that does not inflate.
@@ -43,19 +43,23 @@ def tiny_png(idat: bytes | None = None) -> bytes:
 
 
 def tiny_jpeg() -> bytes:
-    """A JPEG's skeleton: start, a frame of 1×1, a scan, the entropy-coded data and the end."""
-    sof = b"\xff\xc0\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00"
-    sos = b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00"
-    return b"\xff\xd8" + sof + sos + b"\x12\x34" + b"\xff\xd9"
+    """A real 16×16 JPEG (made with ffmpeg; Chrome decodes it)."""
+    return base64.b64decode(
+        "/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYzLjI0LjEwMAD/2wBDAAgQEBMQExYWFhYWFhoYGhsbGxoaGhob"
+        "GxsdHR0iIiIdHR0bGx0dICAiIiUmJSMjIiMmJigoKDAwLi44ODpFRVP/xABLAAEBAAAAAAAAAAAAAAAAAAAABwEB"
+        "AAAAAAAAAAAAAAAAAAAABRABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIABAAEAMBIgAC"
+        "EQADEQD/2gAMAwEAAhEDEQA/AJuAeFP/2Q==")
 
 
 def avif_with_compatible_brand() -> bytes:
-    """An AVIF whose primary brand is mif1 and which lists avif among its compatible brands."""
-    import struct
-    ftyp = b"ftyp" + b"mif1" + b"\x00\x00\x00\x00" + b"mif1avifmiaf"
-    meta = b"meta" + b"\x00\x00\x00\x00" + struct.pack(">I", 8) + b"pitm"
-    mdat = b"mdat" + b"\x00" * 8
-    return b"".join(struct.pack(">I", len(box) + 4) + box for box in (ftyp, meta, mdat))
+    """A real 16×16 AVIF (ffmpeg, SVT-AV1) whose primary brand is mif1, with avif only among
+    the compatible brands; Chrome decodes it at 16×16."""
+    return base64.b64decode(
+        "AAAAIGZ0eXBtaWYxAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAA"
+        "AAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEA"
+        "AAAjAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNw"
+        "ZQAAAAAAAAAQAAAAEAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lw"
+        "bWEAAAAAAAAAAQABBAECgwQAAAArbWRhdAoKAgAABUz/xq+QBDIVEACXgBBAggAAEABcExZVSRThyRqY")
 
 
 class PublisherTest(unittest.TestCase):
@@ -4657,10 +4661,18 @@ class ClientReportTest(unittest.TestCase):
                 (PLUGIN / "skills/linkedin-workshop-post/SKILL.md", "(and only from a question at least five of them answered)"),
                 (PLUGIN / "skills/warm-outreach/references/next-programme.md",
                  "in the workshop it came from and a question at least five of them answered"),
-                (PLUGIN / "skills/warm-outreach/SKILL.md", "respondents, and a question at least five of them answered, or no quotes"),
+                (PLUGIN / "skills/warm-outreach/SKILL.md", "five distinct respondents and a question at least five of them answered, unless those participants agreed to be quoted"),
                 (PLUGIN / "skills/workshop-proposal/SKILL.md", "five distinct respondents and a question at least five of them answered")):
             with self.subTest(path=path.parent.name + "/" + path.name):
                 self.assertIn(needed, self.flat(path))
+
+    def test_outreach_keeps_the_participants_own_yes_to_be_quoted(self):
+        # The report and next-programme let participants who agreed be quoted; outreach
+        # said "or no quotes" whatever they said (Codex, round 25 of #10).
+        outreach = self.flat(PLUGIN / "skills/warm-outreach/SKILL.md")
+        self.assertNotIn("or no quotes", outreach)
+        self.assertIn("unless those participants agreed to be quoted", outreach)
+        self.assertIn("The client's yes is needed as well for anyone outside it", outreach)
 
     def test_a_matched_change_needs_one_pair_for_each_person(self):
         # Five stable identifiers, but some answered twice at one time: the averages moved
