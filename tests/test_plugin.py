@@ -27,17 +27,19 @@ PACK = runpy.run_path(str(PLUGIN / "skills/training-materials/tools/render_pack.
 COUNT = runpy.run_path(str(PLUGIN / "scripts/count-use.py"))["main"].__globals__
 
 
-def tiny_png(idat=None) -> bytes:
+def tiny_png(idat=None, header=None) -> bytes:
     """A real 1×1 PNG: signature, IHDR, one IDAT and IEND, each with its CRC.
 
     `idat` replaces the compressed image data, with a correct CRC: data that does not inflate.
+    `header` replaces the IHDR fields (width, height, bit depth, colour type, compression,
+    filter, interlace), with a correct CRC.
     """
     import struct
     import zlib
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", *(header or (1, 1, 8, 2, 0, 0, 0))))
             + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00") if idat is None else idat)
             + chunk(b"IEND", b""))
 
@@ -527,6 +529,13 @@ class PublisherTest(unittest.TestCase):
                            ("cut.png", tiny_png()[:-12]),
                            ("bad-crc.png", tiny_png()[:-1] + bytes([tiny_png()[-1] ^ 1])),
                            ("bad-data.png", tiny_png(idat=b"not compressed")),
+                           # Round 26: headers Chromium refuses, and image data of the wrong size.
+                           ("bit-depth.png", tiny_png(header=(1, 1, 3, 2, 0, 0, 0))),
+                           ("colour-type.png", tiny_png(header=(1, 1, 8, 5, 0, 0, 0))),
+                           ("rgb-at-4-bits.png", tiny_png(header=(1, 1, 4, 2, 0, 0, 0))),
+                           ("interlace.png", tiny_png(header=(1, 1, 8, 2, 0, 0, 2))),
+                           ("palette-without-plte.png", tiny_png(header=(1, 1, 8, 3, 0, 0, 0))),
+                           ("short-data.png", tiny_png(header=(2, 2, 8, 2, 0, 0, 0))),
                            ("cut.jpg", tiny_jpeg()[:-2]), ("cut.gif", b"GIF89a\x01\x00\x01\x00\x00\x00\x00"),
                            ("cut.webp", b"RIFF\x40\x00\x00\x00WEBPVP8 "), ("cut.avif", avif_with_compatible_brand()[:30])):
             with self.subTest(image=name):
@@ -4673,6 +4682,14 @@ class ClientReportTest(unittest.TestCase):
         self.assertNotIn("or no quotes", outreach)
         self.assertIn("unless those participants agreed to be quoted", outreach)
         self.assertIn("The client's yes is needed as well for anyone outside it", outreach)
+
+    def test_a_public_score_from_raw_results_keeps_the_report_rules(self):
+        # No report, six anonymous submissions: they could be three people, and the post
+        # rule leaned on what a report would have left out (Codex, round 26 of #10).
+        post = self.flat(PLUGIN / "skills/linkedin-workshop-post/SKILL.md")
+        self.assertIn("from raw results with no report, the client report's rules decide", post)
+        self.assertIn("a score only for a question at least five different people answered, counted as for quotes", post)
+        self.assertIn("six answers can be three people", post)
 
     def test_a_matched_change_needs_one_pair_for_each_person(self):
         # Five stable identifiers, but some answered twice at one time: the averages moved

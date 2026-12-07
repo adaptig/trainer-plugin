@@ -1415,11 +1415,19 @@ def _asset(ref: str, base: Path, draft: Path, allowed: set[str],
 # at hand, so each check walks the file's own structure: a file that is empty, cut short,
 # damaged, or another kind of file under the name prints as a broken image, or as nothing.
 
+# The bit depths each PNG colour type allows, and its channels.
+_PNG_KINDS = {0: ((1, 2, 4, 8, 16), 1), 2: ((8, 16), 3), 3: ((1, 2, 4, 8), 1), 4: ((8, 16), 2), 6: ((8, 16), 4)}
+# Adam7: where each pass starts and its step, across and down.
+_ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+
+
 def _png_opens(data: bytes) -> bool:
-    """Every chunk whole with its CRC, IHDR first, IEND last, and the image data inflates."""
+    """Every chunk whole with its CRC; an IHDR a browser accepts first, IEND last, a palette
+    before the image data when the colour type needs one; and the image data inflates to at
+    least the size the header gives."""
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         return False
-    at, kinds, packed = 8, [], b""
+    at, kinds, packed = 8, [], []
     while at + 12 <= len(data):
         size = int.from_bytes(data[at:at + 4], "big")
         kind, body = data[at + 4:at + 8], data[at + 8:at + 8 + size]
@@ -1429,19 +1437,43 @@ def _png_opens(data: bytes) -> bool:
             return False
         kinds.append(kind)
         if kind == b"IDAT":
-            packed += body
+            packed.append(body)
         at += 12 + size
         if kind == b"IEND":
             break
     if not kinds or kinds[0] != b"IHDR" or kinds[-1] != b"IEND" or b"IDAT" not in kinds:
         return False
+    if int.from_bytes(data[8:12], "big") != 13:
+        return False
     width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    depth, colour, compression, filtering, interlace = data[24:29]
+    if (not width or not height or colour not in _PNG_KINDS or depth not in _PNG_KINDS[colour][0]
+            or compression or filtering or interlace not in (0, 1)):
+        return False
+    if colour == 3 and (b"PLTE" not in kinds or kinds.index(b"PLTE") > kinds.index(b"IDAT")):
+        return False
+    channels = _PNG_KINDS[colour][1]
+
+    def row_bytes(pixels: int) -> int:
+        return 1 + (pixels * channels * depth + 7) // 8
+    if interlace:
+        needed = 0
+        for x0, y0, dx, dy in _ADAM7:
+            across = (width - x0 + dx - 1) // dx if width > x0 else 0
+            down = (height - y0 + dy - 1) // dy if height > y0 else 0
+            needed += down * row_bytes(across) if across and down else 0
+    else:
+        needed = height * row_bytes(width)
+    # Inflate in pieces and count, so a large photo is never held whole a second time.
+    inflate, got, pending = zlib.decompressobj(), 0, b"".join(packed)
     try:
-        inflate = zlib.decompressobj()
-        raw = inflate.decompress(packed)
-        return bool(width and height and raw and inflate.eof)
+        while pending:
+            got += len(inflate.decompress(pending, 1 << 20))
+            pending = inflate.unconsumed_tail
+        got += len(inflate.flush())
     except zlib.error:
         return False
+    return inflate.eof and got >= needed
 
 
 def _jpeg_opens(data: bytes) -> bool:
