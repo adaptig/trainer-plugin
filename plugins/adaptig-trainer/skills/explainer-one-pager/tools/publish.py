@@ -601,8 +601,11 @@ class Page(HTMLParser):
 
     @classmethod
     def read(cls, html: Path) -> Page:
-        """Parse a file. One that cannot be read, or is not UTF-8, is an error, never a clean page."""
-        return cls(html.read_text(encoding="utf-8"))
+        """Parse a file. One that cannot be read, or is not UTF-8, is an error, never a clean page.
+
+        A byte-order mark (Windows PowerShell 5.1 writes one with -Encoding UTF8) is not text.
+        """
+        return cls(html.read_text(encoding="utf-8-sig"))
 
     def handle_starttag(self, tag, attrs):
         if len(self._open) > MAX_DEPTH:
@@ -1427,7 +1430,7 @@ class _Pack:
             target = _asset(match.group(1), base, self.draft, {".css"}, {})
             if target is None:
                 raise ValueError("stylesheet imports must refer to a local CSS file")
-            return self.css(target.read_text(encoding="utf-8"), target.parent, depth + 1)
+            return self.css(target.read_text(encoding="utf-8-sig"), target.parent, depth + 1)
         # The CSS import's URL names a stylesheet, not a font or an image.
         parts = []
         cursor = 0
@@ -1439,7 +1442,7 @@ class _Pack:
     def sheet(self, href: str) -> str | None:
         """The style sheet a link names, with what it refers to embedded; None when it is not local."""
         target = _asset(href, self.draft, self.draft, {".css"}, {})
-        return None if target is None else self.css(target.read_text(encoding="utf-8"), target.parent)
+        return None if target is None else self.css(target.read_text(encoding="utf-8-sig"), target.parent)
 
     def image(self, ref: str) -> str | None:
         target = _asset(ref, self.draft, self.draft, _IMAGE_TYPES, self.photos)
@@ -1486,7 +1489,7 @@ def inline_pack(html: Path, approved_photos: Sequence[Path] = ()) -> str:
     parsed tree instead: see render_copy.
     """
     pack = _Pack(html, approved_photos)
-    text = html.read_text(encoding="utf-8")
+    text = html.read_text(encoding="utf-8-sig")
 
     def stylesheet(match: re.Match[str]) -> str:
         href = _HREF_VALUE.search(match.group(0))
@@ -1497,7 +1500,7 @@ def inline_pack(html: Path, approved_photos: Sequence[Path] = ()) -> str:
         target = _asset(match.group(1), pack.draft, pack.draft, {".js"}, {})
         if target is None:
             return match.group(0)
-        code = target.read_text(encoding="utf-8")
+        code = target.read_text(encoding="utf-8-sig")
         return "<script>\n" + re.sub(r"</script", lambda m: "<\\/" + m.group(0)[2:],
                                      code, flags=re.IGNORECASE) + "\n</script>"
 

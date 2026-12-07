@@ -140,8 +140,7 @@ at step 3 while the price is open, and at step 4 once they have settled a price 
 is no proposal yet. A trainer with a
 proposal who will present it in a meeting, or who asks for slides or a pitch deck for
 a client, is at step 5. A client who has agreed and has no signed agreement yet gets
-`contract.md` first; one who agreed to an unpriced scope draft is at step 3 first, then
-step 4 for the priced proposal. A client who has agreed and still needs an agenda is at step 6;
+`contract.md` first; one who agreed to an unpriced scope draft is at step 3 while the fee is open, and at step 4 for the priced proposal once it is set. A client who has agreed and still needs an agenda is at step 6;
 a trainer with an agenda who needs to prepare is at step 7. A trainer with survey
 results who still needs the client report, or who asks for one, is at step 8. Once
 the client report is written, or when there are no survey results, a completed

@@ -3727,7 +3727,9 @@ class ClientDeckTest(unittest.TestCase):
                 self.assertIn(needed, step)
         for path in (PLUGIN / "commands/start.md", PLUGIN / "steps/start/SKILL.md"):
             with self.subTest(path=path.parent.name):
-                self.assertIn("agreed to an unpriced scope draft is at step 3 first", self.flat(path))
+                # Once the fee is set, the priced proposal is next (Codex, round 20 of #10).
+                self.assertIn("agreed to an unpriced scope draft is at step 3 while the fee is open, "
+                              "and at step 4 for the priced proposal once it is set", self.flat(path))
 
     def test_a_deck_from_the_call_notes_keeps_what_was_agreed(self):
         # An agreed two-hour Spark stays two hours on the slides; the standard format is
@@ -3769,6 +3771,17 @@ class ClientDeckTest(unittest.TestCase):
         self.assertEqual(command.count("/adaptig-trainer:contract"), 1)
         step = self.flat(PLUGIN / "steps/client-deck/SKILL.md")
         self.assertIn("For a deck made from the prospect brief alone, before a first meeting", step)
+
+    def test_a_deck_saved_with_a_byte_order_mark_is_the_same_deck(self):
+        # Windows PowerShell 5.1 writes UTF-8 with a byte-order mark (Codex, round 20 of #10).
+        def printed(found, html, pdf, deadline, **options):
+            pdf.write_bytes(self.pdf(6, "(Checked text)"))
+            return found[0]
+        page = self.deck(6)
+        page.write_text("\ufeff" + page.read_text(encoding="utf-8"), encoding="utf-8")
+        code, report = self.run_main(page, printed, "--deck")
+        self.assertNotIn("not one <html>", report)
+        self.assertNotIn("differs from the shipped template", report)
 
     def test_an_emptied_slide_is_refused_before_any_browser(self):
         # A slide whose content was cleared still prints as a page: the footer and the
@@ -4549,6 +4562,32 @@ class ClientReportTest(unittest.TestCase):
                        "never on a result the report left out"):
             with self.subTest(needed=needed):
                 self.assertIn(needed, section)
+
+    def test_a_file_saved_with_a_byte_order_mark_is_the_same_page(self):
+        # Windows PowerShell 5.1 writes UTF-8 with a byte-order mark; the template was
+        # refused for it (Codex, round 20 of #10).
+        page = self.root / "bom.html"
+        page.write_text("\ufeff" + self.filled().read_text(encoding="utf-8"), encoding="utf-8")
+        code, report = self.run_main(page, self.one_page, "--report")
+        self.assertEqual(code, 0, report)
+
+    def test_a_change_is_claimed_only_from_the_same_people(self):
+        # Different people before and after can make the whole difference (Codex, round 20
+        # of #10).
+        skill = self.flat(self.SKILL)
+        for needed in ("answers that can be matched to the same person before and after",
+                       "give the two scores as two groups"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, skill)
+
+    def test_a_proposal_keeps_the_count_rules_without_a_report(self):
+        # A proposal drafted straight from a survey export must not show "0 of 1 found it
+        # useful" (Codex, round 20 of #10).
+        proposal = self.flat(PLUGIN / "skills/workshop-proposal/SKILL.md")
+        for needed in ("even when there is no report",
+                       "a score or a count only for a question at least five different people answered"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, proposal)
 
     def test_a_report_keeps_the_templates_one_page_wrapper(self):
         # The brand styles hang on <div class="page">. A report without it, with two, or
