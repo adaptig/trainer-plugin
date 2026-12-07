@@ -3457,6 +3457,29 @@ class CopilotPackagingTest(unittest.TestCase):
                         self.assertTrue(value.startswith('"') and value.endswith('"'),
                                         f"metadata {key} must be a quoted string")
 
+    def test_each_skill_has_its_own_zip_for_the_upload_skill_box(self):
+        # Copilot's "Upload skill" box takes one skill at a time and refused the plugin ZIP:
+        # "The uploaded package must contain exactly one 'SKILL.md' file, but found 20."
+        # Each skill and step is also shipped on its own, SKILL.md at the root, with the
+        # same files as in the plugin package.
+        folder = self.ROOT / "microsoft-365/skills"
+        names = [entry["folder"].rsplit("/", 1)[1] for entry in self.manifest["agentSkills"]]
+        self.assertEqual(sorted(path.name for path in folder.glob("*")), sorted(f"{name}.zip" for name in names))
+        for name in names:
+            with self.subTest(skill=name):
+                with zipfile.ZipFile(folder / f"{name}.zip") as archive:
+                    own = {info.filename: archive.read(info) for info in archive.infolist()}
+                self.assertEqual([path for path in own if path.rsplit("/", 1)[-1] == "SKILL.md"], ["SKILL.md"])
+                prefix = f"skills/{name}/"
+                self.assertEqual(own, {path[len(prefix):]: data for path, data in self.files.items()
+                                       if path.startswith(prefix)}, "run python3 tools/build_m365.py")
+
+    def test_readme_names_the_upload_skill_box(self):
+        readme = " ".join((self.ROOT / "README.md").read_text(encoding="utf-8").split())
+        self.assertIn("**Upload skill**", readme)
+        self.assertIn("one skill at a time", readme)
+        self.assertIn("https://github.com/adaptig/trainer-plugin/tree/main/microsoft-365/skills", readme)
+
     def test_github_copilot_reads_the_claude_layout(self):
         # Copilot CLI looks for plugin.json in .plugin/, the root and .github/plugin/
         # before .claude-plugin/; any of them would stop it reading commands/.

@@ -11,9 +11,14 @@ therefore folded into that skill for this package (see `FOLD`): the step's
 instructions are added to the end of the skill's page, and the other steps are told
 where it went. Nothing is folded in the plugin itself.
 
+Copilot's "Upload skill" box takes one skill at a time and refuses the plugin ZIP, so
+each skill and step is also written on its own to `microsoft-365/skills/<name>.zip`:
+the same files as in the package, with `SKILL.md` at the root.
+
 Edit the skills or commands, run `python3 tools/build_steps.py`, then
 `python3 tools/build_m365.py`. With `--check` it writes nothing and exits 1 when
-`microsoft-365/adaptig-trainer.zip` is out of date; the test suite checks the same.
+`microsoft-365/adaptig-trainer.zip` or a skill's ZIP is out of date; the test suite
+checks the same.
 """
 import io
 import json
@@ -27,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/adaptig-trainer"
 OUT = ROOT / "microsoft-365"
 PACKAGE = OUT / "adaptig-trainer.zip"
+SKILLS_OUT = OUT / "skills"
 
 # Microsoft's limits for a Cowork plugin (learn.microsoft.com/copilot/cowork/
 # cowork-plugin-development, December 2026).
@@ -246,16 +252,36 @@ def read(package):
         return {info.filename: archive.read(info) for info in archive.infolist()}
 
 
+def skill_packages(files):
+    """Return {ZIP path: {path in the ZIP: bytes}}: each skill's folder from the package
+    on its own, with SKILL.md at the root, for the "Upload skill" box."""
+    packages = {}
+    for path, data in files.items():
+        if path.startswith("skills/"):
+            name, inner = path[len("skills/"):].split("/", 1)
+            packages.setdefault(SKILLS_OUT / f"{name}.zip", {})[inner] = data
+    return packages
+
+
 def main():
     check = "--check" in sys.argv[1:]
     files = entries()
-    if read(PACKAGE) == files:
+    wanted = {PACKAGE: files, **skill_packages(files)}
+    stale = [path for path in sorted(SKILLS_OUT.glob("*")) if path not in wanted]
+    changed = [path for path, contents in wanted.items() if read(path) != contents]
+    if not changed and not stale:
         return 0
     if check:
-        print(f"out of date: {PACKAGE.relative_to(ROOT)}; run python3 tools/build_m365.py")
+        for path in changed + stale:
+            print(f"out of date: {path.relative_to(ROOT)}; run python3 tools/build_m365.py")
         return 1
-    PACKAGE.write_bytes(build(files))
-    print(f"wrote {PACKAGE.relative_to(ROOT)}")
+    SKILLS_OUT.mkdir(exist_ok=True)
+    for path in stale:
+        path.unlink()
+        print(f"removed {path.relative_to(ROOT)}")
+    for path in changed:
+        path.write_bytes(build(wanted[path]))
+        print(f"wrote {path.relative_to(ROOT)}")
     return 0
 
 
