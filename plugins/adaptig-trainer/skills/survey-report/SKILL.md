@@ -145,7 +145,7 @@ profile or in any other file.
   quote goes in, read it for anything that would let the client work out who wrote it:
   a role, a shift, a team of one, a location, a project, an event, or any other detail
   that only one or a few people share ("I was the only one on the night shift"). Leave
-  that quote out and summarise its theme in your own words, a theme too only from a workshop with at least five different people. Do not cut the detail out to
+  that quote out and summarise its theme in your own words, a theme too only from a workshop with at least five different people and a question at least five of them answered. Do not cut the detail out to
   save the quote.
 - **Their own words.** A quote is written as the participant wrote it. Shorten it only
   with "…". Correct nothing but an obvious typing error. A translated quote is marked as
@@ -163,7 +163,8 @@ profile or in any other file.
   the trainer confirms one answer per person. An anonymous export gives every
   submission its own response ID, so six submissions from three people look like six
   respondents. With neither, use no quote from that workshop. Ask the trainer once whether each person could answer only once.
-  When it cannot be verified, or it is under five, there is no quote and no theme from that workshop either:
+  When it cannot be verified, or it is under five, there is no quote and no theme from that workshop either, and
+  none from a question that fewer than five different people answered:
   a theme in your own words still tells the client what the one or two people there wrote.
   Say in the chat that its comments were left out and why.
   The one exception: the trainer says

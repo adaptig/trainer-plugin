@@ -3201,7 +3201,8 @@ class CopilotPackagingTest(unittest.TestCase):
         self.assertEqual(len(set(fold.values())), len(fold), "one step for each skill")
         kept = sorted(path.parent.name for path in (PLUGIN / "steps").glob("*/SKILL.md")
                       if path.parent.name not in fold)
-        for step in kept:
+        # A folded step hands off too, e.g. the deck to the contract (Codex, round 21 of #10).
+        for step in kept + sorted(fold.values()):
             with self.subTest(kept=step):
                 packed = self.files[f"skills/{step}/SKILL.md"].decode("utf-8")
                 for folded, skill in fold.items():
@@ -4544,6 +4545,8 @@ class ClientReportTest(unittest.TestCase):
                      PLUGIN / "skills/warm-outreach/references/next-programme.md"):
             with self.subTest(path=path.parent.name + "/" + path.name):
                 self.assertIn("only from a workshop with at least five different people", self.flat(path))
+                # And from a question that five of them answered (Codex, round 21 of #10).
+                self.assertIn("and a question at least five of them answered", self.flat(path))
 
     def test_any_result_left_out_takes_its_total_with_it(self):
         # A result left out because it singles out a role is given back by the total as

@@ -195,6 +195,8 @@ def entries():
             step = carried[name]
             step_text = (PLUGIN / "steps" / step / "SKILL.md").read_text(encoding="utf-8")
             text = fold(text, step, step_text.replace("\r\n", "\n"), phrases[step])
+            # The folded step's own handoffs (the deck to the contract) need the map too.
+            text = text.rstrip("\n") + "\n" + folded_note()
         elif skill in steps and FOLD:
             text = text.rstrip("\n") + "\n" + folded_note()
         fields = frontmatter(text)

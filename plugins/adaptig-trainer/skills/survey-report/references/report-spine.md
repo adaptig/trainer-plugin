@@ -26,7 +26,7 @@ skill reads this page. It holds no prices, no client names and no real results.
   respondents answered, shown by an identifier in the results that stays the same each time one person answers (a participant ID, an email address or a login; never a response ID, a row number or a timestamp) or confirmed by the trainer as one answer per person, unless
   the trainer says those participants agreed to be quoted. A comment whose own words
   would let the client work out who wrote it is left out and its theme summarised, a theme
-  only from a workshop with at least five different people.
+  only from a workshop with at least five different people and a question at least five of them answered.
 - The page says nothing about a price, a fee or a contract.
 
 ## How much fits on the page
