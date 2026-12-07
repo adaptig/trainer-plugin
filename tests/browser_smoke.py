@@ -174,12 +174,18 @@ def run(draft, output):
     assert PUB["page_count"](max(output.glob("Two-zones-Deck*.pdf"), key=lambda p: p.stat().st_mtime_ns)) == 6
 
     # Something wider than the slide is refused. The browser would otherwise shrink the
-    # whole deck to fit and print the rest on white. Here it is one row of sixty cells:
-    # a line high, so the slide is not also too tall, and wider than the slide. The
-    # check's own width verdict is asserted, not the advice every refusal carries.
-    wide = "<tr>" + "<td>x</td>" * 60 + "</tr>"
+    # whole deck to fit and print the rest on white. Here it is one of the brand's own
+    # shapes, thousands of pixels wide, in a programme cell: the table keeps its three
+    # columns (a row with more cells than the header is refused before any browser opens),
+    # and the picture runs out of its cell and off the page. The check's own width verdict
+    # is asserted, not the advice every refusal carries.
+    wide = ('<tr><td>09:00</td><td><img src="../adaptig-brand/shapes/light-blue/quatrefoil.png" alt=""></td>'
+            "<td>Check the facts</td></tr>")
     refused("Wide deck", deck(draft / "Wide deck.html", "Check the facts", rows=wide), ("--deck",),
-            "something is wider than the slide, or the footer holds too much")
+            "Something is wider than the page, so every slide is shrunk to fit")
+    # Sixty cells under three headers never reach a browser.
+    refused("Many cells", deck(draft / "Many cells.html", "Check the facts", rows="<tr>" + "<td>x</td>" * 60 + "</tr>"),
+            ("--deck",), "a row with more cells than the table has columns")
 
     # The look is the template's. A deck with a style of its own is refused before any
     # browser runs, whatever the style does: here one that would clip the fifth slide's

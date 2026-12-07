@@ -572,6 +572,25 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD Logistics"]), [])
         self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD_Logistics"]), [])
         self.assertEqual(PUB["topic_problems"]("Example_client", names), [])
+    def test_an_inline_image_is_checked_as_a_file_is(self):
+        # A header-only WebP was refused as a file and saved as a data: address (Codex,
+        # round 31 of #10).
+        pack = PUB["_Pack"](self.page)
+        for name, uri in (("header-only webp", "data:image/webp;base64," + base64.b64encode(webp_header_only(b"VP8 ")).decode()),
+                          ("not base64", "data:image/png;base64,***"),
+                          ("a type it cannot check", "data:image/bmp;base64,Qk0="),
+                          ("not an image", "data:text/html;base64,PHA+aGk8L3A+")):
+            with self.subTest(uri=name):
+                with self.assertRaisesRegex(ValueError, "inline image"):
+                    pack.image(uri)
+        for name, data, kind in (("png", tiny_png(), "image/png"), ("webp", tiny_webp(), "image/webp"),
+                                 ("gif", tiny_gif(), "image/gif")):
+            with self.subTest(uri=name):
+                uri = f"data:{kind};base64," + base64.b64encode(data).decode()
+                self.assertEqual(pack.image(uri), uri)
+        svg = "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3C%2Fsvg%3E"
+        self.assertEqual(pack.image(svg), svg)
+
     def test_every_image_the_plugin_ships_opens(self):
         # The check must not refuse the brand pack's own logos and shapes.
         for path in sorted(PLUGIN.rglob("*")):
@@ -4780,6 +4799,36 @@ class ClientReportTest(unittest.TestCase):
         self.assertIn("from raw results with no report, the client report's rules decide", post)
         self.assertIn("a score only for a question at least five different people answered, counted as for quotes", post)
         self.assertIn("six answers can be three people", post)
+
+    def test_a_row_with_more_cells_than_columns_is_refused(self):
+        # A fourth cell under three headers was clipped in the PDF, which still had one
+        # page (Codex, round 31 of #10).
+        shipped = PUB["Page"].read(self.TEMPLATE)
+        cell = "<td>x</td>"
+        for name, rows, refused in (
+                ("four cells", "<tr>" + cell * 4 + "</tr>", True),
+                ("three cells", "<tr>" + cell * 3 + "</tr>", False),
+                ("two cells", "<tr>" + cell * 2 + "</tr>", False),
+                ("a span of two and one", '<tr><td colspan="2">x</td>' + cell + "</tr>", False),
+                ("a span of three and one", '<tr><td colspan="3">x</td>' + cell + "</tr>", True),
+                ("a row span carried", '<tr><td rowspan="2">x</td>' + cell * 2 + "</tr><tr>" + cell * 2 + "</tr>", False),
+                ("a row span carried and three more", '<tr><td rowspan="2">x</td>' + cell * 2 + "</tr><tr>" + cell * 3 + "</tr>", True)):
+            with self.subTest(rows=name):
+                found = PUB["template_problems"](PUB["Page"].read(self.filled(SCORE_ROWS=rows)), shipped)
+                self.assertEqual(any("more cells than the table has columns" in problem for problem in found), refused, found)
+
+    def test_the_style_block_is_compared_as_the_browser_reads_it(self):
+        # A non-breaking space before a rule's brace is not white space to CSS: the score
+        # cards stacked, and the check had read it as a space (Codex, round 31 of #10).
+        shipped = PUB["Page"].read(self.TEMPLATE)
+        text = self.report().read_text(encoding="utf-8")
+        head, rest = text.split("</style>", 1)
+        at = head.rindex(" {")
+        page = self.root / "nbsp.html"
+        page.write_text(head[:at] + "\u00a0{" + head[at + 2:] + "</style>" + rest, encoding="utf-8")
+        self.assertTrue(PUB["template_problems"](PUB["Page"].read(page), shipped))
+        page.write_text(head[:at] + "\n  {" + head[at + 2:] + "</style>" + rest, encoding="utf-8")
+        self.assertEqual(PUB["template_problems"](PUB["Page"].read(page), shipped), [])
 
     def test_a_theme_that_still_points_to_its_writer_is_left_out(self):
         # Five answered, one described an incident the client knows: retold in other

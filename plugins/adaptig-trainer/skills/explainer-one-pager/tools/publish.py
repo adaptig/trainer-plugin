@@ -1118,8 +1118,12 @@ def shipped_template(kind: str) -> Page:
 
 
 def _same(text: str) -> str:
-    """Text with every run of space as one space: a line end or an indent changes nothing."""
-    return " ".join(text.split())
+    """Text with every run of space as one space: a line end or an indent changes nothing.
+
+    Only what HTML and CSS read as white space counts (space, tab, line end, form feed);
+    a non-breaking space is a character to them, so it is kept and compared.
+    """
+    return " ".join(part for part in re.split(r"[ \t\n\r\f]+", text) if part)
 
 
 def _kind_of(node: Node) -> str:
@@ -1230,7 +1234,38 @@ def template_problems(page: Page, shipped: Page) -> list[str]:
         if node.tag == "tr" and (node.loose_text() or any(cell.tag not in ("td", "th")
                                                           for cell in node.elements())):
             found.append("text or markup loose in a table row: everything in a row is in a <td> cell")
+        if node.tag == "table":
+            found.extend(_column_problems(node))
     return list(dict.fromkeys(found))
+
+
+def _span(cell: Node, name: str) -> int:
+    value = cell.attrs.get(name, "1").strip()
+    return max(1, int(value)) if value.isdigit() else 1
+
+
+def _column_problems(table: Node) -> list[str]:
+    """A row with more cells than the header has columns: the browser clips what does not
+    fit, and the PDF still has its one page. Spans count: a cell with colspan="2" fills two
+    columns, and one with rowspan="2" fills its column in the row below as well."""
+    groups = [part for part in table.elements() if part.tag in ("thead", "tbody", "tfoot")]
+    rows = [row for part in (groups or [table]) for row in part.elements() if row.tag == "tr"]
+    rows += [row for row in table.elements() if row.tag == "tr" and groups]
+    if not rows:
+        return []
+    carried: list[list[int]] = []  # [rows still to fill, columns] for each cell spanning down
+
+    def width(row: Node) -> int:
+        nonlocal carried
+        cells = [cell for cell in row.elements() if cell.tag in ("td", "th")]
+        filled = sum(_span(cell, "colspan") for cell in cells) + sum(columns for _, columns in carried)
+        carried = [[left - 1, columns] for left, columns in carried if left > 1]
+        carried += [[_span(cell, "rowspan") - 1, _span(cell, "colspan")] for cell in cells if _span(cell, "rowspan") > 1]
+        return filled
+    columns = width(rows[0])
+    if any(width(row) > columns for row in rows[1:]):
+        return [f"a row with more cells than the table has columns ({columns}): the browser cuts off what does not fit"]
+    return []
 
 
 _PDF_INFO = re.compile(rb"/Info\s+(\d+)\s+(\d+)\s+R")
@@ -1771,8 +1806,32 @@ class _Pack:
         return None if target is None else self.css(target.read_text(encoding="utf-8-sig"), target.parent)
 
     def image(self, ref: str) -> str | None:
+        if ref.strip().lower().startswith("data:"):
+            return _inline_image(ref)
         target = _asset(ref, self.draft, self.draft, _IMAGE_TYPES, self.photos)
         return _data_uri(target) if target else None
+
+
+def _inline_image(ref: str) -> str:
+    """A data: image, checked as its file would be: a type the publisher checks, and bytes
+    that hold the whole image. Anything else is refused."""
+    head, comma, payload = ref.strip()[5:].partition(",")
+    kind = head.split(";")[0].strip().lower()
+    suffix = next((ending for ending, mime in _MIME.items() if mime == kind and ending in _IMAGE_TYPES), None)
+    if not comma or suffix is None:
+        raise ValueError(f"an inline image of a type the publisher does not check ({kind or 'no type'}): "
+                         f"use a PNG, JPEG, GIF, WebP, AVIF or SVG file instead")
+    try:
+        if any(part.strip().lower() == "base64" for part in head.split(";")[1:]):
+            data = base64.b64decode(re.sub(r"[ \t\n\r\f]", "", unquote(payload)), validate=True)
+        else:
+            data = urllib.parse.unquote_to_bytes(payload)
+    except ValueError:
+        raise ValueError("an inline image whose data cannot be read: replace it with the image file") from None
+    if not _opens(Path("inline" + suffix), data):
+        raise ValueError("an inline image that is not an image that opens (it is empty, cut short or "
+                         "damaged): replace it with the image file or take it out")
+    return ref
 
 
 # Attributes a browser reads as an address. An address is a local file when its scheme
