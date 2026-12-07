@@ -591,6 +591,15 @@ class PublisherTest(unittest.TestCase):
         svg = "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3C%2Fsvg%3E"
         self.assertEqual(pack.image(svg), svg)
 
+    def test_an_illustrator_svg_opens_where_expat_limits_entities(self):
+        # Illustrator writes its namespaces as entities; an expat that caps their expansion
+        # reads them, an older one refuses them (round 32 of #10).
+        import pyexpat
+        svg = (b'<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+               b'"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [<!ENTITY ns_svg "http://www.w3.org/2000/svg">]>'
+               b'<svg xmlns="&ns_svg;" width="10" height="10"><rect width="10" height="10"/></svg>')
+        self.assertEqual(PUB["_opens"](Path("logo.svg"), svg), pyexpat.version_info >= (2, 4, 1))
+
     def test_every_image_the_plugin_ships_opens(self):
         # The check must not refuse the brand pack's own logos and shapes.
         for path in sorted(PLUGIN.rglob("*")):
@@ -636,7 +645,15 @@ class PublisherTest(unittest.TestCase):
                            ("no-frame-tag.webp", tiny_webp()[:23] + b"\x00\x00\x00" + tiny_webp()[26:]),
                            # Round 30: a frame header with no encoded pixels after it.
                            ("header-only.webp", webp_header_only(b"VP8 ")),
-                           ("header-only-lossless.webp", webp_header_only(b"VP8L"))):
+                           ("header-only-lossless.webp", webp_header_only(b"VP8L")),
+                           # Round 32: SVGs a browser cannot read as XML, or not as SVG.
+                           ("ampersand.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><text>R&D</text></svg>'),
+                           ("unclosed.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><g></svg>'),
+                           ("no-namespace.svg", b"<svg><rect width='1' height='1'/></svg>"),
+                           ("html-root.svg", b'<html><svg xmlns="http://www.w3.org/2000/svg"></svg></html>'),
+                           ("bomb.svg", b'<!DOCTYPE svg [<!ENTITY a "aaaaaaaaaa">' + b"".join(
+                               b'<!ENTITY %s "%s">' % (bytes([c]), (b"&%s;" % bytes([c - 1])) * 10)
+                               for c in range(ord("b"), ord("i"))) + b']><svg xmlns="http://www.w3.org/2000/svg">&h;</svg>')):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
                 self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
@@ -645,7 +662,10 @@ class PublisherTest(unittest.TestCase):
         for name, data in (("good.png", tiny_png()), ("good.jpg", tiny_jpeg()), ("good.gif", tiny_gif()),
                            ("good.webp", tiny_webp()),
                            ("compatible.avif", avif_with_compatible_brand()),
-                           ("good.svg", b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>')):
+                           ("good.svg", b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+                           ("escaped.svg", b'\xef\xbb\xbf<svg xmlns="http://www.w3.org/2000/svg"><text>R&amp;D &#233;</text></svg>'),
+                           ("doctype.svg", b'<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+                                           b'"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg xmlns="http://www.w3.org/2000/svg"/>')):
             with self.subTest(image=name):
                 (self.page.parent / name).write_bytes(data)
                 self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
@@ -4799,6 +4819,35 @@ class ClientReportTest(unittest.TestCase):
         self.assertIn("from raw results with no report, the client report's rules decide", post)
         self.assertIn("a score only for a question at least five different people answered, counted as for quotes", post)
         self.assertIn("six answers can be three people", post)
+
+    def test_spans_stay_in_their_row_group(self):
+        # rowspan="0" runs to the end of its row group, and a header's span never reaches
+        # the body (Codex, round 32 of #10).
+        shipped = PUB["Page"].read(self.TEMPLATE)
+        cell = "<td>x</td>"
+        for name, rows, refused in (
+                ("a span to the end of the body, then three", '<tr><td rowspan="0">x</td>' + cell * 2 + "</tr><tr>" + cell * 3 + "</tr>", True),
+                ("a span to the end of the body, then two", '<tr><td rowspan="0">x</td>' + cell * 2 + "</tr><tr>" + cell * 2 + "</tr>", False),
+                ("a span past the last row", '<tr><td rowspan="9">x</td>' + cell * 2 + "</tr><tr>" + cell * 2 + "</tr>", False)):
+            with self.subTest(rows=name):
+                found = PUB["template_problems"](PUB["Page"].read(self.filled(SCORE_ROWS=rows)), shipped)
+                self.assertEqual(any("more cells than the table has columns" in problem for problem in found), refused, found)
+        table = ('<table><thead><tr><th rowspan="2">Q</th><th>A</th><th>B</th></tr></thead>'
+                 "<tbody><tr><td>1</td><td>2</td><td>3</td></tr></tbody></table>")
+        page = PUB["Page"].read(self.write_page(table))
+        self.assertEqual(PUB["_column_problems"](next(node for node in page.root.walk() if node.tag == "table")), [])
+
+    def write_page(self, body):
+        page = self.root / "table.html"
+        page.write_text(f"<!doctype html><html><head><title>t</title></head><body>{body}</body></html>", encoding="utf-8")
+        return page
+
+    def test_shape_needs_leaders_asking(self):
+        # An employee in an all-staff Spark asking which tool is allowed is not a leadership
+        # signal (Codex, round 32 of #10).
+        flat = self.flat(self.SKILL)
+        self.assertIn("questions from leaders about rules, risk, tools or direction point to Shape", flat)
+        self.assertIn("the same questions from staff are not a reason to offer Shape", flat)
 
     def test_a_row_with_more_cells_than_columns_is_refused(self):
         # A fourth cell under three headers was clipped in the PDF, which still had one

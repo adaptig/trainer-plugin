@@ -300,7 +300,7 @@ report or in any file the client can open. Four short parts:
 
 1. **What the results point to.** Follow the table "What you saw decides what you
    offer" in `next-programme.md`: answers asking how to go further point to Shift;
-   questions about rules, risk, tools or direction point to Shape; both point to both;
+   questions from leaders about rules, risk, tools or direction point to Shape, and the same questions from staff are not a reason to offer Shape (in an all-staff workshop, "which AI tool are we allowed to use?" asks for a rule the leaders have not set yet: say so to the trainer, and offer Shape only when a leader asks or the trainer says the leaders want it); both point to both;
    high scores and other teams asking point to more Spark workshops; none of these points
    to the 30-day check-in only. Name the answers it rests on, never a person: candidates
    for Shift come only from what the trainer saw in the room (the people clearly ahead),

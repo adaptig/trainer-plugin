@@ -84,6 +84,7 @@ import platform
 import re
 import unicodedata
 import urllib.parse
+import xml.parsers.expat
 import shutil
 import signal
 import subprocess
@@ -1246,24 +1247,41 @@ def _span(cell: Node, name: str) -> int:
 
 def _column_problems(table: Node) -> list[str]:
     """A row with more cells than the header has columns: the browser clips what does not
-    fit, and the PDF still has its one page. Spans count: a cell with colspan="2" fills two
-    columns, and one with rowspan="2" fills its column in the row below as well."""
-    groups = [part for part in table.elements() if part.tag in ("thead", "tbody", "tfoot")]
-    rows = [row for part in (groups or [table]) for row in part.elements() if row.tag == "tr"]
-    rows += [row for row in table.elements() if row.tag == "tr" and groups]
-    if not rows:
+    fit, and the PDF still has its one page. Spans count, as the browser lays them out: a
+    cell with colspan="2" fills two columns, and one with rowspan="2" fills its column in
+    the row below as well, never past the end of its row group (thead, tbody, tfoot);
+    rowspan="0" runs to the end of its group."""
+    groups: list[list[Node]] = []
+    loose: list[Node] | None = None
+    for part in table.elements():
+        if part.tag in ("thead", "tbody", "tfoot"):
+            groups.append([row for row in part.elements() if row.tag == "tr"])
+        elif part.tag == "tr":  # rows straight in the table form a body of their own
+            if loose is None or not groups or groups[-1] is not loose:
+                loose = []
+                groups.append(loose)
+            loose.append(part)
+    groups = [rows for rows in groups if rows]
+    if not groups:
         return []
-    carried: list[list[int]] = []  # [rows still to fill, columns] for each cell spanning down
-
-    def width(row: Node) -> int:
-        nonlocal carried
-        cells = [cell for cell in row.elements() if cell.tag in ("td", "th")]
-        filled = sum(_span(cell, "colspan") for cell in cells) + sum(columns for _, columns in carried)
-        carried = [[left - 1, columns] for left, columns in carried if left > 1]
-        carried += [[_span(cell, "rowspan") - 1, _span(cell, "colspan")] for cell in cells if _span(cell, "rowspan") > 1]
-        return filled
-    columns = width(rows[0])
-    if any(width(row) > columns for row in rows[1:]):
+    columns, too_wide = None, False
+    for rows in groups:
+        carried: list[list[int]] = []  # [rows still to fill, columns] for a cell spanning down
+        for index, row in enumerate(rows):
+            cells = [cell for cell in row.elements() if cell.tag in ("td", "th")]
+            filled = sum(_span(cell, "colspan") for cell in cells) + sum(width for _, width in carried)
+            left = len(rows) - index - 1
+            carried = [[down - 1, width] for down, width in carried if down > 1]
+            for cell in cells:
+                value = cell.attrs.get("rowspan", "1").strip()
+                down = left if value == "0" else min(left, max(1, int(value)) - 1 if value.isdigit() else 0)
+                if down > 0:
+                    carried.append([down, _span(cell, "colspan")])
+            if columns is None:
+                columns = filled
+            elif filled > columns:
+                too_wide = True
+    if too_wide:
         return [f"a row with more cells than the table has columns ({columns}): the browser cuts off what does not fit"]
     return []
 
@@ -1741,9 +1759,34 @@ def _ico_opens(data: bytes) -> bool:
 
 
 def _svg_opens(data: bytes) -> bool:
-    """An <svg> element, opened near the start and closed."""
-    lower = data.lower()
-    return b"<svg" in lower[:4096] and (b"</svg" in lower or re.search(rb"<svg\b[^>]*/>", lower) is not None)
+    """Well-formed XML whose root is an <svg> in the SVG namespace, as a browser needs it to
+    draw anything.
+
+    Entity declarations (Illustrator writes its namespaces as entities) are read only by an
+    expat that limits how far they may expand, 2.4.1 and later; an older one refuses them
+    before they are expanded, as they are how a small file grows without end."""
+    parser = xml.parsers.expat.ParserCreate(namespace_separator=" ")
+    root: list[str] = []
+
+    def refuse(*_args) -> None:
+        raise ValueError("an entity declaration")
+
+    def doctype(_name, _system, _public, internal_subset) -> None:
+        if internal_subset:
+            refuse()
+
+    def start(name, _attrs) -> None:
+        if not root:
+            root.append(name)
+    if xml.parsers.expat.version_info < (2, 4, 1):
+        parser.StartDoctypeDeclHandler = doctype
+        parser.EntityDeclHandler = refuse
+    parser.StartElementHandler = start
+    try:
+        parser.Parse(data, True)
+    except (xml.parsers.expat.ExpatError, ValueError):
+        return False
+    return root == ["http://www.w3.org/2000/svg svg"]
 
 
 _IMAGE_CHECKS = {".png": _png_opens, ".jpg": _jpeg_opens, ".jpeg": _jpeg_opens, ".gif": _gif_opens,
