@@ -62,15 +62,19 @@ again and upload it the same way.
 **No Cowork?** Copilot Chat's **Upload skill** box takes one skill at a time, so it
 refuses the plugin ZIP (*"must contain exactly one 'SKILL.md' file"*). Each skill is
 also there on its own, ready to upload with no editing. These leave out the fonts,
-stylesheets and SVG icons, which Copilot Chat does not take; the skills give their text
-in the chat.
+stylesheets and SVG icons, which Copilot Chat does not take. Uploaded one by one, the
+skills cannot open each other's files, so they give their text in the chat and make no
+branded files; the plugin in Cowork has everything. You need a Microsoft 365 Copilot
+licence to upload a skill, and some companies switch the upload off.
 
 1. Download every ZIP in [microsoft-365/skills](https://github.com/adaptig/trainer-plugin/tree/main/microsoft-365/skills)
    (20 files). The steps use each other's skills, so upload all of them.
 2. In Copilot Chat, select **Agents > More agents**, open the drop-down beside **Add**
-   and choose **Upload skill**. Pick one ZIP at a time. If **Upload skill** is missing,
-   ask your company's Microsoft 365 admin.
-3. Say “Show me the ten steps”.
+   and choose **Upload skill**. Pick one ZIP at a time; when Copilot shows the skill,
+   review it and save it. If **Upload skill** is missing, ask your company's
+   Microsoft 365 admin.
+3. Say “Show me the ten steps”. If Copilot does not start it, choose the `start` skill
+   yourself.
 
 An upload never replaces a skill: it adds a second copy. Remove any Adaptig skill you
 added by hand first. For a new version, remove the Adaptig skills, then upload the new

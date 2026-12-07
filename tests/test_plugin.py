@@ -3491,6 +3491,10 @@ class CopilotPackagingTest(unittest.TestCase):
         self.assertIn("remove the Adaptig skills, then upload the new ZIPs", readme)
         self.assertIn("**Agents > More agents**", readme)
         self.assertIn("the fonts, stylesheets and SVG icons", readme)
+        # Round 3 of #13: the licence first, saving each upload, and what one skill alone lacks.
+        self.assertLess(readme.index("Microsoft 365 Copilot licence to upload a skill"), readme.index("Download every ZIP"))
+        self.assertIn("review it and save it", readme)
+        self.assertIn("cannot open each other's files", readme)
 
     def test_rebuild_repairs_a_damaged_skill_zip_and_keeps_other_files(self):
         build = runpy.run_path(str(self.ROOT / "tools/build_m365.py"))
