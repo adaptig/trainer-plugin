@@ -122,7 +122,7 @@ profile or in any other file.
   day shows no change. A change in people is claimed only from answers that can be matched to the same person before and after
   (an identifier that stays the same, as for quotes), and only when at least five different people can be matched. Without that, the people who answered
   may not be the same, so give the two scores as two groups ("2.6 from 12 answers before,
-  3.9 from 10 after") and do not say that the participants changed.
+  3.9 from 10 after"), each score only when it passes the five-people rule on its own, and do not say that the participants changed.
 - **No comparison with other clients**, no "industry average", no target and no
   benchmark, unless this client's own material gives one. Compare only this client's
   own workshops with each other.

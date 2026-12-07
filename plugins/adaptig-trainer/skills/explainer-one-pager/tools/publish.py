@@ -82,6 +82,7 @@ import json
 import os
 import platform
 import re
+import unicodedata
 import shutil
 import signal
 import subprocess
@@ -761,8 +762,9 @@ def _quote_problems(quote: Node, names: Sequence[Node] = ()) -> list[str]:
                        else words(child) for child in part.children)
     whole = " ".join(words(quote).split())
     found = [slot.group(0) for slot in _SLOT.finditer(whole)]
-    if not re.search(r"\w", whole):
-        # A quote box left empty prints its heading over nothing: take it out.
+    if not any(not ch.isspace() and unicodedata.category(ch)[0] not in "PZC" for ch in whole):
+        # A quote box left empty prints its heading over nothing: take it out. An answer of
+        # emoji alone ("👍👍") is somebody's answer and stays.
         return found + ["an empty quote"]
     if any(part.tag not in _INLINE_TAGS for part in _parts(quote, names)) or len(whole) > QUOTE_LENGTH:
         return found + [f"{QUOTE_MARK} on more than a quote"]
@@ -1402,8 +1404,34 @@ def _asset(ref: str, base: Path, draft: Path, allowed: set[str],
     return resolved
 
 
+# How each image type begins. A file that does not begin so (empty, cut short, or another
+# kind of file under the name) prints as a broken image, or as nothing.
+_IMAGE_STARTS = {
+    ".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
+    ".gif": (b"GIF87a", b"GIF89a"), ".ico": (b"\x00\x00\x01\x00",),
+}
+
+
+def _opens(path: Path, data: bytes) -> bool:
+    """Whether an image file is the kind of image its name says, as far as its first bytes show."""
+    kind = path.suffix.lower()
+    if kind in _IMAGE_STARTS:
+        return data.startswith(_IMAGE_STARTS[kind])
+    if kind == ".webp":
+        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if kind == ".avif":
+        return data[4:8] == b"ftyp" and data[8:12] in (b"avif", b"avis")
+    if kind == ".svg":
+        return b"<svg" in data[:4096].lower()
+    return bool(data)
+
+
 def _data_uri(path: Path) -> str:
-    return f"data:{_MIME[path.suffix.lower()]};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    data = path.read_bytes()
+    if path.suffix.lower() in _IMAGE_TYPES and not _opens(path, data):
+        raise ValueError(f"{path.name} is not an image that opens (it is empty, cut short or "
+                         f"another kind of file): replace it or take it out")
+    return f"data:{_MIME[path.suffix.lower()]};base64," + base64.b64encode(data).decode("ascii")
 
 
 class _Pack:

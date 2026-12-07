@@ -108,7 +108,7 @@ When the trainer gives any of these figures, add a third table under the first t
 |---|---|
 | Left for you, from the first table | <price minus what you pay Adaptig> |
 | Co-facilitators | <how many> × <what you pay each> = <total> |
-| In-person costs | <travel> + <venue> + <materials> = <total> |
+| Travel, venue and materials | <travel> + <venue> + <materials> = <total> |
 | **Left after your own costs** | **<amount>**, before tax |
 | Hours | <hours of delivery> + <hours of preparation> = <total> |
 | **Per hour** | **<left after your own costs ÷ total hours>** |
@@ -121,8 +121,10 @@ When the trainer gives any of these figures, add a third table under the first t
   the trainer answers, write "needs your figure" in that row and in every row that
   depends on it.
 - Leave out a row the trainer does not have: no co-facilitator, no row. An online
-  session has no travel or venue cost unless the trainer names one.
-- Hours of delivery come from what the trainer agreed with the client. With nothing
+  session has no travel or venue cost unless the trainer names one. Materials count in either format: digital workbooks for an online session are a cost too.
+- Hours of delivery are the trainer's own. They come from what the trainer agreed with the client; when the
+  delivery is split with a co-facilitator, they are the trainer's own share, asked for once, and until it is known
+  the per-hour line says "needs your hours". With nothing
   given, use the standard format in `brand-voice/references/programme-formats.md` (a
   Spark is four hours) and say that you did. Hours of preparation come only from the
   trainer.

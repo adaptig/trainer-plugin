@@ -227,6 +227,11 @@ class PublisherTest(unittest.TestCase):
                 self.assertIn("an empty quote", self.problems(body))
         self.assertEqual(self.problems("<blockquote data-quote>I fixed my first report.</blockquote>"), [])
 
+    def test_a_quote_of_emoji_alone_is_somebodys_answer(self):
+        # "👍👍" is a verbatim answer, not an empty quote (Codex, round 23 of #10).
+        self.assertEqual(self.problems("<blockquote data-quote>👍👍</blockquote>"), [])
+        self.assertIn("an empty quote", self.problems("<blockquote data-quote>“ … ”</blockquote>"))
+
     def test_a_draft_label_alone_is_refused_in_a_quote_and_in_a_name(self):
         # A mark exempts somebody's words, not a label standing where they should be
         # (Codex, round 12 of #10).
@@ -461,6 +466,24 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD Logistics"]), [])
         self.assertEqual(PUB["topic_problems"]("TBD_Logistics", ["TBD_Logistics"]), [])
         self.assertEqual(PUB["topic_problems"]("Example_client", names), [])
+    def test_an_image_that_does_not_open_is_refused(self):
+        # A zero-byte PNG let a slide with nothing else on it through as content, and the
+        # page went out with a broken image (Codex, round 23 of #10).
+        for name, data in (("empty.png", b""), ("broken.png", b"not an image"),
+                           ("broken.jpg", b"\x89PNG\r\n\x1a\n"), ("empty.svg", b"   ")):
+            with self.subTest(image=name):
+                (self.page.parent / name).write_bytes(data)
+                self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "not an image that opens"):
+                    PUB["inline_pack"](self.page)
+        for name, data in (("good.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 16),
+                           ("good.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 16),
+                           ("good.svg", b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>')):
+            with self.subTest(image=name):
+                (self.page.parent / name).write_bytes(data)
+                self.page.write_text(f'<img src="{name}" alt="">', encoding="utf-8")
+                self.assertIn("data:image/", PUB["inline_pack"](self.page))
+
     def test_asset_confinement_and_portable_photo(self):
         private = self.root / "private.css"
         private.write_text("body{color:red} /* PRIVATE */", encoding="utf-8")
@@ -471,13 +494,13 @@ class PublisherTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside"):
             PUB["inline_pack"](self.page)
         photo = self.root / "trainer photo.png"
-        photo.write_bytes(b"sample")
+        photo.write_bytes(b"\x89PNG\r\n\x1a\nsample")  # a PNG begins so; see _opens
         self.page.write_text(f'<style>body{{background-image:url("{photo.as_uri()}")}}</style>',
                              encoding="utf-8")
         with self.assertRaises(ValueError):
             PUB["inline_pack"](self.page)
         packaged = PUB["inline_pack"](self.page, [photo])
-        self.assertIn("data:image/png;base64,c2FtcGxl", packaged)
+        self.assertIn("data:image/png;base64,iVBORw0KGgpzYW1wbGU=", packaged)
         self.assertNotIn(photo.as_uri(), packaged)
 
     def test_cowork_does_not_choose_another_mount(self):
@@ -3528,11 +3551,25 @@ class OwnCostsTest(unittest.TestCase):
         costs = self.section(self.SKILL, "Your own costs")
         flat = " ".join(costs.split())
         for needed in ("**After your own costs**", "| Co-facilitators |", "what you pay each",
-                       "| In-person costs |", "travel", "venue", "materials",
+                       "| Travel, venue and materials |", "travel", "venue", "materials",
                        "| Hours |", "preparation", "| **Per hour** |",
                        "**Left after your own costs**"):
             with self.subTest(row=needed):
                 self.assertIn(needed, flat)
+
+    def test_materials_count_online_and_the_hours_are_the_trainers_own(self):
+        # Digital workbooks for an online session are a cost too, and when two split the
+        # delivery the trainer's own hours are their share (Codex, round 23 of #10).
+        flat = " ".join(self.section(self.SKILL, "Your own costs").split())
+        for needed in ("Materials count in either format", "the trainer's own share",
+                       "needs your hours"):
+            with self.subTest(skill=needed):
+                self.assertIn(needed, flat)
+        for path in (self.COMMAND, PLUGIN / "steps/price-workshop/SKILL.md"):
+            command = " ".join(path.read_text(encoding="utf-8").split())
+            with self.subTest(path=path.parent.name):
+                self.assertIn("travel and venue for an in-person session, materials in either format", command)
+                self.assertIn("their share when the delivery is split", command)
 
     def test_no_rate_is_suggested_and_no_figure_is_added(self):
         costs = self.section(self.SKILL, "Your own costs")
@@ -3610,8 +3647,8 @@ class OwnCostsTest(unittest.TestCase):
 
     def test_the_command_asks_for_them_and_keeps_the_price_rules(self):
         command = " ".join(self.COMMAND.read_text(encoding="utf-8").split())
-        for needed in ("co-facilitators", "travel, venue and materials",
-                       "hours of delivery and preparation", "never suggest one",
+        for needed in ("co-facilitators", "travel and venue for an in-person session, materials in either format",
+                       "hours of delivery (their share when the delivery is split) and preparation", "never suggest one",
                        "the fee is used as it stands", "The price is the trainer's own",
                        "never goes into anything a client reads"):
             with self.subTest(command=needed):
@@ -4570,6 +4607,11 @@ class ClientReportTest(unittest.TestCase):
                 (PLUGIN / "skills/workshop-proposal/SKILL.md", "five distinct respondents and a question at least five of them answered")):
             with self.subTest(path=path.parent.name + "/" + path.name):
                 self.assertIn(needed, self.flat(path))
+
+    def test_each_score_shown_apart_passes_the_count_on_its_own(self):
+        # Twelve before and one after: showing both gives the one answer away (Codex,
+        # round 23 of #10).
+        self.assertIn("each score only when it passes the five-people rule on its own", self.flat(self.SKILL))
 
     def test_a_matched_change_needs_five_matched_people(self):
         # Eight before, eight after, two matched: the change describes two people (Codex,
