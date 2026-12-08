@@ -1,6 +1,7 @@
 import ast
 import base64
 import concurrent.futures
+import contextlib
 import errno
 import http.server
 import io
@@ -16,6 +17,7 @@ import tempfile
 import threading
 import unittest
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -3456,6 +3458,71 @@ class CopilotPackagingTest(unittest.TestCase):
                         key, _, value = line.strip().partition(": ")
                         self.assertTrue(value.startswith('"') and value.endswith('"'),
                                         f"metadata {key} must be a quoted string")
+
+    def test_each_skill_has_its_own_zip_for_the_upload_skill_box(self):
+        # Copilot's "Upload skill" box takes one skill at a time and refused the plugin ZIP:
+        # "The uploaded package must contain exactly one 'SKILL.md' file, but found 20."
+        # Each skill and step is also shipped on its own, SKILL.md at the root, with the
+        # same files as in the plugin package.
+        folder = self.ROOT / "microsoft-365/skills"
+        names = [entry["folder"].rsplit("/", 1)[1] for entry in self.manifest["agentSkills"]]
+        self.assertEqual(sorted(path.name for path in folder.glob("*.zip")), sorted(f"{name}.zip" for name in names))
+        for name in names:
+            with self.subTest(skill=name):
+                with zipfile.ZipFile(folder / f"{name}.zip") as archive:
+                    own = {info.filename: archive.read(info) for info in archive.infolist()}
+                self.assertEqual([path for path in own if path.rsplit("/", 1)[-1] == "SKILL.md"], ["SKILL.md"])
+                prefix = f"skills/{name}/"
+                # Copilot Chat takes only the file types on its list (learn.microsoft.com/
+                # plugins/build-copilot-chat-skills); fonts, stylesheets and SVGs stay out.
+                chat = self.build["CHAT_TYPES"]
+                self.assertEqual(own, {path[len(prefix):]: data for path, data in self.files.items()
+                                       if path.startswith(prefix) and Path(path).suffix.lower() in chat},
+                                 "run python3 tools/build_m365.py")
+                self.assertEqual([path for path in own if Path(path).suffix.lower() not in chat], [])
+
+    def test_readme_names_the_upload_skill_box(self):
+        readme = " ".join((self.ROOT / "README.md").read_text(encoding="utf-8").split())
+        self.assertIn("**Upload skill**", readme)
+        self.assertIn("one skill at a time", readme)
+        self.assertIn("https://github.com/adaptig/trainer-plugin/tree/main/microsoft-365/skills", readme)
+        # The steps use each other's skills, and an upload never replaces a skill.
+        self.assertIn("upload all of them", readme)
+        self.assertIn("remove the Adaptig skills, then upload the new ZIPs", readme)
+        self.assertIn("**Agents > More agents**", readme)
+        self.assertIn("the fonts, stylesheets and SVG icons", readme)
+        # Round 3 of #13: the licence first, saving each upload, and what one skill alone lacks.
+        self.assertLess(readme.index("Microsoft 365 Copilot licence to upload a skill"), readme.index("Download every ZIP"))
+        self.assertIn("review it and save it", readme)
+        self.assertIn("cannot open each other's files", readme)
+
+    def test_rebuild_repairs_a_damaged_skill_zip_and_keeps_other_files(self):
+        build = runpy.run_path(str(self.ROOT / "tools/build_m365.py"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "skills"
+            out.mkdir()
+            (out / "notes.txt").write_text("mine", encoding="utf-8")
+            (out / "proposal.zip").write_bytes(b"PK\x03\x04 cut short")
+            (out / "gone.zip").write_bytes(b"")
+            # A ZIP that opens but whose compressed data is damaged.
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("SKILL.md", "agenda " * 400)
+            data = bytearray(buffer.getvalue())
+            data[30 + len("SKILL.md"):30 + len("SKILL.md") + 8] = b"\xff" * 8
+            with zipfile.ZipFile(io.BytesIO(bytes(data))) as archive, self.assertRaises(zlib.error):
+                archive.read("SKILL.md")
+            (out / "agenda.zip").write_bytes(bytes(data))
+            # run_path hands back a copy; main() reads the module's own globals.
+            build["main"].__globals__.update(ROOT=root, SKILLS_OUT=out, PACKAGE=root / "adaptig-trainer.zip")
+            with patch.object(sys, "argv", ["build_m365.py"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(build["main"](), 0)
+            self.assertEqual((out / "notes.txt").read_text(encoding="utf-8"), "mine")
+            self.assertFalse((out / "gone.zip").exists())
+            for name in ("proposal.zip", "agenda.zip"):
+                with zipfile.ZipFile(out / name) as archive:
+                    self.assertTrue(archive.read("SKILL.md").startswith(b"---\n"), name)
 
     def test_github_copilot_reads_the_claude_layout(self):
         # Copilot CLI looks for plugin.json in .plugin/, the root and .github/plugin/

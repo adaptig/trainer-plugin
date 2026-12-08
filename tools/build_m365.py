@@ -11,9 +11,14 @@ therefore folded into that skill for this package (see `FOLD`): the step's
 instructions are added to the end of the skill's page, and the other steps are told
 where it went. Nothing is folded in the plugin itself.
 
+Copilot's "Upload skill" box takes one skill at a time and refuses the plugin ZIP, so
+each skill and step is also written on its own to `microsoft-365/skills/<name>.zip`:
+the same files as in the package, with `SKILL.md` at the root.
+
 Edit the skills or commands, run `python3 tools/build_steps.py`, then
 `python3 tools/build_m365.py`. With `--check` it writes nothing and exits 1 when
-`microsoft-365/adaptig-trainer.zip` is out of date; the test suite checks the same.
+`microsoft-365/adaptig-trainer.zip` or a skill's ZIP is out of date; the test suite
+checks the same.
 """
 import io
 import json
@@ -21,12 +26,14 @@ import re
 import runpy
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/adaptig-trainer"
 OUT = ROOT / "microsoft-365"
 PACKAGE = OUT / "adaptig-trainer.zip"
+SKILLS_OUT = OUT / "skills"
 
 # Microsoft's limits for a Cowork plugin (learn.microsoft.com/copilot/cowork/
 # cowork-plugin-development, December 2026).
@@ -55,6 +62,17 @@ FOLD = {
     "client-report": "survey-report",
     "contract": "workshop-contract",
     "feedback": "trainer-feedback",
+}
+
+# The file types Copilot Chat takes in an uploaded skill (learn.microsoft.com/plugins/
+# build-copilot-chat-skills, "Add supported resources and scripts", November 2026). A
+# skill's own ZIP leaves out the rest (fonts, stylesheets, SVG icons): those are for the
+# publisher's files, and in Copilot the skills give their text in the chat.
+CHAT_TYPES = {
+    ".json", ".xml", ".yaml", ".yml", ".ini", ".config", ".utf8", ".docx", ".doc", ".docm",
+    ".pdf", ".ppt", ".pptx", ".ppsm", ".xlsx", ".xls", ".xlsm", ".csv", ".tsv", ".txt",
+    ".rtf", ".md", ".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".log",
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".sh", ".bash",
 }
 
 TEXT = {".md", ".json", ".html", ".css", ".js", ".py", ".txt", ".svg"}
@@ -239,23 +257,48 @@ def build(files):
 
 
 def read(package):
-    """Return {path: bytes} from an existing package, or None if there is none."""
+    """Return {path: bytes} from an existing package, or None if there is none or it
+    does not open (a damaged ZIP is rewritten like an out-of-date one)."""
     if not package.is_file():
         return None
-    with zipfile.ZipFile(package) as archive:
-        return {info.filename: archive.read(info) for info in archive.infolist()}
+    try:
+        with zipfile.ZipFile(package) as archive:
+            return {info.filename: archive.read(info) for info in archive.infolist()}
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError):
+        return None
+
+
+def skill_packages(files):
+    """Return {ZIP path: {path in the ZIP: bytes}}: each skill's folder from the package
+    on its own, with SKILL.md at the root, for the "Upload skill" box, and only the file
+    types Copilot Chat takes."""
+    packages = {}
+    for path, data in files.items():
+        if path.startswith("skills/") and Path(path).suffix.lower() in CHAT_TYPES:
+            name, inner = path[len("skills/"):].split("/", 1)
+            packages.setdefault(SKILLS_OUT / f"{name}.zip", {})[inner] = data
+    return packages
 
 
 def main():
     check = "--check" in sys.argv[1:]
     files = entries()
-    if read(PACKAGE) == files:
+    wanted = {PACKAGE: files, **skill_packages(files)}
+    stale = [path for path in sorted(SKILLS_OUT.glob("*.zip")) if path not in wanted]
+    changed = [path for path, contents in wanted.items() if read(path) != contents]
+    if not changed and not stale:
         return 0
     if check:
-        print(f"out of date: {PACKAGE.relative_to(ROOT)}; run python3 tools/build_m365.py")
+        for path in changed + stale:
+            print(f"out of date: {path.relative_to(ROOT)}; run python3 tools/build_m365.py")
         return 1
-    PACKAGE.write_bytes(build(files))
-    print(f"wrote {PACKAGE.relative_to(ROOT)}")
+    SKILLS_OUT.mkdir(exist_ok=True)
+    for path in stale:
+        path.unlink()
+        print(f"removed {path.relative_to(ROOT)}")
+    for path in changed:
+        path.write_bytes(build(wanted[path]))
+        print(f"wrote {path.relative_to(ROOT)}")
     return 0
 
 
