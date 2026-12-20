@@ -3539,6 +3539,159 @@ class CopilotPackagingTest(unittest.TestCase):
                       readme)
 
 
+class GeminiPackagingTest(unittest.TestCase):
+    """The Gemini app takes the whole plugin as one uploaded skill, as text."""
+
+    ROOT = PLUGIN.parents[1]
+    PACKAGE = ROOT / "gemini/adaptig-trainer.zip"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.build = runpy.run_path(str(cls.ROOT / "tools/build_gemini.py"))
+        with zipfile.ZipFile(cls.PACKAGE) as archive:
+            cls.files = {info.filename: archive.read(info) for info in archive.infolist()}
+        cls.skill = cls.files["SKILL.md"].decode("utf-8")
+        cls.front = runpy.run_path(str(cls.ROOT / "tools/build_m365.py"))["frontmatter"](cls.skill)
+        cls.say = runpy.run_path(str(cls.ROOT / "tools/build_steps.py"))["SAY"]
+
+    @staticmethod
+    def flat(text):
+        return " ".join(text.split())
+
+    def test_gemini_package_is_in_sync(self):
+        self.assertEqual(sorted(self.files), sorted(self.build["entries"]()),
+                         "run python3 tools/build_gemini.py")
+        self.assertEqual(self.files, self.build["entries"](), "run python3 tools/build_gemini.py")
+
+    def test_it_is_one_skill_within_geminis_rules(self):
+        # Gemini wants SKILL.md in the main folder, a lowercase name with hyphens and at
+        # most 100 MB in all. A second SKILL.md would make the upload a second skill.
+        self.assertEqual([path for path in self.files if path.rsplit("/", 1)[-1] == "SKILL.md"],
+                         ["SKILL.md"])
+        self.assertEqual(self.front["name"], "adaptig-trainer")
+        self.assertTrue(0 < len(self.front["description"]) <= 1024)
+        self.assertLessEqual(sum(len(data) for data in self.files.values()), 100 * 1024 * 1024)
+        # Only text: the fonts, images, page templates and tools need a computer with a browser.
+        self.assertEqual({Path(path).suffix for path in self.files}, {".md", ".json"})
+        for path in self.files:
+            with self.subTest(path=path):
+                self.assertFalse(any(part.startswith(".") for part in path.split("/")))
+                self.assertNotIn("__pycache__", path)
+                self.assertFalse(path.startswith(("commands/", "hooks/", "scripts/")))
+
+    def test_every_step_is_in_the_table_and_whole_on_its_page(self):
+        note = runpy.run_path(str(self.ROOT / "tools/build_steps.py"))["NOTE"]
+        commands = sorted(path.stem for path in (PLUGIN / "commands").glob("*.md"))
+        self.assertEqual(sorted(path for path in self.files if path.startswith("steps/")),
+                         [f"steps/{name}.md" for name in commands])
+        for name in commands:
+            with self.subTest(step=name):
+                command = (PLUGIN / "commands" / f"{name}.md").read_text(encoding="utf-8")
+                number = re.search(r"^description: Step (\d+) of 10\. ", command, re.MULTILINE)
+                row = f"| {number.group(1) if number else ''} | “{self.say[name]}” | `steps/{name}.md` |"
+                self.assertIn(row, self.skill)
+                self.assertIn(f"“{self.say[name]}”", self.front["description"])
+                page = self.files[f"steps/{name}.md"].decode("utf-8")
+                source = (PLUGIN / "steps" / name / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn(source.split(note, 1)[1].strip(), page, "a step lost some of its text")
+                for leftover in ("$ARGUMENTS", "/adaptig-trainer:", "This step is running in ChatGPT",
+                                 "\nname: "):
+                    self.assertNotIn(leftover, page)
+
+    def test_every_skill_and_its_references_are_there(self):
+        for skill in sorted((PLUGIN / "skills").glob("*/SKILL.md")):
+            name = skill.parent.name
+            with self.subTest(skill=name):
+                page = self.files[f"skills/{name}/{name}.md"].decode("utf-8")
+                body = skill.read_text(encoding="utf-8").replace("\r\n", "\n").split("---\n", 2)[2]
+                self.assertIn(body.strip(), page, "a skill lost some of its text")
+                self.assertIn(f"`skills/{name}/{name}.md`", self.skill, "the index misses a skill")
+                for reference in sorted((skill.parent / "references").glob("*.md")):
+                    packed = self.files.get(f"skills/{name}/references/{reference.name}")
+                    self.assertEqual(packed, reference.read_bytes().replace(b"\r\n", b"\n"), reference.name)
+                    self.assertIn(f"`references/{reference.name}`", self.skill)
+
+    def test_the_skill_says_how_to_read_the_pages_in_gemini(self):
+        text = self.flat(self.skill)
+        version = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+        self.assertIn(f"version {version},", text)
+        for needed in ("`adaptig-trainer:workshop-proposal` is `skills/workshop-proposal/workshop-proposal.md`",
+                       "`skills/pricing-explainer/references/fees.md`",
+                       "“the step skill of that name”",
+                       "Where a page says Claude, Cowork or Code, it means Gemini",
+                       "give the text in the chat", "say that no designed file was made here",
+                       "Do not draw an image with Gemini's own image tools",
+                       "Gemini cannot send feedback to Adaptig",
+                       "where it says what to do when you cannot run commands",
+                       "Adaptig counts nothing that runs in Gemini"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, text)
+        # The feedback skill has the route the skill sends Gemini to.
+        feedback = self.flat((PLUGIN / "skills/trainer-feedback/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("**When you cannot run commands**", feedback)
+        self.assertIn("https://adaptig-trainer-feedback.lovable.app", feedback)
+
+    def test_a_new_command_must_be_placed_in_the_order(self):
+        self.assertEqual(sorted(self.build["ORDER"]),
+                         sorted(path.stem for path in (PLUGIN / "commands").glob("*.md")))
+        self.assertEqual(self.build["ORDER"][0], "start")
+
+    def test_readme_tells_gemini_users_how_to_install_update_and_that_nothing_is_counted(self):
+        readme = self.flat((self.ROOT / "README.md").read_text(encoding="utf-8"))
+        url = "https://github.com/adaptig/trainer-plugin/raw/main/gemini/adaptig-trainer.zip"
+        gemini = readme.split("### Gemini", 1)[1].split(" ### ", 1)[0]
+        for needed in (url, "choose **Create**, then **Upload**", "upload the folder instead",
+                       "“Show me the ten steps”", "(**More > Delete**)", "text in the chat"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, gemini)
+        self.assertIn(url, readme.split("## Updates", 1)[1])
+        counting = readme.split("## What Adaptig counts", 1)[1].split(" ## ", 1)[0]
+        self.assertIn("ChatGPT, Codex, Gemini and both Copilots are never counted", counting)
+        feedback = self.flat((PLUGIN / "skills/trainer-feedback/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("**ChatGPT, Codex, Copilot and Gemini** do not count", feedback)
+
+
+class InstallGuideTest(unittest.TestCase):
+    """A trainer picks their app at the top of the README and lands on its route."""
+
+    README = PLUGIN.parents[1] / "README.md"
+
+    @staticmethod
+    def anchor(heading):
+        """GitHub's link to a heading: lower case, no punctuation, hyphens for spaces."""
+        return re.sub(r"[^a-z0-9 -]", "", heading.strip().lower()).replace(" ", "-")
+
+    def test_the_table_at_the_top_links_to_a_route_for_each_app(self):
+        readme = self.README.read_text(encoding="utf-8")
+        install = readme.split("## Install", 1)[1].split("\n### ", 1)[0]
+        links = re.findall(r"\]\(#([a-z0-9-]+)\)", install)
+        headings = {self.anchor(heading) for heading in re.findall(r"^### (.+)$", readme, re.MULTILINE)}
+        self.assertGreaterEqual(len(links), 7)
+        for link in links:
+            with self.subTest(link=link):
+                self.assertIn(link, headings)
+        for app in ("Claude Desktop", "Claude Code", "Gemini", "ChatGPT", "Microsoft 365 Copilot",
+                    "Copilot Chat", "GitHub Copilot"):
+            with self.subTest(app=app):
+                self.assertIn(f"| {app}", install)
+
+    def test_desktop_says_how_new_versions_arrive(self):
+        # A trainer who missed the switch could not find it again (December 2026).
+        readme = " ".join(self.README.read_text(encoding="utf-8").split())
+        desktop = readme.split("### Claude Desktop (Windows or Mac)", 1)[1].split(" ### ", 1)[0]
+        for needed in ("**Sync automatically**", "**Check for updates**",
+                       "remove the plugin and the marketplace", "`/adaptig-trainer:start`"):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, desktop)
+
+    def test_the_update_check_names_the_current_version(self):
+        version = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+        updates = self.README.read_text(encoding="utf-8").split("## Updates", 1)[1]
+        self.assertIn(f"**{version}** or later", updates)
+        market = json.loads((PLUGIN.parents[1] / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
+        self.assertEqual(market["plugins"][0]["version"], version)
+
+
 class ContractTest(unittest.TestCase):
     """A trainer gets a service agreement template the plugin fills from what they gave."""
 

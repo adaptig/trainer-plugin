@@ -1,10 +1,29 @@
 # Adaptig trainer plugin
 
-A plugin for Adaptig trainers, for Claude, ChatGPT and Copilot. Ten steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` in Claude or GitHub Copilot, or say “Show me the ten steps” in ChatGPT or Microsoft 365 Copilot, and it tells you which step you are on.
+A plugin for Adaptig trainers, for Claude, ChatGPT, Gemini and Copilot. Ten steps take you from the first message to a client to sharing the workshop afterwards. Start with `/adaptig-trainer:start` in Claude or GitHub Copilot, or say “Show me the ten steps” in ChatGPT, Gemini or Microsoft 365 Copilot, and it tells you which step you are on.
 
 ## Install
 
-**Claude Code.** In a Claude Code session, run these two lines:
+Pick the app you already use. Every route gives you all ten steps; they differ in
+whether the plugin can also make the designed files (the PDF proposal, the deck, the
+post image).
+
+| You use | What to do | What you get |
+|---|---|---|
+| Claude Desktop | [Add the marketplace in **Plugins**](#claude-desktop-windows-or-mac) | Every step, with designed files in Cowork or the Code tab |
+| Claude Code | [Two lines in a session](#claude-code) | Every step, with designed files |
+| Gemini | [Upload one ZIP](#gemini) | Every step, as text in the chat |
+| ChatGPT desktop app or Codex | [Two lines in a terminal](#chatgpt-desktop-app-and-codex) | Every step; files where the app can make them |
+| Microsoft 365 Copilot with Cowork | [Upload one ZIP in Cowork](#microsoft-365-copilot-work-account) | Every step, as text in the chat |
+| Copilot Chat without Cowork | [Upload one ZIP for each skill](#no-cowork) | Every step, as text in the chat |
+| GitHub Copilot | [Two lines in a terminal](#github-copilot) | Every step, with the slash commands |
+
+Then type `/adaptig-trainer:start`, or say “Show me the ten steps” where there are no
+slash commands, and reply “example” to see all ten steps on a practice workshop.
+
+### Claude Code
+
+In a Claude Code session, run these two lines:
 
 ```
 /plugin marketplace add https://github.com/adaptig/trainer-plugin.git
@@ -13,15 +32,44 @@ A plugin for Adaptig trainers, for Claude, ChatGPT and Copilot. Ten steps take y
 
 Then run `/reload-plugins`, or restart Claude Code.
 
-**Claude Desktop (Windows or Mac).** Open **Plugins** in the sidebar (some accounts
-still show **Customize > Plugins**). Choose **Add marketplace**, enter
-`adaptig/trainer-plugin`, and install **adaptig-trainer**. Use Cowork or the Code tab
-for files and rendering. On a managed Team or Enterprise account, ask the workspace
-admin to check that Skills and this marketplace are allowed if the controls are
-missing. A GitHub account is not required.
+### Claude Desktop (Windows or Mac)
+
+1. Open **Plugins** in the sidebar (some accounts still show **Customize > Plugins**).
+2. Choose **Add marketplace** and enter `adaptig/trainer-plugin`. Switch on
+   **Sync automatically** as you add it, so each new version reaches you by itself.
+3. Install **adaptig-trainer**. Open a new chat and type `/adaptig-trainer:start`.
+
+That is all. Use Cowork or the Code tab for files and rendering. A GitHub account is
+not required. On a managed Team or Enterprise account, ask the workspace admin to check
+that Skills and this marketplace are allowed if the controls are missing.
+
+**Missed Sync automatically?** You can still update by hand: choose
+**Check for updates** on the **adaptig** marketplace in **Plugins** when Adaptig
+announces a new version. To have updates arrive by themselves, remove the plugin and
+the marketplace, then add the marketplace again with the switch on.
+[Plugins in Cowork](https://claude.com/docs/cowork/guide/plugins) ·
 [Claude plugin settings](https://support.claude.com/en/articles/17740565-manage-plugins-skills-and-connectors-from-one-plugins-page)
 
-**ChatGPT desktop app and Codex.** This route needs OpenAI's Codex command-line tool.
+### Gemini
+
+The whole plugin is one skill in the Gemini app. It works with a personal or a work
+Google account. Every step works, and gives its text in the chat for you to paste into Google
+Docs, Slides or an email. The skill leaves out the fonts, images and the tools that make
+the designed PDF and PNG files, which the plugin makes in Claude.
+
+1. Download [the Gemini skill](https://github.com/adaptig/trainer-plugin/raw/main/gemini/adaptig-trainer.zip).
+   If your computer unpacks it into a folder, upload the folder instead.
+2. In the Gemini app, open the **Skills** page, choose **Create**, then **Upload**, and
+   pick the ZIP. Check what Gemini shows and choose **Create**.
+3. Say “Show me the ten steps”, or type `/` and choose **adaptig-trainer**.
+
+For a new version, delete the skill on the **Skills** page (**More > Delete**) and
+upload the new ZIP: Gemini does not update an uploaded skill by itself.
+[Skills in the Gemini app](https://support.google.com/gemini?p=pn_skills)
+
+### ChatGPT desktop app and Codex
+
+This route needs OpenAI's Codex command-line tool.
 In a terminal, run these two lines:
 
 ```
@@ -34,16 +82,22 @@ list: mention it with `@`, or just say “Show me the ten steps”. ChatGPT has 
 commands for the steps. You ask in plain words, for example “Price this workshop” or
 “Make the agenda”, and each step tells you what to say next.
 
-**A ChatGPT workspace (Business, Enterprise or Edu).** A workspace admin can add the
+### A ChatGPT workspace (Business, Enterprise or Edu)
+
+A workspace admin can add the
 plugin for everyone: **Admin > Plugins > Add > Import marketplace**, with the source
 `https://github.com/adaptig/trainer-plugin`.
 
-**ChatGPT in the browser, on your own account.** OpenAI's documentation (November
+### ChatGPT in the browser, on your own account
+
+OpenAI's documentation (November
 2026) gives no way for one person to add a plugin from GitHub there. Use the desktop
 app, or ask your workspace admin.
 [Plugins in ChatGPT and Codex](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt-and-codex)
 
-**Microsoft 365 Copilot (work account).** This needs a Microsoft 365 Copilot licence;
+### Microsoft 365 Copilot (work account)
+
+This needs a Microsoft 365 Copilot licence;
 the free Copilot Chat cannot add plugins.
 
 1. Download [adaptig-trainer.zip](https://github.com/adaptig/trainer-plugin/raw/main/microsoft-365/adaptig-trainer.zip).
@@ -59,7 +113,9 @@ company's Microsoft 365 admin. For a new version, download the ZIP
 again and upload it the same way.
 [Plugins in Copilot Cowork](https://learn.microsoft.com/en-us/copilot/cowork/cowork-plugins)
 
-**No Cowork?** Copilot Chat's **Upload skill** box takes one skill at a time, so it
+### No Cowork?
+
+Copilot Chat's **Upload skill** box takes one skill at a time, so it
 refuses the plugin ZIP (*"must contain exactly one 'SKILL.md' file"*). Each skill is
 also there on its own, ready to upload with no editing. These leave out the fonts,
 stylesheets and SVG icons, which Copilot Chat does not take. Uploaded one by one, the
@@ -80,7 +136,9 @@ An upload never replaces a skill: it adds a second copy. Remove any Adaptig skil
 added by hand first. For a new version, remove the Adaptig skills, then upload the new
 ZIPs.
 
-**GitHub Copilot.** In a terminal with GitHub's Copilot command-line tool, run these
+### GitHub Copilot
+
+In a terminal with GitHub's Copilot command-line tool, run these
 two lines:
 
 ```
@@ -93,7 +151,9 @@ work as they do in Claude. In VS Code, run **Chat: Install Plugin from Source** 
 Command Palette and enter `https://github.com/adaptig/trainer-plugin`.
 [Plugins in Copilot CLI](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference)
 
-**PDF and PNG exports.** Claude Cowork can use its task tools. In local Code, the bundled
+### PDF and PNG exports
+
+Claude Cowork can use its task tools. In local Code, the bundled
 exporter uses Python 3.9+ and Chrome, Edge, Brave or Chromium. On Windows, try
 `py -3 --version` or `python --version`; the exporter looks for Edge in the usual
 install folders. On Mac/Linux, try `python3 --version`. If Python or the browser is
@@ -117,7 +177,7 @@ folder explicitly if it cannot be identified from the source file.
 | 9 | `/adaptig-trainer:share-workshop` | A LinkedIn post with an image to upload, a referral ask, and the follow-up that opens Shift or Shape |
 | 10 | `/adaptig-trainer:feedback` | Tells Adaptig what worked, what didn't, or what you want next |
 
-In ChatGPT and Microsoft 365 Copilot the same twelve are skills, not commands: say “Show me the ten steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the client deck”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Write the client report”, “Share the workshop” or “Send feedback to Adaptig”.
+ChatGPT, Gemini and Microsoft 365 Copilot have no slash commands for the steps: say “Show me the ten steps”, “Help me win a client”, “Prepare my discovery call”, “Price this workshop”, “Write the proposal”, “Make the client deck”, “Write the contract”, “Make the agenda”, “Prepare the workshop”, “Write the client report”, “Share the workshop” or “Send feedback to Adaptig”.
 
 New to the plugin? Type `/adaptig-trainer:start` to see the ten steps, then reply “example” to walk through all of them with a fictional workshop. To start real work, tell it where you are with a client or what you need. Each step gives the next action when one applies. You set your own price; the plugin never invents one.
 
@@ -200,8 +260,8 @@ in Claude Code, Claude Desktop or Cowork, the plugin sends Adaptig its name, the
 the time. A run counts once, whether you typed the command or Claude started it for
 you. The plugin counts each report the app gives it; an app that reported one run both
 ways would count it twice, and none has been seen doing that. No prompts, client details,
-files or generated content are sent. ChatGPT, Codex and both Copilots are never counted:
-the counter does not run there.
+files or generated content are sent. ChatGPT, Codex, Gemini and both Copilots are never
+counted: the counter does not run there.
 
 **On your own computer** the count also carries a random installer ID, kept in
 `~/.adaptig/installer-id`. This covers Claude Code, the Code tab in Claude Desktop, and
@@ -269,10 +329,15 @@ claude plugin marketplace update adaptig
 claude plugin update adaptig-trainer@adaptig
 ```
 
-Run `/reload-plugins` or start a new session. In Desktop, refresh the marketplace
-from **Plugins**, check that **adaptig-trainer** is at **1.5.1** or later, and open a
-new conversation. Run `/adaptig-trainer:start` for the in-Claude walkthrough.
+Run `/reload-plugins` or start a new session. In Desktop, a marketplace with
+**Sync automatically** on updates by itself; otherwise choose **Check for updates** on
+the **adaptig** marketplace in **Plugins**. Check that **adaptig-trainer** is at
+**1.7.0** or later, and open a new conversation. Run `/adaptig-trainer:start` for the
+in-Claude walkthrough.
 [Claude Code update and reload instructions](https://code.claude.com/docs/en/plugins/install)
+
+For Gemini, delete the skill on the **Skills** page and upload the new
+[ZIP](https://github.com/adaptig/trainer-plugin/raw/main/gemini/adaptig-trainer.zip).
 
 For GitHub Copilot, run `copilot plugin update adaptig-trainer@adaptig`.
 

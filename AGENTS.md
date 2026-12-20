@@ -16,7 +16,9 @@ skill in the Microsoft package only.
 Microsoft 365 Copilot takes the skills and steps as one uploaded ZIP. After changing
 anything in `skills/` or `steps/`, or the version, run `python3 tools/build_m365.py`
 to rewrite `microsoft-365/adaptig-trainer.zip` and each skill's own ZIP in
-`microsoft-365/skills/`; never edit a ZIP by hand. GitHub
+`microsoft-365/skills/`; never edit a ZIP by hand. The Gemini app takes the whole
+plugin as one skill: after the same changes, also run `python3 tools/build_gemini.py`
+to rewrite `gemini/adaptig-trainer.zip`, and add a new command to its `ORDER`. GitHub
 Copilot reads the Claude layout (`.claude-plugin/plugin.json`, `skills/`,
 `commands/`) as it is, so do not add a root, `.plugin/` or `.github/plugin/`
 `plugin.json` to the plugin.
