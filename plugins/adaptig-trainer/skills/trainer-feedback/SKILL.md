@@ -75,7 +75,7 @@ claim a change you could not make.
   **Allowed domains**. With **Full** access, or with the address allowed, runs are
   counted. Never tell a trainer that counting is off there because of the network
   setting alone; one of the two switches above is what stops it.
-- **ChatGPT, Codex and Copilot** do not count; there is nothing to switch off. Claude's
+- **ChatGPT, Codex, Copilot and Gemini** do not count; there is nothing to switch off. Claude's
   regular chat normally does not run the counter either. Where it does, it is a hosted
   session like Cowork's sandbox, with no folder to keep the switch in.
 
